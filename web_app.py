@@ -437,7 +437,13 @@ def create_app(
                 name = (request.form.get("name") or "").strip()
                 comment = (request.form.get("comment") or "").strip()
                 form_values = {"stu_id": stu_id, "name": name, "comment": comment}
-                ok, msg, _ = student_service.add_student(data, stu_id, name, comment)
+                ok, msg, _ = student_service.add_student(
+                    data,
+                    stu_id,
+                    name,
+                    comment,
+                    created_by=current_user().id,
+                )
                 if ok:
                     autosave()
                     flash(msg, "ok")
@@ -451,6 +457,13 @@ def create_app(
                 name = (request.form.get("name") or "").strip()
                 comment = (request.form.get("comment") or "").strip()
                 edit_values = {"stu_id": stu_id, "name": name, "comment": comment}
+                target = student_service.find_student_by_id(data, stu_id)
+                user = current_user()
+                if target is None or not student_service.can_mutate_student(
+                    user.role, user.id, target
+                ):
+                    flash("仅创建者或管理员可编辑该学生", "error")
+                    return redirect(url_for("students"))
                 ok, msg, _ = student_service.update_student(data, stu_id, name, comment)
                 if ok:
                     autosave()
@@ -462,6 +475,13 @@ def create_app(
                     flash("权限不足：无法删除学生", "error")
                     return redirect(url_for("students"))
                 stu_id = (request.form.get("stu_id") or "").strip()
+                target = student_service.find_student_by_id(data, stu_id)
+                user = current_user()
+                if target is None or not student_service.can_mutate_student(
+                    user.role, user.id, target
+                ):
+                    flash("仅创建者或管理员可编辑该学生", "error")
+                    return redirect(url_for("students"))
                 ok, msg = student_service.delete_student(data, stu_id)
                 if ok:
                     svc.unlink_student(stu_id)
@@ -477,15 +497,29 @@ def create_app(
             students_list = student_service.list_students(data)
         students_list = filter_students_for_user(students_list)
 
+        user = current_user()
+        can_write = svc.user_has_perm(user, "students.write")
+        editable_ids = set()
+        if can_write and user is not None:
+            editable_ids = {
+                s.id
+                for s in students_list
+                if student_service.can_mutate_student(user.role, user.id, s)
+            }
+
         edit_stu_id = (request.values.get("edit") or edit_values.get("stu_id") or "").strip()
         if edit_stu_id and not edit_values:
             target = student_service.find_student_by_id(data, edit_stu_id)
-            if target is not None:
-                edit_values = {
-                    "stu_id": target.id,
-                    "name": target.name,
-                    "comment": target.comment or "",
-                }
+            if target is None or not student_service.can_mutate_student(
+                user.role, user.id, target
+            ):
+                flash("仅创建者或管理员可编辑该学生", "error")
+                return redirect(url_for("students", q=keyword or None))
+            edit_values = {
+                "stu_id": target.id,
+                "name": target.name,
+                "comment": target.comment or "",
+            }
 
         return render_template(
             "students.html",
@@ -493,7 +527,8 @@ def create_app(
             keyword=keyword,
             form_values=form_values,
             edit_values=edit_values,
-            can_write=svc.user_has_perm(current_user(), "students.write"),
+            can_write=can_write,
+            editable_ids=editable_ids,
         )
 
     @app.route("/homework", methods=["GET", "POST"])
@@ -1086,7 +1121,7 @@ def create_app(
                     )
 
             ok_count, fail_count, messages, _ = student_service.batch_import_students(
-                data, import_text
+                data, import_text, created_by=current_user().id
             )
             for m in messages[:20]:
                 flash(m, "ok" if "已新增" in m or "跳过" in m else "error")

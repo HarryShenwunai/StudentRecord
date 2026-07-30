@@ -29,7 +29,7 @@
   </form>
 </section>
 
-{% if edit_values and edit_values.get('stu_id') %}
+{% if edit_values and edit_values.get('stu_id') and edit_values.stu_id in editable_ids %}
 <section class="panel">
   <h2>编辑学生（学号不可改）</h2>
   <form method="post" class="form-grid" novalidate>
@@ -87,12 +87,14 @@
           <td>{{ s.comment or "无" }}</td>
           {% if can_write %}
           <td class="row-actions">
+            {% if s.id in editable_ids %}
             <a class="btn btn-sm" href="{{ url_for('students', q=keyword or none, edit=s.id) }}">编辑</a>
             <form method="post" class="inline-form" onsubmit="return confirm('确认删除学生 {{ s.name }}？将同时删除其作业与缺漏记录。');">
               <input type="hidden" name="action" value="delete">
               <input type="hidden" name="stu_id" value="{{ s.id }}">
               <button type="submit" class="btn btn-sm btn-danger">删除</button>
             </form>
+            {% endif %}
           </td>
           {% endif %}
         </tr>

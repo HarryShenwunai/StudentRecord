@@ -57,6 +57,7 @@ class Student:
     name: str
     create_time: str
     comment: str = ""
+    created_by: str = ""  # creator user.id; empty = legacy unowned
 
     def to_dict(self) -> Dict[str, Any]:
         """Serialize to a plain dict."""
@@ -66,7 +67,11 @@ class Student:
     def from_dict(cls, data: Dict[str, Any]) -> "Student":
         """Build a Student from a dict, ignoring unknown keys."""
         allowed = {f.name for f in fields(cls)}
-        return cls(**{k: v for k, v in data.items() if k in allowed})
+        cleaned = {k: v for k, v in data.items() if k in allowed}
+        cleaned.setdefault("created_by", "")
+        if cleaned.get("created_by") is None:
+            cleaned["created_by"] = ""
+        return cls(**cleaned)
 
 
 @dataclass

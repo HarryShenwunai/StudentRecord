@@ -58,6 +58,9 @@ class Student:
     create_time: str
     comment: str = ""
     created_by: str = ""  # creator user.id; empty = legacy unowned
+    grade: str = ""  # whitelist short label; empty = no cohort compare
+    birth_date: str = ""  # ISO YYYY-MM-DD; age derived at display time
+    gender: str = ""  # 男 / 女 / 未填 / empty
 
     def to_dict(self) -> Dict[str, Any]:
         """Serialize to a plain dict."""
@@ -68,9 +71,10 @@ class Student:
         """Build a Student from a dict, ignoring unknown keys."""
         allowed = {f.name for f in fields(cls)}
         cleaned = {k: v for k, v in data.items() if k in allowed}
-        cleaned.setdefault("created_by", "")
-        if cleaned.get("created_by") is None:
-            cleaned["created_by"] = ""
+        for key in ("created_by", "grade", "birth_date", "gender"):
+            cleaned.setdefault(key, "")
+            if cleaned.get(key) is None:
+                cleaned[key] = ""
         return cls(**cleaned)
 
 

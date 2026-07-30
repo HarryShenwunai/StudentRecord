@@ -13,6 +13,43 @@ def _format_accuracy(value) -> str:
     return "{0:.6f}".format(float(value)).rstrip("0").rstrip(".")
 
 
+def _format_delta(value) -> str:
+    if value is None:
+        return ""
+    return "{0:+.4f}".format(float(value))
+
+
+def _cohort_block(summary: Dict[str, Any]) -> List[str]:
+    cohort = summary.get("cohort") or {}
+    lines: List[str] = []
+    grade = cohort.get("grade") or ""
+    status = cohort.get("cohort_status") or "no_grade"
+    lines.append("年级：{0}".format(grade or "未设置"))
+    if status != "ok":
+        lines.append(
+            "同年级对比：{0}".format(
+                cohort.get("cohort_message") or "暂不可用"
+            )
+        )
+        return lines
+    lines.append("同年级有效人数：{0}".format(cohort.get("cohort_size") or 0))
+    cavg = cohort.get("cohort_avg_accuracy")
+    if cavg is None:
+        lines.append("年级平均正确率：—")
+    else:
+        lines.append(
+            "年级平均正确率：{0:.4f}（约 {1:.0%}）".format(cavg, cavg)
+        )
+    delta = cohort.get("vs_cohort_delta")
+    if delta is None:
+        lines.append("相对年级均值差：—")
+    else:
+        lines.append("相对年级均值差：{0:+.4f}".format(float(delta)))
+    band = cohort.get("cohort_band")
+    lines.append("年级分位档：{0}".format(band or "—"))
+    return lines
+
+
 def render_summary_txt(summaries: List[Dict[str, Any]]) -> str:
     """Render one or more learning summaries as plain Chinese text."""
     lines: List[str] = []
@@ -28,6 +65,11 @@ def render_summary_txt(summaries: List[Dict[str, Any]]) -> str:
             lines.append(
                 "平均正确率：{0:.4f}（约 {1:.0%}）".format(avg, avg)
             )
+        mastery = summary.get("mastery_rate")
+        if mastery is None:
+            lines.append("掌握率：暂无缺漏数据")
+        else:
+            lines.append("掌握率：{0:.0%}".format(mastery))
         if summary["top_weak_module"]:
             lines.append(
                 "最弱知识点：{0}（累计频次 {1}）".format(
@@ -36,6 +78,16 @@ def render_summary_txt(summaries: List[Dict[str, Any]]) -> str:
             )
         else:
             lines.append("最弱知识点：暂无缺漏数据")
+        weak_top = summary.get("weak_top_k") or []
+        if weak_top:
+            parts = [
+                "{0}({1})".format(w["module_name"], w["total_freq"])
+                for w in weak_top
+            ]
+            lines.append("弱项 Top-K：{0}".format("、".join(parts)))
+        tags = summary.get("attention_tags") or []
+        lines.append("关注标签：{0}".format("、".join(tags) if tags else "无"))
+        lines.extend(_cohort_block(summary))
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
@@ -50,24 +102,42 @@ def render_summary_csv(summaries: List[Dict[str, Any]]) -> str:
         [
             "stu_id",
             "name",
+            "grade",
             "homework_count",
             "defect_count",
             "average_accuracy",
+            "mastery_rate",
             "top_weak_module",
             "top_weak_freq",
+            "attention_tags",
+            "cohort_status",
+            "cohort_size",
+            "cohort_avg_accuracy",
+            "vs_cohort_delta",
+            "cohort_band",
         ]
     )
     for summary in summaries:
         student = summary["student"]
+        cohort = summary.get("cohort") or {}
+        tags = summary.get("attention_tags") or []
         writer.writerow(
             [
                 student.id,
                 student.name,
+                getattr(student, "grade", "") or "",
                 summary["homework_count"],
                 summary["defect_count"],
                 _format_accuracy(summary["average_accuracy"]),
+                _format_accuracy(summary.get("mastery_rate")),
                 summary["top_weak_module"] or "",
                 summary["top_weak_freq"] if summary["top_weak_module"] else "",
+                "|".join(tags),
+                cohort.get("cohort_status") or "",
+                cohort.get("cohort_size") if cohort else "",
+                _format_accuracy(cohort.get("cohort_avg_accuracy")),
+                _format_delta(cohort.get("vs_cohort_delta")),
+                cohort.get("cohort_band") or "",
             ]
         )
     return buf.getvalue()

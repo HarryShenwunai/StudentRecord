@@ -16,6 +16,7 @@ from flask import (
     abort,
     flash,
     g,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -37,6 +38,7 @@ from auth.service import (
     AuthService,
     greeting_name,
 )
+from auth.teacher_key import current_code, seconds_remaining
 from db.base import UserRecord
 from db.factory import normalize_database_url, try_create_backend
 from db.json_bridge import (
@@ -84,6 +86,7 @@ ENDPOINT_PERMS: Dict[str, str] = {
     "users": "users.manage",
     "user_edit": "users.manage",
     "user_delete": "users.manage",
+    "teacher_key_api": "users.manage",
     "data_sync": "data.sync",
     # /account is available to any logged-in user (no code here).
 }
@@ -300,7 +303,10 @@ def create_app(
         if request.method == "POST":
             username = request.form.get("username") or ""
             password = request.form.get("password") or ""
-            ok, msg, user = svc.authenticate(username, password)
+            access_key = request.form.get("access_key") or ""
+            ok, msg, user = svc.authenticate(
+                username, password, access_key=access_key
+            )
             if ok and user is not None:
                 session.clear()
                 session["user_id"] = user.id
@@ -323,15 +329,25 @@ def create_app(
         form_values = {
             "email": "",
             "display_name": "",
+            "access_key": "",
         }
         if request.method == "POST":
             email = request.form.get("email") or ""
             display_name = request.form.get("display_name") or ""
             password = request.form.get("password") or ""
             confirm = request.form.get("confirm_password") or ""
-            form_values = {"email": email.strip(), "display_name": display_name.strip()}
+            access_key = request.form.get("access_key") or ""
+            form_values = {
+                "email": email.strip(),
+                "display_name": display_name.strip(),
+                "access_key": access_key.strip(),
+            }
             ok, user, msg = svc.register_with_email(
-                email, password, display_name, confirm_password=confirm
+                email,
+                password,
+                display_name,
+                confirm_password=confirm,
+                access_key=access_key,
             )
             if ok and user is not None:
                 session.clear()
@@ -1170,6 +1186,23 @@ def create_app(
             defaults_for_role=defaults_for_role,
             form_role="teacher",
             form_perms=defaults_for_role("teacher"),
+            teacher_access_code=current_code(),
+            teacher_key_seconds=seconds_remaining(),
+        )
+
+    @app.route("/api/teacher-key")
+    def teacher_key_api():
+        """JSON for admin UI countdown refresh."""
+        user = current_user()
+        svc = app.config["AUTH_SERVICE"]
+        if svc is None or user is None or not svc.user_has_perm(user, "users.manage"):
+            return jsonify({"error": "forbidden"}), 403
+        return jsonify(
+            {
+                "code": current_code(),
+                "seconds_remaining": seconds_remaining(),
+                "step_seconds": 60,
+            }
         )
 
     @app.route("/users/<user_id>", methods=["GET", "POST"])

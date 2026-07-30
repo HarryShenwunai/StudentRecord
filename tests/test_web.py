@@ -48,7 +48,8 @@ def test_landing_when_logged_out(tmp_path):
     with app.test_client() as c:
         resp = c.get("/")
         assert resp.status_code == 200
-        assert "用邮箱注册".encode("utf-8") in resp.data
+        assert "教师注册".encode("utf-8") in resp.data
+        assert "通行 Key".encode("utf-8") in resp.data
         assert "登录".encode("utf-8") in resp.data
         assert "site-header-light".encode("utf-8") in resp.data
 
@@ -67,7 +68,7 @@ def test_logout_clears_session_and_requires_login(client):
     resp = client.post("/logout", follow_redirects=True)
     assert resp.status_code == 200
     assert "已登出".encode("utf-8") in resp.data
-    assert "用邮箱注册".encode("utf-8") in resp.data
+    assert "教师注册".encode("utf-8") in resp.data
     guarded = client.get("/students", follow_redirects=False)
     assert guarded.status_code in (302, 303)
     assert "/login" in guarded.headers.get("Location", "")

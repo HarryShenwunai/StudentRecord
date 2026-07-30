@@ -6,6 +6,15 @@
   <p class="lead">创建与管理教师、家长账号；家长绑定学号后，只能查看对应子女的学习情况。</p>
 </section>
 
+<section class="panel teacher-key-panel" aria-label="教师通行 Key">
+  <h2>教师通行 Key</h2>
+  <p class="lead">教师注册与登录时需填写此 Key。约每 60 秒自动更换；请仅口头或安全渠道告知本校教师。</p>
+  <p class="teacher-key-display">
+    <span class="teacher-key-code" id="teacher-key-code">{{ teacher_access_code }}</span>
+    <span class="teacher-key-timer muted">剩余 <strong id="teacher-key-seconds">{{ teacher_key_seconds }}</strong> 秒</span>
+  </p>
+</section>
+
 <section class="panel">
   <h2>用户列表</h2>
   {% if users %}
@@ -123,6 +132,30 @@
   }
   roleSelect.addEventListener("change", applyRole);
   applyRole();
+
+  var codeEl = document.getElementById("teacher-key-code");
+  var secEl = document.getElementById("teacher-key-seconds");
+  if (codeEl && secEl) {
+    var remaining = parseInt(secEl.textContent, 10) || 60;
+    function applyPayload(data) {
+      if (!data || !data.code) return;
+      codeEl.textContent = data.code;
+      remaining = parseInt(data.seconds_remaining, 10) || 60;
+      secEl.textContent = String(remaining);
+    }
+    function tick() {
+      remaining -= 1;
+      if (remaining <= 0) {
+        fetch("{{ url_for('teacher_key_api') }}", { credentials: "same-origin" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(applyPayload)
+          .catch(function () { remaining = 1; });
+      } else {
+        secEl.textContent = String(remaining);
+      }
+    }
+    setInterval(tick, 1000);
+  }
 })();
 </script>
 {% endblock %}

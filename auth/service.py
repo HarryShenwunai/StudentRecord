@@ -12,6 +12,7 @@ from auth.permissions import (
     sanitize_permissions,
     defaults_for_role,
 )
+from auth.teacher_key import verify_code as verify_teacher_access_key
 from auth.validation import (
     validate_display_name,
     validate_email,
@@ -90,7 +91,10 @@ class AuthService:
         return candidate
 
     def authenticate(
-        self, login: str, password: str
+        self,
+        login: str,
+        password: str,
+        access_key: Optional[str] = None,
     ) -> Tuple[bool, str, Optional[UserRecord]]:
         ident = (login or "").strip()
         if not ident or not password:
@@ -113,6 +117,10 @@ class AuthService:
             return False, "账号或密码错误", None
         if not verify_password(password, user.password_hash):
             return False, "账号或密码错误", None
+        if user.role == "teacher":
+            ok_k, err_k = verify_teacher_access_key(access_key)
+            if not ok_k:
+                return False, err_k or "通行 Key 无效或已过期", None
         return True, "登录成功", user
 
     def register_with_email(
@@ -121,8 +129,12 @@ class AuthService:
         password: str,
         display_name: str,
         confirm_password: Optional[str] = None,
+        access_key: Optional[str] = None,
     ) -> Tuple[bool, Optional[UserRecord], str]:
-        """Public self-registration: teacher role only."""
+        """Public self-registration: teacher role only; requires dynamic access key."""
+        ok_k, err_k = verify_teacher_access_key(access_key)
+        if not ok_k:
+            return False, None, err_k or "通行 Key 无效或已过期"
         ok_e, email_clean = validate_email(email)
         if not ok_e:
             return False, None, email_clean

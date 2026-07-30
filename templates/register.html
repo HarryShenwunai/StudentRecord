@@ -6,8 +6,8 @@
 <section class="auth-shell" aria-label="注册">
   <div class="login-card">
     <p class="login-brand">学生作业与知识缺漏</p>
-    <h1 class="login-title">用邮箱注册</h1>
-    <p class="login-lead">注册后即为教师账号，可管理学生、作业与知识缺漏。家长账号请联系管理员开通。</p>
+    <h1 class="login-title">教师注册</h1>
+    <p class="login-lead">请向管理员索取当前<strong>通行 Key</strong>（约每 60 秒变化）后再注册。家长账号请联系管理员开通，不能自助注册。</p>
     <form method="post" class="login-form" autocomplete="on">
       <label class="field">
         <span>邮箱</span>
@@ -22,6 +22,13 @@
                autocomplete="nickname"
                value="{{ form_values.display_name }}"
                placeholder="例如 张老师">
+      </label>
+      <label class="field">
+        <span>通行 Key</span>
+        <input type="text" name="access_key" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
+               autocomplete="one-time-code"
+               value="{{ form_values.access_key }}"
+               placeholder="向管理员索取的 6 位数字">
       </label>
       <label class="field">
         <span>密码</span>

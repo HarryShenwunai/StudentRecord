@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}年级关注名单 · 学生作业与知识缺漏管理系统{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>年级关注名单</h1>
+  <p class="lead">按年级筛选需优先干预的学生（学号、姓名与关注标签）。家长不可见本页。</p>
+</section>
+
+<section class="panel">
+  <form method="get" class="form-inline">
+    <label>
+      <span>年级</span>
+      <select name="grade">
+        <option value="">全部年级</option>
+        {% for g in grade_options %}
+        <option value="{{ g }}" {% if grade == g %}selected{% endif %}>{{ g }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn btn-primary">筛选</button>
+  </form>
+</section>
+
+<section class="panel">
+  {% if attention.rows %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>学号</th>
+          <th>姓名</th>
+          <th>年级</th>
+          <th>平均正确率</th>
+          <th>最弱知识点</th>
+          <th>关注标签</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in attention.rows %}
+        <tr>
+          <td>{{ row.stu_id }}</td>
+          <td>{{ row.name }}</td>
+          <td>{{ row.grade }}</td>
+          <td>
+            {% if row.average_accuracy is none %}—
+            {% else %}{{ "%.4f"|format(row.average_accuracy) }}{% endif %}
+          </td>
+          <td>{{ row.top_weak_module or "—" }}</td>
+          <td>
+            {% for t in row.attention_tags %}<span class="tag">{{ t }}</span>{% endfor %}
+          </td>
+          <td>
+            {% if has_perm('summary.read') %}
+            <a class="btn btn-sm" href="{{ url_for('summary', name=row.stu_id) }}">总结</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="meta">共 {{ attention.count }} 人{% if grade %}（年级：{{ grade }}）{% endif %}。</p>
+  {% else %}
+  <p class="empty">当前没有匹配的关注学生。</p>
+  {% endif %}
+</section>
+{% endblock %}

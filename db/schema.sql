@@ -6,7 +6,10 @@ CREATE TABLE IF NOT EXISTS students (
     name TEXT NOT NULL,
     create_time TEXT NOT NULL DEFAULT '',
     comment TEXT NOT NULL DEFAULT '',
-    created_by TEXT NOT NULL DEFAULT ''
+    created_by TEXT NOT NULL DEFAULT '',
+    grade TEXT NOT NULL DEFAULT '',
+    birth_date TEXT NOT NULL DEFAULT '',
+    gender TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS homeworks (

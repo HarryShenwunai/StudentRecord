@@ -35,6 +35,9 @@ def clean_data(data: AppData) -> AppData:
                 create_time=str(s.create_time or ""),
                 comment=str(s.comment or ""),
                 created_by=str(getattr(s, "created_by", None) or ""),
+                grade=str(getattr(s, "grade", None) or ""),
+                birth_date=str(getattr(s, "birth_date", None) or ""),
+                gender=str(getattr(s, "gender", None) or ""),
             )
         )
     valid_ids = {s.id for s in students}

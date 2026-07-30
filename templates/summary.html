@@ -3,7 +3,7 @@
 {% block content %}
 <section class="page-head">
   <h1>学习总结</h1>
-  <p class="lead">汇总正确率、最弱知识点与最近作业正确率趋势，可按日期和知识点筛选，也可导出。</p>
+  <p class="lead">汇总正确率、掌握与弱项、正确率趋势，并做同年级匿名对照（不含他人姓名排行）。</p>
 </section>
 
 <section class="panel">
@@ -40,8 +40,19 @@
 
 {% if searched and summaries %}
   {% for s in summaries %}
-  <section class="panel summary-block">
+  {% set c = s.cohort or {} %}
+  <section class="panel summary-block" data-summary-index="{{ loop.index0 }}">
     <h2>{{ s.student.name }}（学号 {{ s.student.id }}）</h2>
+    <p class="meta">
+      年级：{{ s.student.grade or "未设置" }}
+      · 性别：{{ s.student.gender or "未填" }}
+      {% if age_from_birth_date %}
+        {% set age = age_from_birth_date(s.student.birth_date) %}
+        · 年龄：{% if age is not none %}{{ age }}{% else %}—{% endif %}
+      {% endif %}
+    </p>
+
+    <h3 class="summary-section-title">个体指标</h3>
     <dl class="summary-dl">
       <div>
         <dt>作业条数</dt>
@@ -58,6 +69,16 @@
             暂无作业数据
           {% else %}
             {{ "%.4f"|format(s.average_accuracy) }}（约 {{ "%.0f"|format(s.average_accuracy * 100) }}%）
+          {% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>掌握率</dt>
+        <dd>
+          {% if s.mastery_rate is none %}
+            暂无缺漏数据
+          {% else %}
+            {{ "%.0f"|format(s.mastery_rate * 100) }}%
           {% endif %}
         </dd>
       </div>
@@ -121,8 +142,199 @@
       </table>
     </div>
     {% endif %}
+
+    {% if s.weak_top_k %}
+    <p class="meta"><strong>弱项 Top-{{ s.weak_top_k|length }}：</strong>
+      {% for w in s.weak_top_k %}{{ w.module_name }}（{{ w.total_freq }}）{% if not loop.last %}、{% endif %}{% endfor %}
+    </p>
+    {% endif %}
+
+    {% if s.module_accuracy %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>知识点</th><th>作业条数</th><th>平均正确率</th></tr>
+        </thead>
+        <tbody>
+          {% for m in s.module_accuracy %}
+          <tr>
+            <td>{{ m.module_name }}</td>
+            <td>{{ m.count }}</td>
+            <td>{{ "%.4f"|format(m.average_accuracy) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    <p class="meta">
+      <strong>关注标签：</strong>
+      {% if s.attention_tags %}
+        {% for t in s.attention_tags %}<span class="tag">{{ t }}</span>{% endfor %}
+      {% else %}
+        无
+      {% endif %}
+    </p>
+    {% if s.strategy_hints %}
+    <ul class="hint-list">
+      {% for h in s.strategy_hints %}<li>{{ h }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+
+    <h3 class="summary-section-title">同年级对比（匿名）</h3>
+    {% if c.cohort_status == 'ok' %}
+    <dl class="summary-dl">
+      <div>
+        <dt>年级有效人数</dt>
+        <dd>{{ c.cohort_size }}</dd>
+      </div>
+      <div>
+        <dt>年级平均正确率</dt>
+        <dd>
+          {% if c.cohort_avg_accuracy is none %}—
+          {% else %}{{ "%.4f"|format(c.cohort_avg_accuracy) }}（约 {{ "%.0f"|format(c.cohort_avg_accuracy * 100) }}%）{% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>相对均值差</dt>
+        <dd>
+          {% if c.vs_cohort_delta is none %}—
+          {% else %}{{ "%+.4f"|format(c.vs_cohort_delta) }}{% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>分位档</dt>
+        <dd>{{ c.cohort_band or "—" }}</dd>
+      </div>
+      {% if c.cohort_attention_ratio is not none %}
+      <div>
+        <dt>年级需关注占比</dt>
+        <dd>{{ "%.0f"|format(c.cohort_attention_ratio * 100) }}%（{{ c.cohort_attention_count }} 人）</dd>
+      </div>
+      {% endif %}
+    </dl>
+    <p class="meta">不展示其他学生姓名或成绩排行。</p>
+    {% else %}
+    <p class="empty">{{ c.cohort_message or "暂不作同年级对比" }}</p>
+    {% endif %}
+
+    <h3 class="summary-section-title">图表</h3>
+    <div class="chart-grid">
+      {% if s.accuracy_series %}
+      <div class="chart-panel">
+        <h4>正确率折线</h4>
+        <canvas id="chart-line-{{ loop.index0 }}" aria-label="正确率趋势图"></canvas>
+      </div>
+      {% else %}
+      <p class="empty">暂无作业序列，无法绘制正确率折线。</p>
+      {% endif %}
+
+      {% if c.cohort_status == 'ok' and s.average_accuracy is not none and c.cohort_avg_accuracy is not none %}
+      <div class="chart-panel">
+        <h4>个人 vs 年级均值</h4>
+        <canvas id="chart-bar-{{ loop.index0 }}" aria-label="年级对照柱状图"></canvas>
+      </div>
+      {% elif c.cohort_status != 'ok' %}
+      <p class="empty">年级对照图不可用（{{ c.cohort_message or "无年级或样本不足" }}）。</p>
+      {% endif %}
+
+      {% if s.defect_count > 0 %}
+      <div class="chart-panel">
+        <h4>缺漏进度分布</h4>
+        <canvas id="chart-doughnut-{{ loop.index0 }}" aria-label="缺漏进度环形图"></canvas>
+      </div>
+      {% else %}
+      <p class="empty">暂无缺漏数据，无法绘制进度分布。</p>
+      {% endif %}
+    </div>
   </section>
   {% endfor %}
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script id="summary-chart-data" type="application/json">{{ summaries_json|safe }}</script>
+  <script>
+  (function () {
+    var el = document.getElementById("summary-chart-data");
+    if (!el || typeof Chart === "undefined") return;
+    var payloads;
+    try { payloads = JSON.parse(el.textContent || "[]"); } catch (e) { return; }
+    payloads.forEach(function (s, i) {
+      var series = s.accuracy_series || [];
+      if (series.length) {
+        var lineCtx = document.getElementById("chart-line-" + i);
+        if (lineCtx) {
+          new Chart(lineCtx, {
+            type: "line",
+            data: {
+              labels: series.map(function (p) { return p.date || ("#" + (p.id || "")); }),
+              datasets: [{
+                label: "正确率",
+                data: series.map(function (p) { return p.accuracy; }),
+                borderColor: "#2a6f97",
+                backgroundColor: "rgba(42,111,151,0.15)",
+                tension: 0.25,
+                fill: true
+              }]
+            },
+            options: {
+              responsive: true,
+              scales: {
+                y: { min: 0, max: 1, ticks: { callback: function (v) { return (v * 100) + "%"; } } }
+              }
+            }
+          });
+        }
+      }
+      var c = s.cohort || {};
+      if (c.cohort_status === "ok" && s.average_accuracy != null && c.cohort_avg_accuracy != null) {
+        var barCtx = document.getElementById("chart-bar-" + i);
+        if (barCtx) {
+          new Chart(barCtx, {
+            type: "bar",
+            data: {
+              labels: ["该生均值", "年级均值"],
+              datasets: [{
+                label: "正确率",
+                data: [s.average_accuracy, c.cohort_avg_accuracy],
+                backgroundColor: ["#2a6f97", "#8ecae6"]
+              }]
+            },
+            options: {
+              responsive: true,
+              scales: {
+                y: { min: 0, max: 1, ticks: { callback: function (v) { return (v * 100) + "%"; } } }
+              },
+              plugins: { legend: { display: false } }
+            }
+          });
+        }
+      }
+      var dist = s.progress_distribution || {};
+      var defectCount = s.defect_count || 0;
+      if (defectCount > 0) {
+        var doughCtx = document.getElementById("chart-doughnut-" + i);
+        if (doughCtx) {
+          new Chart(doughCtx, {
+            type: "doughnut",
+            data: {
+              labels: ["未开始", "改进中", "已掌握"],
+              datasets: [{
+                data: [
+                  dist["Not started"] || 0,
+                  dist["Improving"] || 0,
+                  dist["Mastered"] || 0
+                ],
+                backgroundColor: ["#adb5bd", "#f4a261", "#2a9d8f"]
+              }]
+            },
+            options: { responsive: true }
+          });
+        }
+      }
+    });
+  })();
+  </script>
 {% elif searched %}
   <p class="empty">无总结结果。</p>
 {% endif %}

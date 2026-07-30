@@ -534,6 +534,53 @@ tbody tr:hover {
   color: var(--muted);
 }
 
+.summary-section-title {
+  margin: 1.25rem 0 0.65rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.tag {
+  display: inline-block;
+  margin: 0 0.35rem 0.35rem 0;
+  padding: 0.15rem 0.55rem;
+  border-radius: 4px;
+  background: #e8eef3;
+  color: #1d3557;
+  font-size: 0.85rem;
+}
+
+.hint-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--ink);
+}
+
+.hint-list li {
+  margin-bottom: 0.35rem;
+}
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+  margin-top: 0.75rem;
+}
+
+.chart-panel {
+  max-width: 520px;
+}
+
+.chart-panel h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.chart-panel canvas {
+  max-height: 280px;
+}
+
 /* Flash */
 .flash-list {
   margin-bottom: 1rem;

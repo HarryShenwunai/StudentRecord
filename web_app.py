@@ -5,6 +5,7 @@ PostgreSQL（或 memory://）为权威库；业务变更后双写导出同构 da
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -82,6 +83,7 @@ ENDPOINT_PERMS: Dict[str, str] = {
     "history": "history.read",
     # summary / trend: either summary.read or trend.read (checked in before_request + view)
     "summary_export": "summary.export",
+    "attention": "summary.read",
     "users": "users.manage",
     "user_edit": "users.manage",
     "user_delete": "users.manage",
@@ -89,6 +91,17 @@ ENDPOINT_PERMS: Dict[str, str] = {
     "data_sync": "data.sync",
     # /account is available to any logged-in user (no code here).
 }
+
+
+def _summary_chart_payload(summary: Dict[str, Any]) -> Dict[str, Any]:
+    """JSON-safe subset of learning_summary for Chart.js on the summary page."""
+    return {
+        "average_accuracy": summary.get("average_accuracy"),
+        "defect_count": summary.get("defect_count", 0),
+        "accuracy_series": summary.get("accuracy_series") or [],
+        "progress_distribution": summary.get("progress_distribution") or {},
+        "cohort": summary.get("cohort") or {},
+    }
 
 
 def create_app(
@@ -423,6 +436,14 @@ def create_app(
             "teacher": "记录作业与知识缺漏，查看学生的学习情况。",
             "parent": "查看已绑定孩子的作业与学习情况。",
         }
+        show_attention = user.role in ("admin", "teacher") and get_auth().user_has_perm(
+            user, "summary.read"
+        )
+        attention_preview_count = 0
+        if show_attention:
+            attention_preview_count = stats_service.grade_attention_list(data).get(
+                "count", 0
+            )
         return render_template(
             "home.html",
             greeting=greeting_name(user),
@@ -430,6 +451,8 @@ def create_app(
             student_count=len(students),
             homework_count=len(data.homeworks),
             defect_count=len(data.defects),
+            show_attention=show_attention,
+            attention_preview_count=attention_preview_count,
         )
 
     @app.route("/students", methods=["GET", "POST"])
@@ -451,13 +474,26 @@ def create_app(
                 stu_id = (request.form.get("stu_id") or "").strip()
                 name = (request.form.get("name") or "").strip()
                 comment = (request.form.get("comment") or "").strip()
-                form_values = {"stu_id": stu_id, "name": name, "comment": comment}
+                grade = (request.form.get("grade") or "").strip()
+                birth_date = (request.form.get("birth_date") or "").strip()
+                gender = (request.form.get("gender") or "").strip()
+                form_values = {
+                    "stu_id": stu_id,
+                    "name": name,
+                    "comment": comment,
+                    "grade": grade,
+                    "birth_date": birth_date,
+                    "gender": gender,
+                }
                 ok, msg, _ = student_service.add_student(
                     data,
                     stu_id,
                     name,
                     comment,
                     created_by=current_user().id,
+                    grade=grade,
+                    birth_date=birth_date,
+                    gender=gender,
                 )
                 if ok:
                     autosave()
@@ -478,14 +514,32 @@ def create_app(
                 stu_id = (request.form.get("stu_id") or "").strip()
                 name = (request.form.get("name") or "").strip()
                 comment = (request.form.get("comment") or "").strip()
-                edit_values = {"stu_id": stu_id, "name": name, "comment": comment}
+                grade = (request.form.get("grade") or "").strip()
+                birth_date = (request.form.get("birth_date") or "").strip()
+                gender = (request.form.get("gender") or "").strip()
+                edit_values = {
+                    "stu_id": stu_id,
+                    "name": name,
+                    "comment": comment,
+                    "grade": grade,
+                    "birth_date": birth_date,
+                    "gender": gender,
+                }
                 target = student_service.find_student_by_id(data, stu_id)
                 if target is None or not student_service.can_mutate_student(
                     user.role, user.id, target
                 ):
                     flash("仅创建者或管理员可编辑该学生", "error")
                     return redirect(url_for("students"))
-                ok, msg, _ = student_service.update_student(data, stu_id, name, comment)
+                ok, msg, _ = student_service.update_student(
+                    data,
+                    stu_id,
+                    name,
+                    comment,
+                    grade=grade,
+                    birth_date=birth_date,
+                    gender=gender,
+                )
                 if ok:
                     autosave()
                     flash(msg, "ok")
@@ -551,6 +605,9 @@ def create_app(
                 "stu_id": target.id,
                 "name": target.name,
                 "comment": target.comment or "",
+                "grade": getattr(target, "grade", "") or "",
+                "birth_date": getattr(target, "birth_date", "") or "",
+                "gender": getattr(target, "gender", "") or "",
             }
 
         return render_template(
@@ -562,6 +619,9 @@ def create_app(
             can_write=can_write,
             can_edit=can_edit,
             editable_ids=editable_ids,
+            grade_options=student_service.VALID_GRADES,
+            gender_options=student_service.VALID_GENDERS,
+            age_from_birth_date=student_service.age_from_birth_date,
         )
 
     @app.route("/homework", methods=["GET", "POST"])
@@ -1069,6 +1129,10 @@ def create_app(
                             if not summaries:
                                 flash("未找到学生：{0}".format(name), "error")
 
+        summaries_json = json.dumps(
+            [_summary_chart_payload(s) for s in summaries],
+            ensure_ascii=False,
+        )
         return render_template(
             "summary.html",
             name=name,
@@ -1079,6 +1143,8 @@ def create_app(
             summaries=summaries,
             searched=searched,
             can_export=get_auth().user_has_perm(current_user(), "summary.export"),
+            summaries_json=summaries_json,
+            age_from_birth_date=student_service.age_from_birth_date,
         )
 
     @app.route("/summary/export")
@@ -1183,6 +1249,25 @@ def create_app(
             flash("未导入任何学生（失败/无效 {0} 条）".format(fail_count), "error")
 
         return render_template("students_import.html", import_text=import_text)
+
+    @app.route("/attention", methods=["GET"])
+    def attention():
+        denied = require_perm("summary.read")
+        if denied:
+            return denied
+        user = current_user()
+        if user is None or user.role not in ("admin", "teacher"):
+            flash("仅教师或管理员可查看年级关注名单", "error")
+            return redirect(url_for("index"))
+        data = get_data()
+        grade = (request.values.get("grade") or "").strip()
+        payload = stats_service.grade_attention_list(data, grade=grade)
+        return render_template(
+            "attention.html",
+            grade=grade,
+            grade_options=student_service.VALID_GRADES,
+            attention=payload,
+        )
 
     @app.route("/trend", methods=["GET", "POST"])
     def trend():

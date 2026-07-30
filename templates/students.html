@@ -19,6 +19,28 @@
       <span>姓名 <em>*</em></span>
       <input type="text" name="name" required placeholder="学生姓名" value="{{ form_values.get('name', '') }}">
     </label>
+    <label>
+      <span>年级</span>
+      <select name="grade">
+        <option value="">未设置</option>
+        {% for g in grade_options %}
+        <option value="{{ g }}" {% if form_values.get('grade', '') == g %}selected{% endif %}>{{ g }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      <span>生日</span>
+      <input type="date" name="birth_date" value="{{ form_values.get('birth_date', '') }}">
+    </label>
+    <label>
+      <span>性别</span>
+      <select name="gender">
+        <option value="">未填</option>
+        {% for gen in gender_options %}
+        <option value="{{ gen }}" {% if form_values.get('gender', '') == gen %}selected{% endif %}>{{ gen }}</option>
+        {% endfor %}
+      </select>
+    </label>
     <label class="span-2">
       <span>备注</span>
       <input type="text" name="comment" placeholder="可空" value="{{ form_values.get('comment', '') }}">
@@ -42,6 +64,28 @@
     <label>
       <span>姓名 <em>*</em></span>
       <input type="text" name="name" required value="{{ edit_values.get('name', '') }}">
+    </label>
+    <label>
+      <span>年级</span>
+      <select name="grade">
+        <option value="">未设置</option>
+        {% for g in grade_options %}
+        <option value="{{ g }}" {% if edit_values.get('grade', '') == g %}selected{% endif %}>{{ g }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      <span>生日</span>
+      <input type="date" name="birth_date" value="{{ edit_values.get('birth_date', '') }}">
+    </label>
+    <label>
+      <span>性别</span>
+      <select name="gender">
+        <option value="">未填</option>
+        {% for gen in gender_options %}
+        <option value="{{ gen }}" {% if edit_values.get('gender', '') == gen %}selected{% endif %}>{{ gen }}</option>
+        {% endfor %}
+      </select>
     </label>
     <label class="span-2">
       <span>备注</span>
@@ -73,6 +117,9 @@
         <tr>
           <th>学号</th>
           <th>姓名</th>
+          <th>年级</th>
+          <th>年龄</th>
+          <th>性别</th>
           <th>创建时间</th>
           <th>备注</th>
           {% if can_write %}<th>操作</th>{% endif %}
@@ -83,6 +130,12 @@
         <tr>
           <td>{{ s.id }}</td>
           <td>{{ s.name }}</td>
+          <td>{{ s.grade or "未设置" }}</td>
+          <td>
+            {% set age = age_from_birth_date(s.birth_date) %}
+            {% if age is not none %}{{ age }}{% else %}—{% endif %}
+          </td>
+          <td>{{ s.gender or "未填" }}</td>
           <td>{{ s.create_time }}</td>
           <td>{{ s.comment or "无" }}</td>
           {% if can_write %}
@@ -94,6 +147,8 @@
               <input type="hidden" name="stu_id" value="{{ s.id }}">
               <button type="submit" class="btn btn-sm btn-danger">删除</button>
             </form>
+            {% else %}
+            <span class="meta">只读</span>
             {% endif %}
           </td>
           {% endif %}
@@ -102,7 +157,7 @@
       </tbody>
     </table>
   </div>
-  <p class="meta">共 {{ students|length }} 人{% if keyword %}（关键字：{{ keyword }}）{% endif %}</p>
+  <p class="meta">共 {{ students|length }} 人{% if keyword %}（关键字：{{ keyword }}）{% endif %}。年级/生日/性别仅创建者或管理员可改。</p>
   {% else %}
   <p class="empty">{% if keyword %}未找到匹配学生。{% else %}当前没有学生记录。{% endif %}</p>
   {% endif %}

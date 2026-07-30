@@ -4,10 +4,87 @@ from __future__ import annotations
 
 import csv
 import io
+from datetime import datetime
 from typing import List, Optional, Tuple
 
 from models import AppData, Student
-from utils import generate_id, is_non_empty, now_str, require_non_empty
+from utils import generate_id, is_non_empty, now_str, parse_date, require_non_empty
+
+
+# Whitelist short labels for grade cohort compare. Empty = unset (no compare).
+VALID_GRADES = (
+    "一年级",
+    "二年级",
+    "三年级",
+    "四年级",
+    "五年级",
+    "六年级",
+    "初一",
+    "初二",
+    "初三",
+    "高一",
+    "高二",
+    "高三",
+)
+
+VALID_GENDERS = ("男", "女", "未填")
+
+
+def normalize_grade(raw: Optional[str]) -> Tuple[bool, str, str]:
+    """
+    Normalize grade to whitelist label or empty.
+
+    Returns (ok, normalized_or_empty, error_message).
+    Empty input is allowed (student excluded from cohort compare).
+    """
+    text = (raw or "").strip()
+    if not text:
+        return True, "", ""
+    if text in VALID_GRADES:
+        return True, text, ""
+    return False, "", "年级须为白名单短标签（如一年级…六年级、初一…初三、高一…高三）"
+
+
+def normalize_gender(raw: Optional[str]) -> Tuple[bool, str, str]:
+    """Normalize gender to 男/女/未填 or empty. Returns (ok, value, error)."""
+    text = (raw or "").strip()
+    if not text:
+        return True, "", ""
+    if text in VALID_GENDERS:
+        return True, text, ""
+    return False, "", "性别仅支持：男 / 女 / 未填"
+
+
+def normalize_birth_date(raw: Optional[str]) -> Tuple[bool, str, str]:
+    """Normalize optional ISO birth date. Empty allowed. Returns (ok, value, error)."""
+    text = (raw or "").strip()
+    if not text:
+        return True, "", ""
+    ok, value, err = parse_date(text)
+    if not ok or value is None:
+        return False, "", err or "生日格式应为年-月-日（例如 2015-03-01）"
+    return True, value, ""
+
+
+def age_from_birth_date(
+    birth_date: str,
+    as_of: Optional[datetime] = None,
+) -> Optional[int]:
+    """Derive integer age from ISO birth_date; None if unset or invalid."""
+    text = (birth_date or "").strip()
+    if not text:
+        return None
+    try:
+        born = datetime.strptime(text, "%Y-%m-%d").date()
+    except ValueError:
+        return None
+    today = (as_of or datetime.now()).date()
+    years = today.year - born.year
+    if (today.month, today.day) < (born.month, born.day):
+        years -= 1
+    if years < 0:
+        return None
+    return years
 
 
 def find_student_by_id(data: AppData, stu_id: str) -> Optional[Student]:
@@ -27,6 +104,9 @@ def add_student(
     name: str,
     comment: str = "",
     created_by: str = "",
+    grade: str = "",
+    birth_date: str = "",
+    gender: str = "",
 ) -> Tuple[bool, str, Optional[Student]]:
     """
     Add a student. Student ID must be unique and non-empty; name required.
@@ -40,6 +120,16 @@ def add_student(
     ok, err = require_non_empty(name, "姓名")
     if not ok:
         return False, err, None
+
+    ok_g, grade_n, err_g = normalize_grade(grade)
+    if not ok_g:
+        return False, err_g, None
+    ok_b, birth_n, err_b = normalize_birth_date(birth_date)
+    if not ok_b:
+        return False, err_b, None
+    ok_gen, gender_n, err_gen = normalize_gender(gender)
+    if not ok_gen:
+        return False, err_gen, None
 
     stu_id = stu_id.strip()
     name = name.strip()
@@ -55,6 +145,9 @@ def add_student(
         create_time=now_str(),
         comment=comment,
         created_by=created_by,
+        grade=grade_n,
+        birth_date=birth_n,
+        gender=gender_n,
     )
     data.students.append(student)
     return True, "已新增学生 {0}（{1}）".format(name, stu_id), student
@@ -88,14 +181,25 @@ def list_students(data: AppData) -> List[Student]:
     return list(data.students)
 
 
+def list_students_by_grade(data: AppData, grade: str) -> List[Student]:
+    """Return students whose grade exactly matches (non-empty)."""
+    target = (grade or "").strip()
+    if not target:
+        return []
+    return [s for s in data.students if (s.grade or "").strip() == target]
+
+
 def update_student(
     data: AppData,
     stu_id: str,
     name: str,
     comment: str = "",
+    grade: str = "",
+    birth_date: str = "",
+    gender: str = "",
 ) -> Tuple[bool, str, Optional[Student]]:
     """
-    Update a student's name and comment. Student ID cannot be changed.
+    Update a student's profile fields. Student ID cannot be changed.
 
     Returns (success, message, student_or_none).
     """
@@ -106,6 +210,16 @@ def update_student(
     if not ok:
         return False, err, None
 
+    ok_g, grade_n, err_g = normalize_grade(grade)
+    if not ok_g:
+        return False, err_g, None
+    ok_b, birth_n, err_b = normalize_birth_date(birth_date)
+    if not ok_b:
+        return False, err_b, None
+    ok_gen, gender_n, err_gen = normalize_gender(gender)
+    if not ok_gen:
+        return False, err_gen, None
+
     stu_id = stu_id.strip()
     student = find_student_by_id(data, stu_id)
     if student is None:
@@ -113,6 +227,9 @@ def update_student(
 
     student.name = name.strip()
     student.comment = (comment or "").strip()
+    student.grade = grade_n
+    student.birth_date = birth_n
+    student.gender = gender_n
     return True, "已更新学生 {0}（{1}）".format(student.name, stu_id), student
 
 
@@ -145,8 +262,11 @@ def ensure_record_id(prefix: str = "S") -> str:
 
 def _parse_import_row(
     row: List[str], line_no: int
-) -> Tuple[bool, str, Optional[Tuple[str, str, str]]]:
-    """Parse one CSV/TSV/comma row into (stu_id, name, comment)."""
+) -> Tuple[bool, str, Optional[Tuple[str, str, str, str, str, str]]]:
+    """
+    Parse one CSV/TSV/comma row into
+    (stu_id, name, comment, grade, birth_date, gender).
+    """
     cells = [c.strip() for c in row]
     while cells and cells[-1] == "":
         cells.pop()
@@ -158,14 +278,17 @@ def _parse_import_row(
         return False, "第{0}行：至少需要学号与姓名".format(line_no), None
     stu_id, name = cells[0], cells[1]
     comment = cells[2] if len(cells) >= 3 else ""
-    return True, "", (stu_id, name, comment)
+    grade = cells[3] if len(cells) >= 4 else ""
+    birth_date = cells[4] if len(cells) >= 5 else ""
+    gender = cells[5] if len(cells) >= 6 else ""
+    return True, "", (stu_id, name, comment, grade, birth_date, gender)
 
 
 def parse_student_import_text(text: str) -> List[Tuple[int, List[str]]]:
     """
     Split import text into (line_no, cells) rows.
 
-    Supports CSV (comma) and ``学号,姓名[,备注]`` / tab-separated lines.
+    Supports CSV (comma) and ``学号,姓名[,备注][,年级][,生日][,性别]`` / tab-separated.
     """
     if text is None:
         return []
@@ -194,7 +317,8 @@ def batch_import_students(
     """
     Batch-import students from multi-line CSV/text.
 
-    Each data row: ``学号,姓名[,备注]``. Optional header ``id,name,comment`` is skipped.
+    Each data row: ``学号,姓名[,备注][,年级][,生日][,性别]``.
+    Optional header ``id,name,...`` is skipped.
 
     Returns (success_count, fail_count, messages, added_students).
     Continues on per-row errors without raising.
@@ -210,7 +334,7 @@ def batch_import_students(
     owner = (created_by or "").strip()
 
     for line_no, cells in rows:
-        parsed_ok, parse_msg, triple = _parse_import_row(cells, line_no)
+        parsed_ok, parse_msg, fields = _parse_import_row(cells, line_no)
         if not parsed_ok:
             if "跳过" in parse_msg:
                 messages.append(parse_msg)
@@ -218,9 +342,18 @@ def batch_import_students(
             fail_count += 1
             messages.append(parse_msg)
             continue
-        assert triple is not None
-        stu_id, name, comment = triple
-        ok, msg, student = add_student(data, stu_id, name, comment, created_by=owner)
+        assert fields is not None
+        stu_id, name, comment, grade, birth_date, gender = fields
+        ok, msg, student = add_student(
+            data,
+            stu_id,
+            name,
+            comment,
+            created_by=owner,
+            grade=grade,
+            birth_date=birth_date,
+            gender=gender,
+        )
         if ok and student is not None:
             ok_count += 1
             added.append(student)

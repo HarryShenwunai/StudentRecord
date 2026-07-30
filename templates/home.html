@@ -53,6 +53,9 @@
       {% if has_perm('summary.read') %}
       <li><a href="{{ url_for('summary') }}"><strong>学习总结</strong><span>汇总表现与正确率</span></a></li>
       {% endif %}
+      {% if show_attention %}
+      <li><a href="{{ url_for('attention') }}"><strong>年级关注</strong><span>需优先干预（{{ attention_preview_count }} 人）</span></a></li>
+      {% endif %}
       {% if has_perm('trend.read') %}
       <li><a href="{{ url_for('trend') }}"><strong>正确率趋势</strong><span>看近几次变化</span></a></li>
       {% endif %}

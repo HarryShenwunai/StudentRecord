@@ -36,6 +36,9 @@
           {% if has_perm('summary.read') %}
           <a href="{{ url_for('summary') }}" {% if request.endpoint == 'summary' or request.endpoint == 'summary_export' %}class="active"{% endif %}>学习总结</a>
           {% endif %}
+          {% if current_user.role in ('admin', 'teacher') and has_perm('summary.read') %}
+          <a href="{{ url_for('attention') }}" {% if request.endpoint == 'attention' %}class="active"{% endif %}>年级关注</a>
+          {% endif %}
           {% if has_perm('trend.read') %}
           <a href="{{ url_for('trend') }}" {% if request.endpoint == 'trend' %}class="active"{% endif %}>正确率趋势</a>
           {% endif %}

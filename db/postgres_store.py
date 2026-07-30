@@ -65,6 +65,19 @@ class PostgresBackend:
                 "ALTER TABLE students ADD COLUMN IF NOT EXISTS "
                 "created_by TEXT NOT NULL DEFAULT ''"
             )
+            # Migration: student demographics for grade cohort compare.
+            cur.execute(
+                "ALTER TABLE students ADD COLUMN IF NOT EXISTS "
+                "grade TEXT NOT NULL DEFAULT ''"
+            )
+            cur.execute(
+                "ALTER TABLE students ADD COLUMN IF NOT EXISTS "
+                "birth_date TEXT NOT NULL DEFAULT ''"
+            )
+            cur.execute(
+                "ALTER TABLE students ADD COLUMN IF NOT EXISTS "
+                "gender TEXT NOT NULL DEFAULT ''"
+            )
         self._conn.commit()
 
     def close(self) -> None:
@@ -90,7 +103,8 @@ class PostgresBackend:
     def load_app_data(self) -> AppData:
         with self._conn.cursor() as cur:
             cur.execute(
-                "SELECT id, name, create_time, comment, created_by "
+                "SELECT id, name, create_time, comment, created_by, "
+                "grade, birth_date, gender "
                 "FROM students ORDER BY id"
             )
             students = [
@@ -100,6 +114,9 @@ class PostgresBackend:
                     create_time=r[2] or "",
                     comment=r[3] or "",
                     created_by=r[4] or "",
+                    grade=r[5] or "",
+                    birth_date=r[6] or "",
+                    gender=r[7] or "",
                 )
                 for r in cur.fetchall()
             ]
@@ -172,14 +189,18 @@ class PostgresBackend:
             for s in cleaned.students:
                 cur.execute(
                     "INSERT INTO students "
-                    "(id, name, create_time, comment, created_by) "
-                    "VALUES (%s, %s, %s, %s, %s)",
+                    "(id, name, create_time, comment, created_by, "
+                    "grade, birth_date, gender) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
                     (
                         s.id,
                         s.name,
                         s.create_time,
                         s.comment,
                         getattr(s, "created_by", "") or "",
+                        getattr(s, "grade", "") or "",
+                        getattr(s, "birth_date", "") or "",
+                        getattr(s, "gender", "") or "",
                     ),
                 )
             for h in cleaned.homeworks:

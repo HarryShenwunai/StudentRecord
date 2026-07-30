@@ -3,16 +3,34 @@
 {% block content %}
 <section class="page-head">
   <h1>正确率趋势</h1>
-  <p class="lead">比较最近 3 次作业正确率，看是上升、下降还是持平。</p>
+  <p class="lead">比较最近若干次作业正确率；可配置窗口并与日期、知识点过滤对齐。</p>
 </section>
 
 <section class="panel">
-  <form method="get" class="form-inline">
+  <form method="get" class="form-grid">
     <label>
       <span>姓名或学号 <em>*</em></span>
       <input type="text" name="name" required value="{{ name }}" placeholder="必填">
     </label>
-    <button type="submit" class="btn btn-primary">查看趋势</button>
+    <label>
+      <span>窗口次数</span>
+      <input type="number" name="n" min="2" max="20" value="{{ n }}" title="最近 N 次">
+    </label>
+    <label>
+      <span>知识点关键字</span>
+      <input type="text" name="knowledge" value="{{ knowledge }}" placeholder="可空">
+    </label>
+    <label>
+      <span>起始日期</span>
+      <input type="date" name="date_from" value="{{ date_from }}">
+    </label>
+    <label>
+      <span>结束日期</span>
+      <input type="date" name="date_to" value="{{ date_to }}">
+    </label>
+    <div class="form-actions span-2">
+      <button type="submit" class="btn btn-primary">查看趋势</button>
+    </div>
   </form>
 </section>
 

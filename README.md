@@ -132,17 +132,20 @@ py -3.12 -m pytest -q
 
 权威数据使用 Railway PostgreSQL；云上磁盘为临时存储，**不要依赖** 容器内的 `data.json` 持久化。
 
-1. 将本仓库连接到 Railway，**Root Directory** 设为 `student_homework_system`（部署配置与 `Procfile` 均在该目录下）。
-2. 添加 **PostgreSQL** 插件；平台会自动注入 `DATABASE_URL`（若为 `postgres://` 开头，应用启动时会规范为 `postgresql://`）。
-3. 在 Variables 中设置：
-   - `FLASK_SECRET_KEY`：**必填**，随机长字符串（勿用仓库默认值）
-   - `DATABASE_URL`：一般由插件自动提供，无需手写
-4. 部署完成后打开公网 URL；首次管理员为 `admin` / `Admin123!`，登录后请立即改密。
-5. 启动命令由 `Procfile` / `railway.toml` 提供：`gunicorn 'web_app:create_app()' --bind 0.0.0.0:$PORT`。
+GitHub 仓库根目录是 `software/`，应用在子目录 `student_homework_system/`。仓库**根目录**已提供 `requirements.txt` / `Procfile` / `railway.toml`，Railway 从根构建即可（会 `cd` 进子目录再启动）。
 
-本地也可直接用 gunicorn（需已安装依赖）：
+1. 连接本仓库到 Railway。**Root Directory 留空（仓库根）** 即可；若你改成 `student_homework_system` 也可以（该子目录内同样有部署文件）。
+2. 添加 **PostgreSQL** 插件；平台会自动注入 `DATABASE_URL`（若为 `postgres://` 开头，应用会规范为 `postgresql://`）。
+3. Variables：
+   - `FLASK_SECRET_KEY`：**必填**，随机长字符串（勿用默认值）
+   - `DATABASE_URL`：一般由插件自动提供
+4. 部署后打开公网 URL；首次管理员 `admin` / `Admin123!`，请立即改密。
+5. 根目录启动命令：`cd student_homework_system && gunicorn 'web_app:create_app()' --bind 0.0.0.0:$PORT`
+
+本地在子目录内用 gunicorn：
 
 ```powershell
+cd student_homework_system
 $env:DATABASE_URL = "memory://"
 $env:PORT = "5000"
 gunicorn 'web_app:create_app()' --bind 0.0.0.0:$env:PORT

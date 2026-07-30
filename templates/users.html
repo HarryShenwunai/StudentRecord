@@ -3,12 +3,12 @@
 {% block content %}
 <section class="page-head">
   <h1>用户与权限</h1>
-  <p class="lead">创建与管理教师、家长账号；家长绑定学号后，只能查看对应子女的学习情况。</p>
+  <p class="lead">创建与管理教师、家长账号；可为教师确认「编辑学生档案」等权限。家长绑定学号后，只能查看对应子女的学习情况。</p>
 </section>
 
 <section class="panel teacher-key-panel" aria-label="教师通行 Key">
   <h2>教师通行 Key</h2>
-  <p class="lead">教师注册与登录时需填写此 Key。约每 60 秒自动更换；请仅口头或安全渠道告知本校教师。</p>
+  <p class="lead">教师自助注册时需填写此 Key。约每 60 秒自动更换；请仅口头或安全渠道告知本校教师。</p>
   <p class="teacher-key-display">
     <span class="teacher-key-code" id="teacher-key-code">{{ teacher_access_code }}</span>
     <span class="teacher-key-timer muted">剩余 <strong id="teacher-key-seconds">{{ teacher_key_seconds }}</strong> 秒</span>

@@ -50,11 +50,8 @@
       {% if has_perm('history.read') %}
       <li><a href="{{ url_for('history') }}"><strong>学习情况</strong><span>查询历史记录</span></a></li>
       {% endif %}
-      {% if has_perm('summary.read') %}
-      <li><a href="{{ url_for('summary') }}"><strong>学习总结</strong><span>汇总表现与正确率</span></a></li>
-      {% endif %}
-      {% if has_perm('trend.read') %}
-      <li><a href="{{ url_for('trend') }}"><strong>正确率趋势</strong><span>看近几次变化</span></a></li>
+      {% if has_perm('summary.read') or has_perm('trend.read') %}
+      <li><a href="{{ url_for('summary') }}"><strong>学习总结</strong><span>汇总表现、正确率与趋势</span></a></li>
       {% endif %}
     </ul>
   </div>

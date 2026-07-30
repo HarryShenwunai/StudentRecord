@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}批量导入学生 · 学生作业与知识缺漏管理系统{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>批量导入学生</h1>
+  <p class="lead">每行填写：学号,姓名,备注（备注可空）。首行可以是表头，也可直接上传 CSV/TXT 文件。</p>
+</section>
+
+<section class="panel">
+  <form method="post" enctype="multipart/form-data" class="form-grid">
+    <label class="span-2">
+      <span>粘贴导入内容</span>
+      <textarea name="import_text" rows="10" placeholder="S001,Alice,备注&#10;S002,Bob">{{ import_text }}</textarea>
+    </label>
+    <label class="span-2">
+      <span>或上传文件</span>
+      <input type="file" name="import_file" accept=".csv,.txt,text/csv,text/plain">
+    </label>
+    <div class="form-actions span-2">
+      <button type="submit" class="btn btn-primary">开始导入</button>
+      <a class="btn" href="{{ url_for('students') }}">返回学生管理</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

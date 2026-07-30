@@ -161,3 +161,89 @@ def summary_by_name(
         for s in students
     ]
     return True, "ok", summaries
+
+
+def _sort_homeworks_chronological(homeworks: List[HomeWorkRecord]) -> List[HomeWorkRecord]:
+    """Sort homework by date ascending, then id for stability."""
+    return sorted(homeworks, key=lambda h: (h.date, h.id))
+
+
+def homework_accuracy_trend(
+    homeworks: List[HomeWorkRecord],
+    n: int = 3,
+) -> Dict[str, Any]:
+    """
+    Compare the latest ``n`` homework accuracies (default 3).
+
+    Returns a dict with:
+    - ``records``: up to n latest homeworks (oldest → newest among the window)
+    - ``accuracies``: their accuracy values
+    - ``deltas``: successive differences (len = max(0, len(records)-1))
+    - ``direction``: ``improving`` / ``declining`` / ``stable`` / ``insufficient``
+    - ``label``: Chinese short description
+    """
+    if n < 1:
+        n = 3
+    ordered = _sort_homeworks_chronological(homeworks)
+    window = ordered[-n:] if ordered else []
+    accuracies = [float(h.accuracy) for h in window]
+    deltas = [
+        round(accuracies[i] - accuracies[i - 1], 6)
+        for i in range(1, len(accuracies))
+    ]
+
+    if len(window) < 2:
+        direction = "insufficient"
+        label = "作业记录不足（至少需要 2 条才能比较趋势）"
+    else:
+        first, last = accuracies[0], accuracies[-1]
+        change = round(last - first, 6)
+        # tiny changes treated as stable
+        if abs(change) < 1e-9:
+            direction = "stable"
+            label = "最近 {0} 次正确率持平（{1:.4f} → {2:.4f}）".format(
+                len(window), first, last
+            )
+        elif change > 0:
+            direction = "improving"
+            label = "最近 {0} 次正确率上升（{1:.4f} → {2:.4f}，Δ={3:+.4f}）".format(
+                len(window), first, last, change
+            )
+        else:
+            direction = "declining"
+            label = "最近 {0} 次正确率下降（{1:.4f} → {2:.4f}，Δ={3:+.4f}）".format(
+                len(window), first, last, change
+            )
+
+    return {
+        "records": window,
+        "accuracies": accuracies,
+        "deltas": deltas,
+        "direction": direction,
+        "label": label,
+        "count": len(window),
+    }
+
+
+def trend_by_name(
+    data: AppData,
+    name: str,
+    n: int = 3,
+) -> Tuple[bool, str, List[Dict[str, Any]]]:
+    """Resolve students by name/id and return latest-n homework trends."""
+    if not is_non_empty(name):
+        return False, "姓名不能为空", []
+    students = resolve_students_by_name(data, name)
+    if not students:
+        by_id = find_student_by_id(data, name.strip())
+        if by_id is not None:
+            students = [by_id]
+    if not students:
+        return False, "未找到学生：{0}".format(name.strip()), []
+
+    results: List[Dict[str, Any]] = []
+    for student in students:
+        homeworks = filter_homeworks(data, stu_id=student.id)
+        trend = homework_accuracy_trend(homeworks, n=n)
+        results.append({"student": student, "trend": trend})
+    return True, "ok", results

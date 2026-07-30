@@ -1,0 +1,143 @@
+# 学生作业与知识缺漏管理系统
+
+面向教师（及管理员、家长）的本地工具：管理学生信息、作业记录与知识缺漏，并支持历史查询与学习情况总结。
+
+- **业务数据**：同构 `data.json` 快照 + **PostgreSQL** 权威库（双向同步）
+- **账号与权限**：仅存 PostgreSQL（或测试用内存库）；**不写入 JSON**
+- **交互**：命令行（CLI）与网页（Flask）；Web 需登录
+
+## 环境要求
+
+- Python 3.8+
+- Web：`flask`、`psycopg[binary]`；测试：`pytest`
+- 生产 / 联调：PostgreSQL 实例，并设置 `DATABASE_URL`
+
+## 安装
+
+```bash
+cd student_homework_system
+pip install -r requirements.txt
+```
+
+## 数据库与登录（Web）
+
+设置连接串（请换成你本机真实用户名/密码；`user:pass` 只是占位符，不能直接用）：
+
+```powershell
+# Windows PowerShell — 常见默认超级用户是 postgres
+$env:DATABASE_URL = "postgresql://postgres:你的密码@localhost:5432/homework"
+$env:FLASK_SECRET_KEY = "请换成随机长字符串"
+```
+
+若库不存在，可先用 `psql` 执行：`CREATE DATABASE homework;`
+
+测试可不装 PostgreSQL，使用进程内存储：
+
+```powershell
+$env:DATABASE_URL = "memory://"
+```
+
+首次启动 Web 且用户表为空时，自动创建管理员：
+
+| 用户名 | 密码 |
+|--------|------|
+| `admin` | `Admin123!` |
+
+请登录后立即修改密码。也可在网页用 **邮箱自助注册**（默认为教师账号）；**家长**账号仍由管理员创建并绑定子女。
+
+### 注册与登录
+
+- **注册**：`/register`，填写邮箱、称呼、密码；成功后自动登录并进入问候首页。
+- **登录**：可用 **邮箱** 或原有 **用户名**（如 `admin`）。
+- **未登录访问 `/`**：产品介绍落地页（登录 / 用邮箱注册）。
+- **已登录访问 `/`**：问候首页（如「你好，张老师」）与按权限的功能入口。
+
+### 角色与权限
+
+| 角色 | 默认能力 |
+|------|----------|
+| 管理员 | 全部权限，可管理用户与 JSON↔库同步 |
+| 教师 | 学生/作业/缺漏/知识点与查询导出（无用户管理） |
+| 家长 | 仅查看已绑定子女的历史 / 总结 / 趋势 |
+
+管理员可在「用户与权限」页微调勾选权限；家长即使被误勾写权限，服务端也会拒绝写操作。SQL 一律参数化，用户名/密码/角色/权限码均做格式校验。
+
+### 运行网页
+
+```bash
+python web_app.py
+```
+
+浏览器打开 [http://127.0.0.1:5000](http://127.0.0.1:5000)
+
+未配置 `DATABASE_URL` 时，页面会提示如何配置（登录不可用）。
+
+## 运行（命令行）
+
+```bash
+python main.py
+```
+
+可选数据文件：`python main.py D:\temp\my_data.json`
+
+CLI **不登录**，直接读写本地 JSON。菜单 **11** 可在配置了 `DATABASE_URL` 时与数据库双向同步：
+
+1. 导出：数据库 → JSON  
+2. 导入：JSON → 数据库（替换业务表，不影响账号）
+
+Web 每次业务变更会 **双写**（写库并导出 JSON），便于 CLI 读取最新快照。
+
+## 菜单说明（命令行）
+
+1. 新增学生  
+2. 查询/列出学生  
+3. 录入作业记录（内容/范围可空；知识点/模块名必填，可搜索目录或新建；正确率支持 `0.8` 或 `3/4`）  
+4. 记录知识缺漏（可搜索层级目录）  
+5. 查询学生历史  
+6. 学习情况总结  
+7. 导出学习总结（TXT/CSV）  
+8. 批量导入学生  
+9. 作业正确率趋势（最近 3 次）  
+10. 管理知识点/模块目录  
+11. 与数据库同步（JSON ↔ PostgreSQL）  
+12. 退出  
+
+### 知识点层级
+
+- 父层示例：`小学(加减)`  
+- 子层示例：`加减(G1)`、`加减(G2)`  
+- 搜索同时匹配节点名与父层名  
+
+## 网页功能
+
+未登录打开首页可了解产品并登录或注册。登录后按权限显示导航：学生、记作业、知识缺漏、学习情况、学习总结、趋势、用户与权限、数据同步。家长看不到录入与用户管理入口。
+
+## 数据说明
+
+- JSON 键：`students` / `homeworks` / `defects` / `knowledge_points`（不含账号）
+- 作业记录字段含 `module_name`（知识点/模块名，与缺漏侧一致）；旧数据无该字段时按空字符串兼容
+- PostgreSQL 另含 `users`（含可选 `email` / `display_name`）/ `user_permissions` / `parent_students`
+- 启动 Web 时若库业务表为空且 JSON 有数据，会自动导入一次
+
+## 运行测试
+
+```bash
+cd student_homework_system
+py -3.12 -m pytest -q
+```
+
+测试默认使用 `memory://`，无需真实 PostgreSQL。
+
+## 目录结构
+
+```
+student_homework_system/
+├── main.py / web_app.py
+├── auth/                 # 登录、权限、校验
+├── db/                   # PostgreSQL / memory 后端与 JSON 桥
+├── models.py / storage.py / utils.py
+├── services/
+├── templates/ / static/
+├── tests/
+└── requirements.txt
+```

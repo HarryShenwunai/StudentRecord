@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}编辑用户 · {{ target.username }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>编辑用户 · {{ target.username }}</h1>
+  <p class="lead"><a href="{{ url_for('users') }}">← 返回用户列表</a></p>
+</section>
+
+<section class="panel">
+  <h2>基本信息与权限</h2>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="action" value="save">
+    <label class="field">
+      <span>角色</span>
+      <select name="role" id="edit-role">
+        {% for r in roles %}
+        <option value="{{ r }}" {% if r == target.role %}selected{% endif %}>{{ role_labels[r] }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span>状态</span>
+      <select name="is_active">
+        <option value="1" {% if target.is_active %}selected{% endif %}>启用</option>
+        <option value="0" {% if not target.is_active %}selected{% endif %}>停用</option>
+      </select>
+    </label>
+
+    <div class="span-2 parent-bind" id="parent-bind-edit">
+      <p class="field-label">家长绑定学号</p>
+      <div class="check-grid">
+        {% for s in students %}
+        <label class="check-row">
+          <input type="checkbox" name="linked_students" value="{{ s.id }}"
+                 {% if s.id in target.linked_student_ids %}checked{% endif %}>
+          <span>{{ s.id }} · {{ s.name }}</span>
+        </label>
+        {% else %}
+        <p class="muted">暂无学生可绑定</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="span-2 perm-grid">
+      <p class="field-label">权限</p>
+      {% for group_name, codes in permission_groups %}
+      <fieldset class="perm-group">
+        <legend>{{ group_name }}</legend>
+        {% for code in codes %}
+        <label class="check-row">
+          <input type="checkbox" name="permissions" value="{{ code }}"
+                 {% if code in target.permissions %}checked{% endif %}
+                 {% if lock_manage and code == 'users.manage' %}checked disabled{% endif %}>
+          <span>{{ permission_labels[code] }} <code>{{ code }}</code>
+            {% if lock_manage and code == 'users.manage' %}（不可移除自己的管理权）{% endif %}
+          </span>
+        </label>
+        {% if lock_manage and code == 'users.manage' %}
+        <input type="hidden" name="permissions" value="users.manage">
+        {% endif %}
+        {% endfor %}
+      </fieldset>
+      {% endfor %}
+    </div>
+
+    <div class="span-2 actions">
+      <button type="submit" class="btn btn-primary">保存</button>
+      <a class="btn" href="{{ url_for('users') }}">取消</a>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>重置密码</h2>
+  <p class="hint">为该用户设置新密码（对方无需知道旧密码）。留空则不修改。</p>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="action" value="save">
+    <input type="hidden" name="role" value="{{ target.role }}">
+    <input type="hidden" name="is_active" value="{{ '1' if target.is_active else '0' }}">
+    {% for code in target.permissions %}
+    <input type="hidden" name="permissions" value="{{ code }}">
+    {% endfor %}
+    {% for sid in target.linked_student_ids %}
+    <input type="hidden" name="linked_students" value="{{ sid }}">
+    {% endfor %}
+    <label class="field">
+      <span>新密码</span>
+      <input type="password" name="new_password" minlength="8" autocomplete="new-password" required placeholder="至少 8 位，含字母与数字">
+    </label>
+    <label class="field">
+      <span>确认新密码</span>
+      <input type="password" name="confirm_password" minlength="8" autocomplete="new-password" required>
+    </label>
+    <div class="span-2 actions">
+      <button type="submit" class="btn btn-primary">重置密码</button>
+    </div>
+  </form>
+</section>
+
+{% if not is_self %}
+<section class="panel panel-danger">
+  <h2>危险操作</h2>
+  <p class="hint">删除账号不可恢复。不能删除最后一位有效管理员。</p>
+  <form method="post" onsubmit="return confirm('确认删除用户 {{ target.username }}？此操作不可恢复。');">
+    <input type="hidden" name="action" value="delete">
+    <button type="submit" class="btn btn-danger">删除账号</button>
+  </form>
+</section>
+{% else %}
+<section class="panel">
+  <p class="hint">不能删除当前登录账号。如需修改自己的密码，请前往 <a href="{{ url_for('account') }}">我的账号</a>。</p>
+</section>
+{% endif %}
+
+<script>
+(function () {
+  var roleSelect = document.getElementById("edit-role");
+  var parentBind = document.getElementById("parent-bind-edit");
+  function sync() {
+    parentBind.style.display = roleSelect.value === "parent" ? "block" : "none";
+  }
+  roleSelect.addEventListener("change", sync);
+  sync();
+})();
+</script>
+{% endblock %}

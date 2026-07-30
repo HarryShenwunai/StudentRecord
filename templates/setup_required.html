@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}需要配置数据库{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+{% block main_class %}auth-main{% endblock %}
+{% block content %}
+<section class="auth-shell auth-shell-wide">
+  <div class="login-card">
+    <p class="login-brand">学生作业与知识缺漏管理系统</p>
+    <h1 class="login-title">{% if db_error %}数据库连接失败{% else %}未配置数据库{% endif %}</h1>
+    {% if db_error %}
+    <pre class="code-block db-error-block">{{ db_error }}</pre>
+    {% else %}
+    <p class="login-lead">Web 登录与权限依赖 PostgreSQL。请设置环境变量后重启（<strong>不要</strong>照抄文档里的 <code>user:pass</code> 占位符）：</p>
+    <pre class="code-block">$env:DATABASE_URL = "postgresql://postgres:你的密码@localhost:5432/homework"</pre>
+    {% endif %}
+    <p class="muted">本地快速试用（不连真实库，重启后账号丢失）：</p>
+    <pre class="code-block">$env:DATABASE_URL = "memory://"</pre>
+    {% if database_url_set %}
+    <p class="muted">已检测到 DATABASE_URL，但当前无法连上。改好账号/建库后请重启 <code>web_app.py</code>。</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

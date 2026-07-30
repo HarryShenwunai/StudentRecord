@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}注册 · 学生作业与知识缺漏{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+{% block main_class %}auth-main{% endblock %}
+{% block content %}
+<section class="auth-shell" aria-label="注册">
+  <div class="login-card">
+    <p class="login-brand">学生作业与知识缺漏</p>
+    <h1 class="login-title">用邮箱注册</h1>
+    <p class="login-lead">注册后即为教师账号，可管理学生、作业与知识缺漏。家长账号请联系管理员开通。</p>
+    <form method="post" class="login-form" autocomplete="on">
+      <label class="field">
+        <span>邮箱</span>
+        <input type="email" name="email" required maxlength="254"
+               autocomplete="email"
+               value="{{ form_values.email }}"
+               placeholder="name@example.com">
+      </label>
+      <label class="field">
+        <span>怎么称呼</span>
+        <input type="text" name="display_name" required maxlength="32"
+               autocomplete="nickname"
+               value="{{ form_values.display_name }}"
+               placeholder="例如 张老师">
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input type="password" name="password" required minlength="8" maxlength="128"
+               autocomplete="new-password" placeholder="至少 8 位，含字母和数字">
+      </label>
+      <label class="field">
+        <span>确认密码</span>
+        <input type="password" name="confirm_password" required minlength="8" maxlength="128"
+               autocomplete="new-password" placeholder="再输入一次">
+      </label>
+      <button type="submit" class="btn btn-primary login-submit">注册并进入</button>
+    </form>
+    <p class="auth-switch">已有账号？<a href="{{ url_for('login') }}">去登录</a></p>
+  </div>
+</section>
+{% endblock %}

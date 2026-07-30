@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}学生管理 · 学生作业与知识缺漏管理系统{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>学生</h1>
+  <p class="lead">按姓名查找或列出全部学生。{% if has_perm('students.import') %}也可<a href="{{ url_for('students_import') }}">批量导入</a>。{% endif %}</p>
+</section>
+
+{% if can_write %}
+<section class="panel">
+  <h2>新增学生</h2>
+  <form method="post" class="form-grid" novalidate>
+    <input type="hidden" name="action" value="add">
+    <label>
+      <span>学号 <em>*</em></span>
+      <input type="text" name="stu_id" required placeholder="如 S001" value="{{ form_values.get('stu_id', '') }}">
+    </label>
+    <label>
+      <span>姓名 <em>*</em></span>
+      <input type="text" name="name" required placeholder="学生姓名" value="{{ form_values.get('name', '') }}">
+    </label>
+    <label class="span-2">
+      <span>备注</span>
+      <input type="text" name="comment" placeholder="可空" value="{{ form_values.get('comment', '') }}">
+    </label>
+    <div class="form-actions span-2">
+      <button type="submit" class="btn btn-primary">新增学生</button>
+    </div>
+  </form>
+</section>
+
+{% if edit_values and edit_values.get('stu_id') %}
+<section class="panel">
+  <h2>编辑学生（学号不可改）</h2>
+  <form method="post" class="form-grid" novalidate>
+    <input type="hidden" name="action" value="edit">
+    <input type="hidden" name="stu_id" value="{{ edit_values.stu_id }}">
+    <label>
+      <span>学号</span>
+      <input type="text" value="{{ edit_values.stu_id }}" disabled>
+    </label>
+    <label>
+      <span>姓名 <em>*</em></span>
+      <input type="text" name="name" required value="{{ edit_values.get('name', '') }}">
+    </label>
+    <label class="span-2">
+      <span>备注</span>
+      <input type="text" name="comment" placeholder="可空" value="{{ edit_values.get('comment', '') }}">
+    </label>
+    <div class="form-actions span-2">
+      <button type="submit" class="btn btn-primary">保存修改</button>
+      <a class="btn" href="{{ url_for('students', q=keyword or none) }}">取消</a>
+    </div>
+  </form>
+</section>
+{% endif %}
+{% endif %}
+
+<section class="panel">
+  <h2>查询 / 列出学生</h2>
+  <form method="get" class="form-inline">
+    <label>
+      <span>姓名关键字</span>
+      <input type="text" name="q" value="{{ keyword }}" placeholder="留空 = 列出全部">
+    </label>
+    <button type="submit" class="btn">查询</button>
+  </form>
+
+  {% if students %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>学号</th>
+          <th>姓名</th>
+          <th>创建时间</th>
+          <th>备注</th>
+          {% if can_write %}<th>操作</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in students %}
+        <tr>
+          <td>{{ s.id }}</td>
+          <td>{{ s.name }}</td>
+          <td>{{ s.create_time }}</td>
+          <td>{{ s.comment or "无" }}</td>
+          {% if can_write %}
+          <td class="row-actions">
+            <a class="btn btn-sm" href="{{ url_for('students', q=keyword or none, edit=s.id) }}">编辑</a>
+            <form method="post" class="inline-form" onsubmit="return confirm('确认删除学生 {{ s.name }}？将同时删除其作业与缺漏记录。');">
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="stu_id" value="{{ s.id }}">
+              <button type="submit" class="btn btn-sm btn-danger">删除</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="meta">共 {{ students|length }} 人{% if keyword %}（关键字：{{ keyword }}）{% endif %}</p>
+  {% else %}
+  <p class="empty">{% if keyword %}未找到匹配学生。{% else %}当前没有学生记录。{% endif %}</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}我的账号 · 学生作业与知识缺漏管理系统{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>我的账号</h1>
+  <p class="lead">修改登录密码。账号：{{ user.username }}{% if user.email %} · {{ user.email }}{% endif %}</p>
+</section>
+
+<section class="panel">
+  <h2>修改密码</h2>
+  <form method="post" class="form-grid" novalidate>
+    <label class="span-2">
+      <span>当前密码 <em>*</em></span>
+      <input type="password" name="current_password" required autocomplete="current-password">
+    </label>
+    <label>
+      <span>新密码 <em>*</em></span>
+      <input type="password" name="new_password" required minlength="8" autocomplete="new-password" placeholder="至少 8 位，含字母与数字">
+    </label>
+    <label>
+      <span>确认新密码 <em>*</em></span>
+      <input type="password" name="confirm_password" required minlength="8" autocomplete="new-password">
+    </label>
+    <div class="form-actions span-2">
+      <button type="submit" class="btn btn-primary">保存新密码</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

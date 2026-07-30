@@ -62,14 +62,46 @@ def parse_int(raw: str) -> Tuple[bool, Optional[int], str]:
         return False, None, "无效的整数格式"
 
 
-def parse_accuracy(raw: str) -> Tuple[bool, Optional[float], str]:
-    """Parse accuracy in [0, 1]. Returns (ok, value, error)."""
-    ok, value, err = parse_float(raw)
-    if not ok or value is None:
-        return False, None, err or "正确率格式无效"
+def parse_accuracy(raw) -> Tuple[bool, Optional[float], str]:
+    """Parse accuracy in [0, 1].
+
+    Accepts decimals (``0.8``) and fractions (``1/2``, ``3/4``).
+    Result is rounded to 6 decimal places. Returns (ok, value, error).
+    """
+    if isinstance(raw, bool):
+        return False, None, "正确率格式无效"
+    if isinstance(raw, (int, float)):
+        value = float(raw)
+    else:
+        if raw is None:
+            return False, None, "正确率格式无效"
+        text = str(raw).strip()
+        if not text:
+            return False, None, "正确率格式无效"
+        if "/" in text:
+            parts = text.split("/")
+            if len(parts) != 2:
+                return False, None, "正确率格式无效"
+            num_s, den_s = parts[0].strip(), parts[1].strip()
+            if not num_s or not den_s:
+                return False, None, "正确率格式无效"
+            try:
+                numerator = float(num_s)
+                denominator = float(den_s)
+            except (TypeError, ValueError):
+                return False, None, "正确率格式无效"
+            if denominator == 0.0:
+                return False, None, "正确率分母不能为 0"
+            value = numerator / denominator
+        else:
+            try:
+                value = float(text)
+            except (TypeError, ValueError):
+                return False, None, "正确率格式无效"
+
     if value < 0.0 or value > 1.0:
         return False, None, "正确率必须在 0~1 之间"
-    return True, value, ""
+    return True, round(value, 6), ""
 
 
 def parse_freq(raw: str) -> Tuple[bool, Optional[int], str]:

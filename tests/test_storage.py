@@ -18,6 +18,7 @@ def test_load_missing_file_returns_empty(tmp_path):
     assert data.students == []
     assert data.homeworks == []
     assert data.defects == []
+    assert data.knowledge_points == []
 
 
 def test_load_empty_file_returns_empty(tmp_path):
@@ -27,6 +28,7 @@ def test_load_empty_file_returns_empty(tmp_path):
     assert data.students == []
     assert data.homeworks == []
     assert data.defects == []
+    assert data.knowledge_points == []
 
 
 def test_load_empty_json_object(tmp_path):
@@ -36,13 +38,14 @@ def test_load_empty_json_object(tmp_path):
     assert data.students == []
     assert data.homeworks == []
     assert data.defects == []
+    assert data.knowledge_points == []
 
 
 def test_save_then_load_roundtrip(tmp_path):
     path = str(tmp_path / "data.json")
     data = AppData()
     add_student(data, "S001", "Alice", "note")
-    add_homework(data, "S001", "2026-07-01", "Math", 0.8, "ok")
+    add_homework(data, "S001", "2026-07-01", "Math", 0.8, "ok", module_name="Math")
     add_defect(data, "S001", "Division", "careless", 3, "drill", "Improving")
 
     save_data(data, path)
@@ -55,6 +58,7 @@ def test_save_then_load_roundtrip(tmp_path):
     assert len(loaded.homeworks) == 1
     assert loaded.homeworks[0].accuracy == 0.8
     assert loaded.homeworks[0].content == "Math"
+    assert loaded.homeworks[0].module_name == "Math"
     assert len(loaded.defects) == 1
     assert loaded.defects[0].module_name == "Division"
     assert loaded.defects[0].freq == 3
@@ -63,10 +67,44 @@ def test_save_then_load_roundtrip(tmp_path):
     # JSON structure check
     with open(path, "r", encoding="utf-8") as f:
         raw = json.load(f)
-    assert set(raw.keys()) == {"students", "homeworks", "defects"}
+    assert set(raw.keys()) == {"students", "homeworks", "defects", "knowledge_points"}
+    assert isinstance(raw["knowledge_points"], list)
+    assert any(k["name"] == "Division" for k in raw["knowledge_points"])
+    assert any(k["name"] == "Math" for k in raw["knowledge_points"])
+    assert raw["homeworks"][0].get("module_name") == "Math"
 
 
-def test_clean_data_drops_orphans():
+def test_load_legacy_homework_without_module_name(tmp_path):
+    path = str(tmp_path / "legacy.json")
+    payload = {
+        "students": [
+            {
+                "id": "S001",
+                "name": "Alice",
+                "create_time": "2026-07-01 00:00:00",
+                "comment": "",
+            }
+        ],
+        "homeworks": [
+            {
+                "id": "HW1",
+                "stu_id": "S001",
+                "date": "2026-07-01",
+                "content": "旧作业",
+                "accuracy": 0.5,
+                "performance": "",
+            }
+        ],
+        "defects": [],
+        "knowledge_points": [],
+    }
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False)
+
+    loaded = load_data(path)
+    assert len(loaded.homeworks) == 1
+    assert loaded.homeworks[0].module_name == ""
+    assert loaded.homeworks[0].content == "旧作业"
     data = AppData(
         students=[Student("S001", "Alice", "2026-07-01 00:00:00", "")],
         homeworks=[
@@ -108,4 +146,5 @@ def test_ensure_data_file_creates_empty_json(tmp_path):
     assert loaded.students == []
     assert loaded.homeworks == []
     assert loaded.defects == []
+    assert loaded.knowledge_points == []
 

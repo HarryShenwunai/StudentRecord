@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}学习总结 · 学生作业与知识缺漏管理系统{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>学习总结</h1>
+  <p class="lead">汇总正确率与最弱知识点，可按日期和知识点筛选，也可导出。</p>
+</section>
+
+<section class="panel">
+  <form method="get" class="form-grid">
+    <label>
+      <span>姓名或学号 <em>*</em></span>
+      <input type="text" name="name" required value="{{ name }}" placeholder="必填">
+    </label>
+    <label>
+      <span>知识点关键字</span>
+      <input type="text" name="knowledge" value="{{ knowledge }}" placeholder="可空">
+    </label>
+    <label>
+      <span>起始日期</span>
+      <input type="date" name="date_from" value="{{ date_from }}">
+    </label>
+    <label>
+      <span>结束日期</span>
+      <input type="date" name="date_to" value="{{ date_to }}">
+    </label>
+    <div class="form-actions span-2">
+      <button type="submit" class="btn btn-primary">生成总结</button>
+      {% if name %}
+      <a class="btn" href="{{ url_for('summary_export', name=name, knowledge=knowledge, date_from=date_from, date_to=date_to, fmt='txt') }}">导出 TXT</a>
+      <a class="btn" href="{{ url_for('summary_export', name=name, knowledge=knowledge, date_from=date_from, date_to=date_to, fmt='csv') }}">导出 CSV</a>
+      {% endif %}
+    </div>
+  </form>
+</section>
+
+{% if searched and summaries %}
+  {% for s in summaries %}
+  <section class="panel summary-block">
+    <h2>{{ s.student.name }}（学号 {{ s.student.id }}）</h2>
+    <dl class="summary-dl">
+      <div>
+        <dt>作业条数</dt>
+        <dd>{{ s.homework_count }}</dd>
+      </div>
+      <div>
+        <dt>缺漏条数</dt>
+        <dd>{{ s.defect_count }}</dd>
+      </div>
+      <div>
+        <dt>平均正确率</dt>
+        <dd>
+          {% if s.average_accuracy is none %}
+            暂无作业数据
+          {% else %}
+            {{ "%.4f"|format(s.average_accuracy) }}（约 {{ "%.0f"|format(s.average_accuracy * 100) }}%）
+          {% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>最弱知识点</dt>
+        <dd>
+          {% if s.top_weak_module %}
+            {{ s.top_weak_module }}（累计频次 {{ s.top_weak_freq }}）
+          {% else %}
+            暂无缺漏数据
+          {% endif %}
+        </dd>
+      </div>
+    </dl>
+  </section>
+  {% endfor %}
+{% elif searched %}
+  <p class="empty">无总结结果。</p>
+{% endif %}
+{% endblock %}

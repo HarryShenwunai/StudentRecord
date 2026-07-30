@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}查询历史 · 学生作业与知识缺漏管理系统{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>学习情况</h1>
+  <p class="lead">按姓名或学号查看作业与缺漏历史，可按日期和知识点筛选。</p>
+</section>
+
+<section class="panel">
+  <form method="get" class="form-grid">
+    <label>
+      <span>姓名或学号 <em>*</em></span>
+      <input type="text" name="name" required value="{{ name }}" placeholder="必填">
+    </label>
+    <label>
+      <span>知识点关键字</span>
+      <input type="text" name="knowledge" value="{{ knowledge }}" placeholder="可空">
+    </label>
+    <label>
+      <span>起始日期</span>
+      <input type="date" name="date_from" value="{{ date_from }}">
+    </label>
+    <label>
+      <span>结束日期</span>
+      <input type="date" name="date_to" value="{{ date_to }}">
+    </label>
+    <div class="form-actions span-2">
+      <button type="submit" class="btn btn-primary">查询</button>
+    </div>
+  </form>
+</section>
+
+{% if searched and results %}
+  {% for item in results %}
+  <section class="panel">
+    <h2>{{ item.student.name }}（学号 {{ item.student.id }}）</h2>
+
+    <h3>作业记录（{{ item.homeworks|length }} 条）</h3>
+    {% if item.homeworks %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>日期</th>
+            <th>知识点</th>
+            <th>内容</th>
+            <th>正确率</th>
+            <th>表现</th>
+            {% if can_homework_write %}<th>操作</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in item.homeworks %}
+          <tr>
+            <td>{{ h.date }}</td>
+            <td>{{ h.module_name or "—" }}</td>
+            <td>{{ h.content or "—" }}</td>
+            <td>{{ "%.2f"|format(h.accuracy) }}</td>
+            <td>{{ h.performance or "无" }}</td>
+            {% if can_homework_write %}
+            <td class="row-actions">
+              <a class="btn btn-sm" href="{{ url_for('homework_edit', record_id=h.id) }}">编辑</a>
+              <form method="post" action="{{ url_for('homework_delete', record_id=h.id) }}" class="inline-form" onsubmit="return confirm('确认删除该作业记录？');">
+                <input type="hidden" name="next" value="{{ request.full_path }}">
+                <button type="submit" class="btn btn-sm btn-danger">删除</button>
+              </form>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">（无作业记录）</p>
+    {% endif %}
+
+    <h3>知识缺漏（{{ item.defects|length }} 条）</h3>
+    {% if item.defects %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>知识点</th>
+            <th>频次</th>
+            <th>进度</th>
+            <th>原因</th>
+            <th>建议</th>
+            {% if can_defect_write %}<th>操作</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in item.defects %}
+          <tr>
+            <td>{{ d.module_name }}</td>
+            <td>{{ d.freq }}</td>
+            <td><span class="badge badge-{{ d.progress|replace(' ', '-')|lower }}">{{ progress_label(d.progress) }}</span></td>
+            <td>{{ d.reason or "无" }}</td>
+            <td>{{ d.suggestion or "无" }}</td>
+            {% if can_defect_write %}
+            <td class="row-actions">
+              <a class="btn btn-sm" href="{{ url_for('defect_edit', record_id=d.id) }}">编辑</a>
+              <form method="post" action="{{ url_for('defect_delete', record_id=d.id) }}" class="inline-form" onsubmit="return confirm('确认删除该缺漏记录？');">
+                <input type="hidden" name="next" value="{{ request.full_path }}">
+                <button type="submit" class="btn btn-sm btn-danger">删除</button>
+              </form>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">（无缺漏记录）</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+{% elif searched %}
+  <p class="empty">无查询结果。</p>
+{% endif %}
+{% endblock %}

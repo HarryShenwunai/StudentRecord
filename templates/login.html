@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}登录 · 学生作业与知识缺漏{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+{% block main_class %}auth-main{% endblock %}
+{% block content %}
+<section class="auth-shell" aria-label="登录">
+  <div class="login-card">
+    <p class="login-brand">学生作业与知识缺漏</p>
+    <h1 class="login-title">登录</h1>
+    <p class="login-lead">可用邮箱或用户名登录。教师可自助注册；家长账号由管理员创建。</p>
+    <form method="post" class="login-form" autocomplete="on">
+      <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+      <label class="field">
+        <span>邮箱或用户名</span>
+        <input type="text" name="username" required maxlength="254"
+               autocomplete="username"
+               placeholder="例如 name@school.com 或 admin">
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input type="password" name="password" required minlength="8" maxlength="128"
+               autocomplete="current-password" placeholder="至少 8 位，含字母和数字">
+      </label>
+      <button type="submit" class="btn btn-primary login-submit">登录</button>
+    </form>
+    <p class="auth-switch">还没有账号？<a href="{{ url_for('register') }}">用邮箱注册</a></p>
+  </div>
+</section>
+{% endblock %}

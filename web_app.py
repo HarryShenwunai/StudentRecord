@@ -1,24 +1,64 @@
 """学生作业与知识缺漏管理系统 – Web 入口（Flask）。
 
-复用现有 services / storage，不重复业务逻辑。
+PostgreSQL（或 memory://）为权威库；业务变更后双写导出同构 data.json。
 """
 
 from __future__ import annotations
 
 import os
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
+from urllib.parse import quote
 
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import (
+    Flask,
+    Response,
+    abort,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
+from auth.permissions import (
+    ALL_PERMISSIONS,
+    PERMISSION_GROUPS,
+    PERMISSION_LABELS,
+    ROLE_LABELS,
+    VALID_ROLES,
+    defaults_for_role,
+)
+from auth.service import (
+    DEFAULT_ADMIN_PASSWORD,
+    DEFAULT_ADMIN_USERNAME,
+    AuthService,
+    greeting_name,
+)
+from db.base import UserRecord
+from db.factory import normalize_database_url, try_create_backend
+from db.json_bridge import (
+    dual_write,
+    export_app_data_to_json,
+    import_app_data_from_json,
+    sync_json_into_backend_if_empty,
+)
 from models import PROGRESS_DISPLAY, VALID_PROGRESS, AppData, normalize_progress, progress_label
-from services import defect_service, homework_service, stats_service, student_service
-from storage import DEFAULT_DATA_FILE, ensure_data_file, load_data, save_data
-from utils import parse_accuracy, parse_date, parse_freq, today_str
+from services import (
+    defect_service,
+    export_service,
+    homework_service,
+    knowledge_point_service,
+    stats_service,
+    student_service,
+)
+from storage import DEFAULT_DATA_FILE, ensure_data_file, load_data
+from utils import parse_date, parse_freq, today_str
 
 
 def _setup_console_encoding() -> None:
-    """尽量让 Windows 控制台正确显示中文。"""
     if sys.platform != "win32":
         return
     for stream in (sys.stdout, sys.stderr, sys.stdin):
@@ -28,36 +68,140 @@ def _setup_console_encoding() -> None:
             pass
 
 
-def create_app(data_path: Optional[str] = None) -> Flask:
-    """创建 Flask 应用；可通过 data_path 指定数据文件（测试用）。"""
+ENDPOINT_PERMS: Dict[str, str] = {
+    "students": "students.read",
+    "students_import": "students.import",
+    "homework": "homework.write",
+    "homework_edit": "homework.write",
+    "homework_delete": "homework.write",
+    "defects": "defects.write",
+    "defect_edit": "defects.write",
+    "defect_delete": "defects.write",
+    "history": "history.read",
+    "summary": "summary.read",
+    "summary_export": "summary.export",
+    "trend": "trend.read",
+    "users": "users.manage",
+    "user_edit": "users.manage",
+    "user_delete": "users.manage",
+    "data_sync": "data.sync",
+    # /account is available to any logged-in user (no code here).
+}
+
+
+def create_app(
+    data_path: Optional[str] = None,
+    database_url: Optional[str] = None,
+) -> Flask:
+    """创建 Flask 应用。
+
+    ``database_url`` 默认读 ``DATABASE_URL``。
+    测试请传入 ``memory://``。未配置库时 Web 仅显示配置提示页。
+    """
     app = Flask(__name__)
     app.secret_key = os.environ.get("FLASK_SECRET_KEY", "student-homework-local-dev")
 
     path = data_path or os.environ.get("DATA_FILE") or DEFAULT_DATA_FILE
     app.config["DATA_PATH"] = path
     ensure_data_file(path)
-    app.config["APP_DATA"] = load_data(path)
+
+    url = normalize_database_url(database_url)
+    app.config["DATABASE_URL"] = url
+    app.config["DB_ERROR"] = None
+
+    backend = None
+    auth: Optional[AuthService] = None
+    if url:
+        backend, err = try_create_backend(url)
+        if backend is None:
+            # Do not crash the process: show setup page with the real error.
+            app.config["AUTH_ENABLED"] = False
+            app.config["DB_ERROR"] = err or "数据库连接失败"
+            app.config["APP_DATA"] = load_data(path)
+        else:
+            app.config["AUTH_ENABLED"] = True
+            auth = AuthService(backend)
+            auth.ensure_seed_admin()
+            sync_json_into_backend_if_empty(backend, path)
+            app.config["APP_DATA"] = backend.load_app_data()
+    else:
+        app.config["AUTH_ENABLED"] = False
+        app.config["APP_DATA"] = load_data(path)
+
+    app.config["DB_BACKEND"] = backend
+    app.config["AUTH_SERVICE"] = auth
+
+    @app.teardown_appcontext
+    def _teardown(_exc: Optional[BaseException]) -> None:
+        return None
 
     @app.context_processor
     def inject_globals() -> Dict[str, Any]:
+        user = getattr(g, "current_user", None)
+        perms: Set[str] = set(user.permissions) if user else set()
         return {
             "progress_label": progress_label,
             "PROGRESS_DISPLAY": PROGRESS_DISPLAY,
             "VALID_PROGRESS": VALID_PROGRESS,
             "today": today_str(),
+            "current_user": user,
+            "user_permissions": perms,
+            "role_labels": ROLE_LABELS,
+            "auth_enabled": app.config["AUTH_ENABLED"],
+            "db_error": app.config.get("DB_ERROR"),
+            "has_perm": lambda code: bool(auth and user and auth.user_has_perm(user, code)),
+            "greeting_name": greeting_name(user) if user else "",
         }
 
     def get_data() -> AppData:
         return app.config["APP_DATA"]
 
+    def get_auth() -> AuthService:
+        svc = app.config["AUTH_SERVICE"]
+        if svc is None:
+            abort(503)
+        return svc
+
     def autosave() -> None:
+        data = get_data()
+        backend_obj = app.config["DB_BACKEND"]
+        json_path = app.config["DATA_PATH"]
         try:
-            save_data(get_data(), app.config["DATA_PATH"])
+            if backend_obj is not None:
+                ok, msg = dual_write(backend_obj, data, json_path)
+                if not ok:
+                    flash(msg, "error")
+            else:
+                from storage import save_data
+
+                save_data(data, json_path)
         except OSError as exc:
             flash("自动保存失败：{0}".format(exc), "error")
 
+    def current_user() -> Optional[UserRecord]:
+        return getattr(g, "current_user", None)
+
+    def parent_scope_ids() -> Optional[Set[str]]:
+        user = current_user()
+        if user is None or user.role != "parent":
+            return None
+        return set(user.linked_student_ids)
+
+    def filter_students_for_user(students: List[Any]) -> List[Any]:
+        scope = parent_scope_ids()
+        if scope is None:
+            return students
+        return [s for s in students if s.id in scope]
+
+    def require_perm(code: str) -> Optional[Response]:
+        user = current_user()
+        svc = app.config["AUTH_SERVICE"]
+        if svc is None or user is None or not svc.user_has_perm(user, code):
+            flash("权限不足：需要 {0}".format(code), "error")
+            return redirect(url_for("index"))
+        return None
+
     def parse_optional_date_filters() -> Tuple[bool, Optional[str], Optional[str], str]:
-        """解析可选日期筛选。返回 (ok, date_from, date_to, error)。"""
         date_from_raw = (request.values.get("date_from") or "").strip()
         date_to_raw = (request.values.get("date_to") or "").strip()
         date_from: Optional[str] = None
@@ -74,53 +218,256 @@ def create_app(data_path: Optional[str] = None) -> Flask:
             date_to = parsed
         return True, date_from, date_to, ""
 
+    @app.before_request
+    def load_user_and_guard() -> Optional[Response]:
+        g.current_user = None
+        if not app.config["AUTH_ENABLED"]:
+            if request.endpoint in (None, "static", "setup_required"):
+                return None
+            if request.endpoint != "setup_required":
+                return redirect(url_for("setup_required"))
+            return None
+
+        svc: AuthService = app.config["AUTH_SERVICE"]
+        uid = session.get("user_id")
+        if uid:
+            g.current_user = svc.backend.get_user_by_id(uid)
+
+        ep = request.endpoint
+        public_eps = (None, "static", "login", "logout", "register", "index", "setup_required")
+        if ep in public_eps:
+            # Logged-in users should not stay on login/register.
+            if ep in ("login", "register") and g.current_user and g.current_user.is_active:
+                return redirect(url_for("index"))
+            return None
+
+        if g.current_user is None or not g.current_user.is_active:
+            session.clear()
+            flash("请先登录", "error")
+            return redirect(url_for("login", next=request.path))
+
+        # Route-level permission (POST students add checked inside view).
+        needed = ENDPOINT_PERMS.get(ep or "")
+        if needed and not svc.user_has_perm(g.current_user, needed):
+            # defects page also allows knowledge.write for GET catalog
+            if ep == "defects" and svc.user_has_perm(g.current_user, "knowledge.write"):
+                return None
+            flash("权限不足", "error")
+            return redirect(url_for("index"))
+        return None
+
+    @app.route("/setup")
+    def setup_required():
+        return (
+            render_template(
+                "setup_required.html",
+                db_error=app.config.get("DB_ERROR"),
+                database_url_set=bool(app.config.get("DATABASE_URL")),
+            ),
+            503,
+        )
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        if not app.config["AUTH_ENABLED"]:
+            return redirect(url_for("setup_required"))
+        svc = get_auth()
+        if current_user() is not None:
+            return redirect(url_for("index"))
+        if request.method == "POST":
+            username = request.form.get("username") or ""
+            password = request.form.get("password") or ""
+            ok, msg, user = svc.authenticate(username, password)
+            if ok and user is not None:
+                session.clear()
+                session["user_id"] = user.id
+                session["username"] = user.username
+                flash(msg, "ok")
+                nxt = (request.args.get("next") or request.form.get("next") or "").strip()
+                if nxt.startswith("/") and not nxt.startswith("//"):
+                    return redirect(nxt)
+                return redirect(url_for("index"))
+            flash(msg, "error")
+        return render_template("login.html")
+
+    @app.route("/register", methods=["GET", "POST"])
+    def register():
+        if not app.config["AUTH_ENABLED"]:
+            return redirect(url_for("setup_required"))
+        svc = get_auth()
+        if current_user() is not None:
+            return redirect(url_for("index"))
+        form_values = {
+            "email": "",
+            "display_name": "",
+        }
+        if request.method == "POST":
+            email = request.form.get("email") or ""
+            display_name = request.form.get("display_name") or ""
+            password = request.form.get("password") or ""
+            confirm = request.form.get("confirm_password") or ""
+            form_values = {"email": email.strip(), "display_name": display_name.strip()}
+            ok, user, msg = svc.register_with_email(
+                email, password, display_name, confirm_password=confirm
+            )
+            if ok and user is not None:
+                session.clear()
+                session["user_id"] = user.id
+                session["username"] = user.username
+                flash(msg, "ok")
+                return redirect(url_for("index"))
+            flash(msg, "error")
+        return render_template("register.html", form_values=form_values)
+
+    @app.route("/logout", methods=["POST", "GET"])
+    def logout():
+        session.clear()
+        flash("已登出", "ok")
+        return redirect(url_for("index"))
+
+    @app.route("/account", methods=["GET", "POST"])
+    def account():
+        """Logged-in user changes own password."""
+        user = current_user()
+        if user is None:
+            flash("请先登录", "error")
+            return redirect(url_for("login", next="/account"))
+        svc = get_auth()
+        if request.method == "POST":
+            current_pw = request.form.get("current_password") or ""
+            new_pw = request.form.get("new_password") or ""
+            confirm = request.form.get("confirm_password") or ""
+            ok, msg = svc.change_own_password(
+                user, current_pw, new_pw, confirm_password=confirm
+            )
+            flash(msg, "ok" if ok else "error")
+            if ok:
+                # Refresh session user hash is not stored; re-fetch for greetings.
+                refreshed = svc.backend.get_user_by_id(user.id)
+                if refreshed is not None:
+                    g.current_user = refreshed
+                return redirect(url_for("account"))
+        return render_template("account.html", user=user)
+
+    @app.after_request
+    def no_store_for_authenticated(response: Response) -> Response:
+        """Avoid bfcache of authenticated shells after logout."""
+        if getattr(g, "current_user", None) is not None:
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            response.headers["Pragma"] = "no-cache"
+        return response
+
     @app.route("/")
     def index():
+        user = current_user()
+        if user is None:
+            return render_template("landing.html")
         data = get_data()
+        students = filter_students_for_user(data.students)
+        role_leads = {
+            "admin": "你可管理账号与全部学习档案。",
+            "teacher": "记录作业与知识缺漏，查看学生的学习情况。",
+            "parent": "查看已绑定孩子的作业与学习情况。",
+        }
         return render_template(
-            "index.html",
-            student_count=len(data.students),
+            "home.html",
+            greeting=greeting_name(user),
+            role_lead=role_leads.get(user.role, ""),
+            student_count=len(students),
             homework_count=len(data.homeworks),
             defect_count=len(data.defects),
         )
 
     @app.route("/students", methods=["GET", "POST"])
     def students():
+        denied = require_perm("students.read")
+        if denied:
+            return denied
         data = get_data()
         form_values: Dict[str, str] = {}
+        edit_values: Dict[str, str] = {}
+        svc = get_auth()
 
-        if request.method == "POST" and request.form.get("action") == "add":
-            stu_id = (request.form.get("stu_id") or "").strip()
-            name = (request.form.get("name") or "").strip()
-            comment = (request.form.get("comment") or "").strip()
-            form_values = {"stu_id": stu_id, "name": name, "comment": comment}
-            ok, msg, _ = student_service.add_student(data, stu_id, name, comment)
-            if ok:
-                autosave()
-                flash(msg, "ok")
-                return redirect(url_for("students"))
-            flash(msg, "error")
+        if request.method == "POST":
+            action = (request.form.get("action") or "").strip()
+            if action == "add":
+                if not svc.user_has_perm(current_user(), "students.write"):
+                    flash("权限不足：无法新增学生", "error")
+                    return redirect(url_for("students"))
+                stu_id = (request.form.get("stu_id") or "").strip()
+                name = (request.form.get("name") or "").strip()
+                comment = (request.form.get("comment") or "").strip()
+                form_values = {"stu_id": stu_id, "name": name, "comment": comment}
+                ok, msg, _ = student_service.add_student(data, stu_id, name, comment)
+                if ok:
+                    autosave()
+                    flash(msg, "ok")
+                    return redirect(url_for("students"))
+                flash(msg, "error")
+            elif action == "edit":
+                if not svc.user_has_perm(current_user(), "students.write"):
+                    flash("权限不足：无法编辑学生", "error")
+                    return redirect(url_for("students"))
+                stu_id = (request.form.get("stu_id") or "").strip()
+                name = (request.form.get("name") or "").strip()
+                comment = (request.form.get("comment") or "").strip()
+                edit_values = {"stu_id": stu_id, "name": name, "comment": comment}
+                ok, msg, _ = student_service.update_student(data, stu_id, name, comment)
+                if ok:
+                    autosave()
+                    flash(msg, "ok")
+                    return redirect(url_for("students"))
+                flash(msg, "error")
+            elif action == "delete":
+                if not svc.user_has_perm(current_user(), "students.write"):
+                    flash("权限不足：无法删除学生", "error")
+                    return redirect(url_for("students"))
+                stu_id = (request.form.get("stu_id") or "").strip()
+                ok, msg = student_service.delete_student(data, stu_id)
+                if ok:
+                    svc.unlink_student(stu_id)
+                    autosave()
+                    flash(msg, "ok")
+                    return redirect(url_for("students"))
+                flash(msg, "error")
 
         keyword = (request.values.get("q") or "").strip()
         if keyword:
             students_list = student_service.search_students_by_name(data, keyword)
         else:
             students_list = student_service.list_students(data)
+        students_list = filter_students_for_user(students_list)
+
+        edit_stu_id = (request.values.get("edit") or edit_values.get("stu_id") or "").strip()
+        if edit_stu_id and not edit_values:
+            target = student_service.find_student_by_id(data, edit_stu_id)
+            if target is not None:
+                edit_values = {
+                    "stu_id": target.id,
+                    "name": target.name,
+                    "comment": target.comment or "",
+                }
 
         return render_template(
             "students.html",
             students=students_list,
             keyword=keyword,
             form_values=form_values,
+            edit_values=edit_values,
+            can_write=svc.user_has_perm(current_user(), "students.write"),
         )
 
     @app.route("/homework", methods=["GET", "POST"])
     def homework():
+        denied = require_perm("homework.write")
+        if denied:
+            return denied
         data = get_data()
         form_values: Dict[str, str] = {
             "stu_id": "",
             "date": today_str(),
             "content": "",
+            "module_name": "",
             "accuracy": "",
             "performance": "",
         }
@@ -129,37 +476,138 @@ def create_app(data_path: Optional[str] = None) -> Flask:
             stu_id = (request.form.get("stu_id") or "").strip()
             date_raw = (request.form.get("date") or "").strip() or today_str()
             content = (request.form.get("content") or "").strip()
+            module_name = (request.form.get("module_name") or "").strip()
             acc_raw = (request.form.get("accuracy") or "").strip()
             performance = (request.form.get("performance") or "").strip()
             form_values = {
                 "stu_id": stu_id,
                 "date": date_raw,
                 "content": content,
+                "module_name": module_name,
                 "accuracy": acc_raw,
                 "performance": performance,
             }
+            ok, msg, _ = homework_service.add_homework(
+                data,
+                stu_id,
+                date_raw,
+                content,
+                acc_raw,
+                performance,
+                module_name=module_name,
+            )
+            if ok:
+                autosave()
+                flash(msg, "ok")
+                return redirect(url_for("homework"))
+            flash(msg, "error")
 
-            ok_acc, accuracy, err = parse_accuracy(acc_raw)
-            if not ok_acc or accuracy is None:
-                flash(err, "error")
-            else:
-                ok, msg, _ = homework_service.add_homework(
-                    data, stu_id, date_raw, content, accuracy, performance
-                )
-                if ok:
-                    autosave()
-                    flash(msg, "ok")
-                    return redirect(url_for("homework"))
-                flash(msg, "error")
-
+        all_kps = knowledge_point_service.list_knowledge_points(data)
+        kp_paths = {
+            kp.id: knowledge_point_service.display_path(data, kp) for kp in all_kps
+        }
+        recent = sorted(
+            list(data.homeworks),
+            key=lambda h: (h.date, h.id),
+            reverse=True,
+        )[:20]
         return render_template(
             "homework.html",
-            students=student_service.list_students(data),
+            students=filter_students_for_user(student_service.list_students(data)),
             form_values=form_values,
+            knowledge_points=all_kps,
+            kp_paths=kp_paths,
+            recent_homeworks=recent,
         )
+
+    @app.route("/homework/<record_id>/edit", methods=["GET", "POST"])
+    def homework_edit(record_id: str):
+        denied = require_perm("homework.write")
+        if denied:
+            return denied
+        data = get_data()
+        record = homework_service.find_homework_by_id(data, record_id)
+        if record is None:
+            flash("作业记录不存在", "error")
+            return redirect(url_for("homework"))
+
+        form_values: Dict[str, str] = {
+            "stu_id": record.stu_id,
+            "date": record.date,
+            "content": record.content or "",
+            "module_name": record.module_name or "",
+            "accuracy": "{0:g}".format(record.accuracy),
+            "performance": record.performance or "",
+        }
+
+        if request.method == "POST":
+            date_raw = (request.form.get("date") or "").strip() or today_str()
+            content = (request.form.get("content") or "").strip()
+            module_name = (request.form.get("module_name") or "").strip()
+            acc_raw = (request.form.get("accuracy") or "").strip()
+            performance = (request.form.get("performance") or "").strip()
+            form_values = {
+                "stu_id": record.stu_id,
+                "date": date_raw,
+                "content": content,
+                "module_name": module_name,
+                "accuracy": acc_raw,
+                "performance": performance,
+            }
+            ok, msg, _ = homework_service.update_homework(
+                data,
+                record_id,
+                date_raw,
+                content,
+                acc_raw,
+                performance,
+                module_name=module_name,
+            )
+            if ok:
+                autosave()
+                flash(msg, "ok")
+                return redirect(url_for("homework"))
+            flash(msg, "error")
+
+        all_kps = knowledge_point_service.list_knowledge_points(data)
+        kp_paths = {
+            kp.id: knowledge_point_service.display_path(data, kp) for kp in all_kps
+        }
+        student = student_service.find_student_by_id(data, record.stu_id)
+        return render_template(
+            "homework_edit.html",
+            record=record,
+            student=student,
+            form_values=form_values,
+            knowledge_points=all_kps,
+            kp_paths=kp_paths,
+        )
+
+    @app.route("/homework/<record_id>/delete", methods=["POST"])
+    def homework_delete(record_id: str):
+        denied = require_perm("homework.write")
+        if denied:
+            return denied
+        data = get_data()
+        ok, msg = homework_service.delete_homework(data, record_id)
+        if ok:
+            autosave()
+        flash(msg, "ok" if ok else "error")
+        nxt = (request.form.get("next") or "").strip()
+        if nxt.startswith("/") and not nxt.startswith("//"):
+            return redirect(nxt)
+        return redirect(url_for("homework"))
 
     @app.route("/defects", methods=["GET", "POST"])
     def defects():
+        svc = get_auth()
+        user = current_user()
+        can_defect = svc.user_has_perm(user, "defects.write")
+        can_kp = svc.user_has_perm(user, "knowledge.write")
+        if not can_defect and not can_kp:
+            flash("权限不足", "error")
+            return redirect(url_for("index"))
+
         data = get_data()
         form_values: Dict[str, str] = {
             "stu_id": "",
@@ -169,35 +617,210 @@ def create_app(data_path: Optional[str] = None) -> Flask:
             "suggestion": "",
             "progress": "Not started",
         }
+        kp_form: Dict[str, str] = {
+            "name": "",
+            "category": "",
+            "note": "",
+            "parent_id": "",
+            "id": "",
+        }
+        kp_keyword = (request.values.get("kp_q") or "").strip()
+        edit_kp_id = (request.values.get("edit_kp") or "").strip()
 
         if request.method == "POST":
-            stu_id = (request.form.get("stu_id") or "").strip()
+            action = (request.form.get("action") or "add_defect").strip()
+            if action == "add_knowledge_point":
+                if not can_kp:
+                    flash("权限不足：无法管理知识点", "error")
+                    return redirect(url_for("defects"))
+                name = (request.form.get("kp_name") or "").strip()
+                category = (request.form.get("kp_category") or "").strip()
+                note = (request.form.get("kp_note") or "").strip()
+                parent_id = (request.form.get("kp_parent_id") or "").strip()
+                kp_form = {
+                    "name": name,
+                    "category": category,
+                    "note": note,
+                    "parent_id": parent_id,
+                    "id": "",
+                }
+                ok, msg, _ = knowledge_point_service.add_knowledge_point(
+                    data,
+                    name,
+                    category=category,
+                    note=note,
+                    parent_id=parent_id,
+                )
+                if ok:
+                    autosave()
+                    flash(msg, "ok")
+                    return redirect(url_for("defects", kp_q=kp_keyword or None))
+                flash(msg, "error")
+            elif action == "edit_knowledge_point":
+                if not can_kp:
+                    flash("权限不足：无法管理知识点", "error")
+                    return redirect(url_for("defects"))
+                kp_id = (request.form.get("kp_id") or "").strip()
+                name = (request.form.get("kp_name") or "").strip()
+                category = (request.form.get("kp_category") or "").strip()
+                note = (request.form.get("kp_note") or "").strip()
+                parent_id = (request.form.get("kp_parent_id") or "").strip()
+                kp_form = {
+                    "id": kp_id,
+                    "name": name,
+                    "category": category,
+                    "note": note,
+                    "parent_id": parent_id,
+                }
+                edit_kp_id = kp_id
+                ok, msg, _ = knowledge_point_service.update_knowledge_point(
+                    data,
+                    kp_id,
+                    name,
+                    category=category,
+                    note=note,
+                    parent_id=parent_id,
+                )
+                if ok:
+                    autosave()
+                    flash(msg, "ok")
+                    return redirect(url_for("defects", kp_q=kp_keyword or None))
+                flash(msg, "error")
+            elif action == "delete_knowledge_point":
+                if not can_kp:
+                    flash("权限不足：无法管理知识点", "error")
+                    return redirect(url_for("defects"))
+                kp_id = (request.form.get("kp_id") or "").strip()
+                ok, msg = knowledge_point_service.delete_knowledge_point(data, kp_id)
+                if ok:
+                    autosave()
+                    flash(msg, "ok")
+                    return redirect(url_for("defects", kp_q=kp_keyword or None))
+                flash(msg, "error")
+            else:
+                if not can_defect:
+                    flash("权限不足：无法记录缺漏", "error")
+                    return redirect(url_for("defects"))
+                stu_id = (request.form.get("stu_id") or "").strip()
+                module_name = (request.form.get("module_name") or "").strip()
+                reason = (request.form.get("reason") or "").strip()
+                freq_raw = (request.form.get("freq") or "").strip()
+                suggestion = (request.form.get("suggestion") or "").strip()
+                prog_raw = (request.form.get("progress") or "").strip()
+                form_values = {
+                    "stu_id": stu_id,
+                    "module_name": module_name,
+                    "reason": reason,
+                    "freq": freq_raw,
+                    "suggestion": suggestion,
+                    "progress": prog_raw or "Not started",
+                }
+                ok_f, freq, err = parse_freq(freq_raw)
+                if not ok_f or freq is None:
+                    flash(err, "error")
+                else:
+                    progress = normalize_progress(prog_raw) if prog_raw else "Not started"
+                    if progress not in VALID_PROGRESS:
+                        chinese_opts = " / ".join(
+                            PROGRESS_DISPLAY[p] for p in VALID_PROGRESS
+                        )
+                        flash("进度无效，可选：{0}".format(chinese_opts), "error")
+                    else:
+                        ok, msg, _ = defect_service.add_defect(
+                            data,
+                            stu_id,
+                            module_name,
+                            reason,
+                            freq,
+                            suggestion,
+                            progress,
+                        )
+                        if ok:
+                            autosave()
+                            flash(msg, "ok")
+                            return redirect(url_for("defects"))
+                        flash(msg, "error")
+
+        if edit_kp_id and not kp_form.get("id"):
+            kp_item = knowledge_point_service.find_by_id(data, edit_kp_id)
+            if kp_item is not None:
+                kp_form = {
+                    "id": kp_item.id,
+                    "name": kp_item.name,
+                    "category": kp_item.category or "",
+                    "note": kp_item.note or "",
+                    "parent_id": kp_item.parent_id or "",
+                }
+
+        all_kps = knowledge_point_service.list_knowledge_points(data)
+        filtered_kps = knowledge_point_service.search_knowledge_points(data, kp_keyword)
+        kp_paths = {
+            kp.id: knowledge_point_service.display_path(data, kp) for kp in all_kps
+        }
+        recent = list(reversed(data.defects))[:20]
+        return render_template(
+            "defects.html",
+            students=filter_students_for_user(student_service.list_students(data)),
+            knowledge_points=all_kps,
+            filtered_knowledge_points=filtered_kps,
+            kp_paths=kp_paths,
+            kp_keyword=kp_keyword,
+            form_values=form_values,
+            kp_form=kp_form,
+            can_defect=can_defect,
+            can_kp=can_kp,
+            recent_defects=recent if can_defect else [],
+            editing_kp=bool(kp_form.get("id")),
+        )
+
+    @app.route("/defects/<record_id>/edit", methods=["GET", "POST"])
+    def defect_edit(record_id: str):
+        denied = require_perm("defects.write")
+        if denied:
+            return denied
+        data = get_data()
+        record = defect_service.find_defect_by_id(data, record_id)
+        if record is None:
+            flash("缺漏记录不存在", "error")
+            return redirect(url_for("defects"))
+
+        form_values: Dict[str, str] = {
+            "stu_id": record.stu_id,
+            "module_name": record.module_name or "",
+            "reason": record.reason or "",
+            "freq": str(record.freq),
+            "suggestion": record.suggestion or "",
+            "progress": record.progress or "Not started",
+        }
+
+        if request.method == "POST":
             module_name = (request.form.get("module_name") or "").strip()
             reason = (request.form.get("reason") or "").strip()
             freq_raw = (request.form.get("freq") or "").strip()
             suggestion = (request.form.get("suggestion") or "").strip()
             prog_raw = (request.form.get("progress") or "").strip()
             form_values = {
-                "stu_id": stu_id,
+                "stu_id": record.stu_id,
                 "module_name": module_name,
                 "reason": reason,
                 "freq": freq_raw,
                 "suggestion": suggestion,
                 "progress": prog_raw or "Not started",
             }
-
             ok_f, freq, err = parse_freq(freq_raw)
             if not ok_f or freq is None:
                 flash(err, "error")
             else:
                 progress = normalize_progress(prog_raw) if prog_raw else "Not started"
                 if progress not in VALID_PROGRESS:
-                    chinese_opts = " / ".join(PROGRESS_DISPLAY[p] for p in VALID_PROGRESS)
+                    chinese_opts = " / ".join(
+                        PROGRESS_DISPLAY[p] for p in VALID_PROGRESS
+                    )
                     flash("进度无效，可选：{0}".format(chinese_opts), "error")
                 else:
-                    ok, msg, _ = defect_service.add_defect(
+                    ok, msg, _ = defect_service.update_defect(
                         data,
-                        stu_id,
+                        record_id,
                         module_name,
                         reason,
                         freq,
@@ -210,14 +833,40 @@ def create_app(data_path: Optional[str] = None) -> Flask:
                         return redirect(url_for("defects"))
                     flash(msg, "error")
 
+        all_kps = knowledge_point_service.list_knowledge_points(data)
+        kp_paths = {
+            kp.id: knowledge_point_service.display_path(data, kp) for kp in all_kps
+        }
+        student = student_service.find_student_by_id(data, record.stu_id)
         return render_template(
-            "defects.html",
-            students=student_service.list_students(data),
+            "defect_edit.html",
+            record=record,
+            student=student,
             form_values=form_values,
+            knowledge_points=all_kps,
+            kp_paths=kp_paths,
         )
+
+    @app.route("/defects/<record_id>/delete", methods=["POST"])
+    def defect_delete(record_id: str):
+        denied = require_perm("defects.write")
+        if denied:
+            return denied
+        data = get_data()
+        ok, msg = defect_service.delete_defect(data, record_id)
+        if ok:
+            autosave()
+        flash(msg, "ok" if ok else "error")
+        nxt = (request.form.get("next") or "").strip()
+        if nxt.startswith("/") and not nxt.startswith("//"):
+            return redirect(nxt)
+        return redirect(url_for("defects"))
 
     @app.route("/history", methods=["GET", "POST"])
     def history():
+        denied = require_perm("history.read")
+        if denied:
+            return denied
         data = get_data()
         name = (request.values.get("name") or "").strip()
         knowledge = (request.values.get("knowledge") or "").strip() or None
@@ -237,6 +886,7 @@ def create_app(data_path: Optional[str] = None) -> Flask:
                     by_id = student_service.find_student_by_id(data, name)
                     if by_id is not None and by_id not in students_found:
                         students_found.append(by_id)
+                    students_found = filter_students_for_user(students_found)
                     if not students_found:
                         flash("未找到学生：{0}".format(name), "error")
                     else:
@@ -259,10 +909,15 @@ def create_app(data_path: Optional[str] = None) -> Flask:
             knowledge=(request.values.get("knowledge") or "").strip(),
             results=results,
             searched=searched,
+            can_homework_write=get_auth().user_has_perm(current_user(), "homework.write"),
+            can_defect_write=get_auth().user_has_perm(current_user(), "defects.write"),
         )
 
     @app.route("/summary", methods=["GET", "POST"])
     def summary():
+        denied = require_perm("summary.read")
+        if denied:
+            return denied
         data = get_data()
         name = (request.values.get("name") or "").strip()
         knowledge = (request.values.get("knowledge") or "").strip() or None
@@ -288,6 +943,16 @@ def create_app(data_path: Optional[str] = None) -> Flask:
                     if not ok:
                         flash(msg, "error")
                         summaries = []
+                    else:
+                        scope = parent_scope_ids()
+                        if scope is not None:
+                            summaries = [
+                                s
+                                for s in summaries
+                                if s.get("student") and s["student"].id in scope
+                            ]
+                            if not summaries:
+                                flash("未找到学生：{0}".format(name), "error")
 
         return render_template(
             "summary.html",
@@ -299,6 +964,285 @@ def create_app(data_path: Optional[str] = None) -> Flask:
             searched=searched,
         )
 
+    @app.route("/summary/export")
+    def summary_export():
+        denied = require_perm("summary.export")
+        if denied:
+            return denied
+        data = get_data()
+        name = (request.values.get("name") or "").strip()
+        knowledge = (request.values.get("knowledge") or "").strip() or None
+        fmt = (request.values.get("fmt") or "txt").strip().lower()
+        if fmt not in ("txt", "csv"):
+            flash("导出格式仅支持 txt 或 csv", "error")
+            return redirect(url_for("summary", name=name))
+        if not name:
+            flash("姓名不能为空", "error")
+            return redirect(url_for("summary"))
+
+        ok_dates, date_from, date_to, err = parse_optional_date_filters()
+        if not ok_dates:
+            flash(err, "error")
+            return redirect(url_for("summary", name=name))
+
+        ok, msg, summaries = stats_service.summary_by_name(
+            data,
+            name,
+            date_from=date_from,
+            date_to=date_to,
+            knowledge_point=knowledge,
+        )
+        if not ok:
+            flash(msg, "error")
+            return redirect(url_for("summary", name=name))
+
+        scope = parent_scope_ids()
+        if scope is not None:
+            summaries = [
+                s for s in summaries if s.get("student") and s["student"].id in scope
+            ]
+            if not summaries:
+                flash("无权导出该学生", "error")
+                return redirect(url_for("summary", name=name))
+
+        if fmt == "csv":
+            content = export_service.render_summary_csv(summaries)
+            mimetype = "text/csv; charset=utf-8"
+            filename = "summary_{0}.csv".format(name)
+        else:
+            content = export_service.render_summary_txt(summaries)
+            mimetype = "text/plain; charset=utf-8"
+            filename = "summary_{0}.txt".format(name)
+
+        return Response(
+            content,
+            mimetype=mimetype,
+            headers={
+                "Content-Disposition": "attachment; filename=\"{0}\"; filename*=UTF-8''{1}".format(
+                    filename.encode("ascii", "ignore").decode("ascii")
+                    or "summary.{0}".format(fmt),
+                    quote(filename),
+                )
+            },
+        )
+
+    @app.route("/students/import", methods=["GET", "POST"])
+    def students_import():
+        denied = require_perm("students.import")
+        if denied:
+            return denied
+        data = get_data()
+        import_text = ""
+        if request.method == "POST":
+            import_text = request.form.get("import_text") or ""
+            upload = request.files.get("import_file")
+            if upload and upload.filename:
+                try:
+                    raw = upload.read()
+                    import_text = raw.decode("utf-8-sig")
+                except (OSError, UnicodeDecodeError) as exc:
+                    flash("读取上传文件失败：{0}".format(exc), "error")
+                    return render_template(
+                        "students_import.html", import_text=import_text
+                    )
+
+            ok_count, fail_count, messages, _ = student_service.batch_import_students(
+                data, import_text
+            )
+            for m in messages[:20]:
+                flash(m, "ok" if "已新增" in m or "跳过" in m else "error")
+            if len(messages) > 20:
+                flash(
+                    "……另有 {0} 条详细信息未全部显示".format(len(messages) - 20),
+                    "error",
+                )
+            if ok_count:
+                autosave()
+                flash(
+                    "成功导入 {0} 人（失败/无效 {1} 条）".format(ok_count, fail_count),
+                    "ok",
+                )
+                return redirect(url_for("students"))
+            flash("未导入任何学生（失败/无效 {0} 条）".format(fail_count), "error")
+
+        return render_template("students_import.html", import_text=import_text)
+
+    @app.route("/trend", methods=["GET", "POST"])
+    def trend():
+        denied = require_perm("trend.read")
+        if denied:
+            return denied
+        data = get_data()
+        name = (request.values.get("name") or "").strip()
+        results: List[Any] = []
+        searched = False
+
+        if request.method == "POST" or name:
+            searched = True
+            if not name:
+                flash("姓名不能为空", "error")
+            else:
+                ok, msg, results = stats_service.trend_by_name(data, name, n=3)
+                if not ok:
+                    flash(msg, "error")
+                    results = []
+                else:
+                    scope = parent_scope_ids()
+                    if scope is not None:
+                        results = [
+                            r
+                            for r in results
+                            if r.get("student") and r["student"].id in scope
+                        ]
+                        if not results:
+                            flash("未找到学生：{0}".format(name), "error")
+
+        return render_template(
+            "trend.html",
+            name=name,
+            results=results,
+            searched=searched,
+        )
+
+    @app.route("/users", methods=["GET", "POST"])
+    def users():
+        denied = require_perm("users.manage")
+        if denied:
+            return denied
+        svc = get_auth()
+        actor = current_user()
+        assert actor is not None
+        data = get_data()
+
+        if request.method == "POST" and request.form.get("action") == "create":
+            username = request.form.get("username") or ""
+            password = request.form.get("password") or ""
+            confirm = request.form.get("confirm_password") or ""
+            role = request.form.get("role") or "teacher"
+            perms = request.form.getlist("permissions")
+            links = request.form.getlist("linked_students")
+            if not perms:
+                perms = defaults_for_role(role)
+            ok, user, msg = svc.create_user(
+                username,
+                password,
+                role,
+                permissions=perms,
+                linked_student_ids=links,
+                confirm_password=confirm,
+            )
+            flash(msg, "ok" if ok else "error")
+            if ok:
+                return redirect(url_for("users"))
+
+        return render_template(
+            "users.html",
+            users=svc.backend.list_users(),
+            students=student_service.list_students(data),
+            roles=VALID_ROLES,
+            role_labels=ROLE_LABELS,
+            permission_groups=PERMISSION_GROUPS,
+            permission_labels=PERMISSION_LABELS,
+            all_permissions=ALL_PERMISSIONS,
+            defaults_for_role=defaults_for_role,
+            form_role="teacher",
+            form_perms=defaults_for_role("teacher"),
+        )
+
+    @app.route("/users/<user_id>", methods=["GET", "POST"])
+    def user_edit(user_id: str):
+        denied = require_perm("users.manage")
+        if denied:
+            return denied
+        svc = get_auth()
+        actor = current_user()
+        assert actor is not None
+        target = svc.backend.get_user_by_id(user_id)
+        if target is None:
+            flash("用户不存在", "error")
+            return redirect(url_for("users"))
+        data = get_data()
+
+        if request.method == "POST":
+            action = (request.form.get("action") or "save").strip()
+            if action == "delete":
+                ok, msg = svc.delete_user_account(actor, user_id)
+                flash(msg, "ok" if ok else "error")
+                if ok:
+                    return redirect(url_for("users"))
+                target = svc.backend.get_user_by_id(user_id) or target
+            else:
+                role = request.form.get("role") or target.role
+                perms = request.form.getlist("permissions")
+                links = request.form.getlist("linked_students")
+                is_active_raw = request.form.get("is_active")
+                is_active = True if is_active_raw == "1" else False
+                new_password = request.form.get("new_password") or ""
+                confirm = request.form.get("confirm_password") or ""
+                ok, msg, _ = svc.update_user_permissions(
+                    actor,
+                    user_id,
+                    permissions=perms,
+                    role=role,
+                    linked_student_ids=links,
+                    is_active=is_active,
+                    new_password=new_password or None,
+                    confirm_password=confirm if new_password else None,
+                )
+                flash(msg, "ok" if ok else "error")
+                if ok:
+                    return redirect(url_for("users"))
+                target = svc.backend.get_user_by_id(user_id) or target
+
+        lock_manage = target.id == actor.id
+        return render_template(
+            "user_edit.html",
+            target=target,
+            students=student_service.list_students(data),
+            roles=VALID_ROLES,
+            role_labels=ROLE_LABELS,
+            permission_groups=PERMISSION_GROUPS,
+            permission_labels=PERMISSION_LABELS,
+            lock_manage=lock_manage,
+            is_self=target.id == actor.id,
+        )
+
+    @app.route("/sync", methods=["GET", "POST"])
+    def data_sync():
+        denied = require_perm("data.sync")
+        if denied:
+            return denied
+        backend_obj = app.config["DB_BACKEND"]
+        json_path = app.config["DATA_PATH"]
+        if backend_obj is None:
+            flash("未配置数据库", "error")
+            return redirect(url_for("index"))
+
+        if request.method == "POST":
+            action = (request.form.get("action") or "").strip()
+            if action == "export":
+                ok, msg = export_app_data_to_json(backend_obj, json_path)
+                # refresh memory from backend
+                app.config["APP_DATA"] = backend_obj.load_app_data()
+                flash(msg, "ok" if ok else "error")
+            elif action == "import":
+                ok, msg, data = import_app_data_from_json(backend_obj, json_path)
+                if ok:
+                    app.config["APP_DATA"] = data
+                flash(msg, "ok" if ok else "error")
+            else:
+                flash("未知同步操作", "error")
+            return redirect(url_for("data_sync"))
+
+        return render_template(
+            "sync.html",
+            data_path=json_path,
+            student_count=len(get_data().students),
+            homework_count=len(get_data().homeworks),
+            defect_count=len(get_data().defects),
+            kp_count=len(get_data().knowledge_points),
+        )
+
     return app
 
 
@@ -308,14 +1252,36 @@ def main() -> None:
     if len(sys.argv) > 1:
         data_path = sys.argv[1]
 
-    app = create_app(data_path=data_path)
+    db_url = normalize_database_url()
+    if not db_url:
+        print("警告：未设置 DATABASE_URL。")
+        print("请使用你本机的 PostgreSQL 账号（不要照抄文档里的 user:pass 占位符），例如：")
+        print('  $env:DATABASE_URL = "postgresql://postgres:你的密码@localhost:5432/homework"')
+        print("本地快速试用：")
+        print('  $env:DATABASE_URL = "memory://"')
+        print("将启动为「未配置库」提示模式。")
+
+    app = create_app(data_path=data_path, database_url=db_url or None)
     print("数据文件：{0}".format(app.config["DATA_PATH"]))
-    data = app.config["APP_DATA"]
-    print(
-        "已加载：学生 {0} 人，作业 {1} 条，缺漏 {2} 条".format(
-            len(data.students), len(data.homeworks), len(data.defects)
+    print("数据库：{0}".format(app.config["DATABASE_URL"] or "(未配置)"))
+    if app.config.get("DB_ERROR"):
+        print("数据库连接失败，已进入配置提示模式：")
+        print(app.config["DB_ERROR"])
+    elif app.config["AUTH_ENABLED"]:
+        data = app.config["APP_DATA"]
+        print(
+            "已加载：学生 {0} 人，作业 {1} 条，缺漏 {2} 条，知识点 {3} 个".format(
+                len(data.students),
+                len(data.homeworks),
+                len(data.defects),
+                len(data.knowledge_points),
+            )
         )
-    )
+        print(
+            "默认管理员（仅首次）：{0} / {1}".format(
+                DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD
+            )
+        )
     print("请在浏览器打开：http://127.0.0.1:5000")
     app.run(host="127.0.0.1", port=5000, debug=False)
 

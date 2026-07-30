@@ -1,0 +1,108 @@
+"""Permission codes and role default templates."""
+
+from __future__ import annotations
+
+from typing import Dict, List, Sequence, Tuple
+
+VALID_ROLES = ("admin", "teacher", "parent")
+
+ROLE_LABELS = {
+    "admin": "管理员",
+    "teacher": "教师",
+    "parent": "家长",
+}
+
+# Fine-grained permission codes (whitelist).
+ALL_PERMISSIONS: Tuple[str, ...] = (
+    "students.read",
+    "students.write",
+    "students.import",
+    "homework.write",
+    "defects.write",
+    "knowledge.write",
+    "history.read",
+    "summary.read",
+    "summary.export",
+    "trend.read",
+    "users.manage",
+    "data.sync",
+)
+
+PERMISSION_LABELS: Dict[str, str] = {
+    "students.read": "查看学生",
+    "students.write": "新增学生",
+    "students.import": "批量导入学生",
+    "homework.write": "录入作业",
+    "defects.write": "记录知识缺漏",
+    "knowledge.write": "管理知识点目录",
+    "history.read": "查询历史",
+    "summary.read": "学习总结",
+    "summary.export": "导出总结",
+    "trend.read": "正确率趋势",
+    "users.manage": "用户与权限管理",
+    "data.sync": "JSON ↔ 数据库同步",
+}
+
+PERMISSION_GROUPS: List[Tuple[str, Sequence[str]]] = [
+    ("学生", ("students.read", "students.write", "students.import")),
+    ("作业与缺漏", ("homework.write", "defects.write", "knowledge.write")),
+    ("查询与统计", ("history.read", "summary.read", "summary.export", "trend.read")),
+    ("系统", ("users.manage", "data.sync")),
+]
+
+ROLE_DEFAULTS: Dict[str, Tuple[str, ...]] = {
+    "admin": ALL_PERMISSIONS,
+    "teacher": (
+        "students.read",
+        "students.write",
+        "students.import",
+        "homework.write",
+        "defects.write",
+        "knowledge.write",
+        "history.read",
+        "summary.read",
+        "summary.export",
+        "trend.read",
+    ),
+    "parent": (
+        "students.read",
+        "history.read",
+        "summary.read",
+        "trend.read",
+    ),
+}
+
+# Parent may never hold write / admin permissions even if checked in UI.
+PARENT_FORBIDDEN: Tuple[str, ...] = (
+    "students.write",
+    "students.import",
+    "homework.write",
+    "defects.write",
+    "knowledge.write",
+    "summary.export",
+    "users.manage",
+    "data.sync",
+)
+
+
+def defaults_for_role(role: str) -> List[str]:
+    """Return a mutable list of default permission codes for a role."""
+    return list(ROLE_DEFAULTS.get(role, ()))
+
+
+def sanitize_permissions(role: str, perms: Sequence[str]) -> List[str]:
+    """Keep whitelist codes; strip forbidden ones for parents; unique preserve order."""
+    seen = set()
+    out: List[str] = []
+    forbidden = set(PARENT_FORBIDDEN) if role == "parent" else set()
+    for code in perms:
+        code = (code or "").strip()
+        if code not in ALL_PERMISSIONS:
+            continue
+        if code in forbidden:
+            continue
+        if code in seen:
+            continue
+        seen.add(code)
+        out.append(code)
+    return out

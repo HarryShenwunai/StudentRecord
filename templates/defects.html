@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}知识缺漏 · 学生作业与知识缺漏管理系统{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>知识缺漏</h1>
+  <p class="lead">记下薄弱知识点、出错次数和改进进度（未开始 / 改进中 / 已掌握）。可从目录选择，也可输入新名称。</p>
+</section>
+
+{% if can_defect %}
+<section class="panel">
+  <form method="post" class="form-grid" novalidate>
+    <input type="hidden" name="action" value="add_defect">
+    <label>
+      <span>学号 <em>*</em></span>
+      {% if students %}
+      <select name="stu_id" required>
+        <option value="">请选择学生</option>
+        {% for s in students %}
+        <option value="{{ s.id }}" {% if form_values.stu_id == s.id %}selected{% endif %}>
+          {{ s.id }} — {{ s.name }}
+        </option>
+        {% endfor %}
+      </select>
+      {% else %}
+      <input type="text" name="stu_id" required placeholder="请先新增学生" value="{{ form_values.stu_id }}">
+      {% endif %}
+    </label>
+    <label>
+      <span>知识点 / 模块名 <em>*</em></span>
+      <input
+        type="text"
+        name="module_name"
+        list="knowledge-point-options"
+        required
+        placeholder="选择已有或输入新名称"
+        value="{{ form_values.module_name }}"
+        autocomplete="off"
+      >
+      <datalist id="knowledge-point-options">
+        {% for kp in knowledge_points %}
+        <option value="{{ kp.name }}">{{ kp_paths.get(kp.id, kp.name) }}</option>
+        {% endfor %}
+      </datalist>
+      <span class="hint">联想列表显示层级路径，如「小学(加减) / 加减(G1)」；填入值为模块名本身。</span>
+    </label>
+    <label class="span-2">
+      <span>原因说明</span>
+      <input type="text" name="reason" placeholder="可空" value="{{ form_values.reason }}">
+    </label>
+    <label>
+      <span>错误频次 <em>*</em></span>
+      <input type="text" name="freq" required placeholder="非负整数" value="{{ form_values.freq }}">
+    </label>
+    <label>
+      <span>进度</span>
+      <select name="progress">
+        {% for value in VALID_PROGRESS %}
+        <option value="{{ value }}" {% if form_values.progress == value %}selected{% endif %}>
+          {{ PROGRESS_DISPLAY[value] }}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="span-2">
+      <span>强化建议</span>
+      <input type="text" name="suggestion" placeholder="可空" value="{{ form_values.suggestion }}">
+    </label>
+    <div class="form-actions span-2">
+      <button type="submit" class="btn btn-primary">保存缺漏记录</button>
+    </div>
+  </form>
+  {% if not students %}
+  <p class="hint">尚无学生，请先到 <a href="{{ url_for('students') }}">学生管理</a> 新增。</p>
+  {% endif %}
+</section>
+
+{% if recent_defects %}
+<section class="panel">
+  <h2>近期缺漏</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>学号</th>
+          <th>知识点</th>
+          <th>频次</th>
+          <th>进度</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in recent_defects %}
+        <tr>
+          <td>{{ d.stu_id }}</td>
+          <td>{{ d.module_name }}</td>
+          <td>{{ d.freq }}</td>
+          <td>{{ progress_label(d.progress) }}</td>
+          <td class="row-actions">
+            <a class="btn btn-sm" href="{{ url_for('defect_edit', record_id=d.id) }}">编辑</a>
+            <form method="post" action="{{ url_for('defect_delete', record_id=d.id) }}" class="inline-form" onsubmit="return confirm('确认删除该缺漏记录？');">
+              <button type="submit" class="btn btn-sm btn-danger">删除</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endif %}
+
+{% if can_kp %}
+<section class="panel">
+  <h2>知识点 / 模块目录</h2>
+  <p class="hint">支持父子层级。命名示例：父层「小学(加减)」，子层「加减(G1)」「加减(G2)」。搜索同时匹配名称与父层。有下级或被作业/缺漏引用的项不可删除。</p>
+
+  <form method="get" class="form-grid" style="margin-bottom: 1rem;">
+    <label>
+      <span>搜索目录</span>
+      <input type="text" name="kp_q" placeholder="关键字，如：加减" value="{{ kp_keyword }}">
+    </label>
+    <div class="form-actions" style="align-self: end;">
+      <button type="submit" class="btn">搜索</button>
+      {% if kp_keyword %}
+      <a class="btn" href="{{ url_for('defects') }}">清除</a>
+      {% endif %}
+    </div>
+  </form>
+
+  <form method="post" class="form-grid" novalidate>
+    <input type="hidden" name="action" value="{{ 'edit_knowledge_point' if editing_kp else 'add_knowledge_point' }}">
+    {% if editing_kp %}
+    <input type="hidden" name="kp_id" value="{{ kp_form.id }}">
+    {% endif %}
+    {% if kp_keyword %}
+    <input type="hidden" name="kp_q" value="{{ kp_keyword }}">
+    {% endif %}
+    <label>
+      <span>知识点名称 <em>*</em></span>
+      <input type="text" name="kp_name" required placeholder="如：加减(G1)" value="{{ kp_form.name }}">
+    </label>
+    <label>
+      <span>父级</span>
+      <select name="kp_parent_id">
+        <option value="">无（顶层）</option>
+        {% for kp in knowledge_points %}
+        {% if not editing_kp or kp.id != kp_form.id %}
+        <option value="{{ kp.id }}" {% if kp_form.parent_id == kp.id %}selected{% endif %}>
+          {{ kp_paths.get(kp.id, kp.name) }}
+        </option>
+        {% endif %}
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      <span>标签（可空）</span>
+      <input type="text" name="kp_category" placeholder="可空" value="{{ kp_form.category }}">
+    </label>
+    <label>
+      <span>备注</span>
+      <input type="text" name="kp_note" placeholder="可空" value="{{ kp_form.note }}">
+    </label>
+    <div class="form-actions span-2">
+      {% if editing_kp %}
+      <button type="submit" class="btn btn-primary">保存知识点</button>
+      <a class="btn" href="{{ url_for('defects', kp_q=kp_keyword or none) }}">取消编辑</a>
+      {% else %}
+      <button type="submit" class="btn">新建知识点</button>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if filtered_knowledge_points %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>层级路径</th>
+          <th>名称</th>
+          <th>备注</th>
+          <th>创建时间</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for kp in filtered_knowledge_points %}
+        <tr>
+          <td>{{ kp_paths.get(kp.id, kp.name) }}</td>
+          <td>{% if kp.parent_id %}└ {{ kp.name }}{% else %}{{ kp.name }}{% endif %}</td>
+          <td>{{ kp.note or "—" }}</td>
+          <td>{{ kp.create_time or "—" }}</td>
+          <td class="row-actions">
+            <a class="btn btn-sm" href="{{ url_for('defects', kp_q=kp_keyword or none, edit_kp=kp.id) }}">编辑</a>
+            <form method="post" class="inline-form" onsubmit="return confirm('确认删除知识点「{{ kp.name }}」？仅当无下级且无引用时可删。');">
+              <input type="hidden" name="action" value="delete_knowledge_point">
+              <input type="hidden" name="kp_id" value="{{ kp.id }}">
+              {% if kp_keyword %}
+              <input type="hidden" name="kp_q" value="{{ kp_keyword }}">
+              {% endif %}
+              <button type="submit" class="btn btn-sm btn-danger">删除</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif kp_keyword %}
+  <p class="empty">未找到匹配「{{ kp_keyword }}」的知识点。</p>
+  {% else %}
+  <p class="empty">目录暂无知识点。</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

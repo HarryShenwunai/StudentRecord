@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}用户与权限{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>用户与权限</h1>
+  <p class="lead">创建与管理教师、家长账号；家长绑定学号后，只能查看对应子女的学习情况。</p>
+</section>
+
+<section class="panel">
+  <h2>用户列表</h2>
+  {% if users %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>用户名</th>
+          <th>角色</th>
+          <th>状态</th>
+          <th>权限数</th>
+          <th>绑定学号</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>{{ u.username }}</td>
+          <td>{{ role_labels.get(u.role, u.role) }}</td>
+          <td>{% if u.is_active %}启用{% else %}停用{% endif %}</td>
+          <td>{{ u.permissions|length }}</td>
+          <td>{% if u.role == 'parent' %}{{ u.linked_student_ids|join(', ') or '—' }}{% else %}—{% endif %}</td>
+          <td><a href="{{ url_for('user_edit', user_id=u.id) }}">编辑</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">暂无用户。</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>新建用户</h2>
+  <form method="post" class="form-grid" id="create-user-form">
+    <input type="hidden" name="action" value="create">
+    <label class="field">
+      <span>用户名</span>
+      <input name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}"
+             placeholder="3~32 位字母数字下划线" autocomplete="off">
+    </label>
+    <label class="field">
+      <span>角色</span>
+      <select name="role" id="new-role">
+        {% for r in roles %}
+        <option value="{{ r }}" {% if r == form_role %}selected{% endif %}>{{ role_labels[r] }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span>密码</span>
+      <input type="password" name="password" required minlength="8" autocomplete="new-password">
+    </label>
+    <label class="field">
+      <span>确认密码</span>
+      <input type="password" name="confirm_password" required minlength="8" autocomplete="new-password">
+    </label>
+
+    <div class="span-2 parent-bind" id="parent-bind-create">
+      <p class="field-label">家长绑定学号（可多选）</p>
+      <div class="check-grid">
+        {% for s in students %}
+        <label class="check-row">
+          <input type="checkbox" name="linked_students" value="{{ s.id }}">
+          <span>{{ s.id }} · {{ s.name }}</span>
+        </label>
+        {% else %}
+        <p class="muted">暂无学生可绑定</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="span-2 perm-grid">
+      <p class="field-label">权限（可按角色模板再调整）</p>
+      {% for group_name, codes in permission_groups %}
+      <fieldset class="perm-group">
+        <legend>{{ group_name }}</legend>
+        {% for code in codes %}
+        <label class="check-row">
+          <input type="checkbox" name="permissions" value="{{ code }}"
+                 class="perm-box"
+                 {% if code in form_perms %}checked{% endif %}>
+          <span>{{ permission_labels[code] }} <code>{{ code }}</code></span>
+        </label>
+        {% endfor %}
+      </fieldset>
+      {% endfor %}
+    </div>
+
+    <div class="span-2 actions">
+      <button type="submit" class="btn btn-primary">创建用户</button>
+    </div>
+  </form>
+</section>
+
+<script>
+(function () {
+  var roleDefaults = {
+    {% for r in roles %}
+    "{{ r }}": {{ defaults_for_role(r)|tojson }}{% if not loop.last %},{% endif %}
+    {% endfor %}
+  };
+  var roleSelect = document.getElementById("new-role");
+  var parentBind = document.getElementById("parent-bind-create");
+  function applyRole() {
+    var role = roleSelect.value;
+    var set = {};
+    (roleDefaults[role] || []).forEach(function (c) { set[c] = true; });
+    document.querySelectorAll(".perm-box").forEach(function (box) {
+      box.checked = !!set[box.value];
+    });
+    parentBind.style.display = role === "parent" ? "block" : "none";
+  }
+  roleSelect.addEventListener("change", applyRole);
+  applyRole();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}录入作业 · 学生作业与知识缺漏管理系统{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>记作业</h1>
+  <p class="lead">为学生登记一次作业。知识点必填，作业内容可空；正确率可填小数（如 0.8）或分数（如 3/4）。</p>
+</section>
+
+<section class="panel">
+  <form method="post" class="form-grid" novalidate>
+    <label>
+      <span>学号 <em>*</em></span>
+      {% if students %}
+      <select name="stu_id" required>
+        <option value="">请选择学生</option>
+        {% for s in students %}
+        <option value="{{ s.id }}" {% if form_values.stu_id == s.id %}selected{% endif %}>
+          {{ s.id }} — {{ s.name }}
+        </option>
+        {% endfor %}
+      </select>
+      {% else %}
+      <input type="text" name="stu_id" required placeholder="请先新增学生" value="{{ form_values.stu_id }}">
+      {% endif %}
+    </label>
+    <label>
+      <span>日期 <em>*</em></span>
+      <input type="date" name="date" required value="{{ form_values.date }}">
+    </label>
+    <label class="span-2">
+      <span>作业内容 / 范围</span>
+      <input type="text" name="content" placeholder="可空，如：第3单元练习题" value="{{ form_values.content }}">
+    </label>
+    <label class="span-2">
+      <span>知识点 / 模块名 <em>*</em></span>
+      <input
+        type="text"
+        name="module_name"
+        list="knowledge-point-options"
+        required
+        placeholder="选择已有或输入新名称"
+        value="{{ form_values.module_name }}"
+        autocomplete="off"
+      >
+      <datalist id="knowledge-point-options">
+        {% for kp in knowledge_points %}
+        <option value="{{ kp.name }}">{{ kp_paths.get(kp.id, kp.name) }}</option>
+        {% endfor %}
+      </datalist>
+      <span class="hint">联想列表显示层级路径，如「小学(加减) / 加减(G1)」；填入值为模块名本身。新名称保存时会自动登记到目录。</span>
+    </label>
+    <label>
+      <span>正确率（0~1，小数或分数） <em>*</em></span>
+      <input type="text" name="accuracy" required placeholder="如 0.8 或 3/4" value="{{ form_values.accuracy }}">
+    </label>
+    <label>
+      <span>表现备注</span>
+      <input type="text" name="performance" placeholder="可空" value="{{ form_values.performance }}">
+    </label>
+    <div class="form-actions span-2">
+      <button type="submit" class="btn btn-primary">保存作业记录</button>
+    </div>
+  </form>
+  {% if not students %}
+  <p class="hint">尚无学生，请先到 <a href="{{ url_for('students') }}">学生管理</a> 新增。</p>
+  {% endif %}
+</section>
+
+{% if recent_homeworks %}
+<section class="panel">
+  <h2>近期作业</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>日期</th>
+          <th>学号</th>
+          <th>知识点</th>
+          <th>正确率</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for h in recent_homeworks %}
+        <tr>
+          <td>{{ h.date }}</td>
+          <td>{{ h.stu_id }}</td>
+          <td>{{ h.module_name or "—" }}</td>
+          <td>{{ "%.2f"|format(h.accuracy) }}</td>
+          <td class="row-actions">
+            <a class="btn btn-sm" href="{{ url_for('homework_edit', record_id=h.id) }}">编辑</a>
+            <form method="post" action="{{ url_for('homework_delete', record_id=h.id) }}" class="inline-form" onsubmit="return confirm('确认删除该作业记录？');">
+              <button type="submit" class="btn btn-sm btn-danger">删除</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

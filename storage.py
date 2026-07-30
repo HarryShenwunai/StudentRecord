@@ -7,14 +7,15 @@ import os
 import tempfile
 from typing import Optional
 
-from models import AppData, DefectModule, HomeWorkRecord, Student, VALID_PROGRESS
+from models import AppData, DefectModule, HomeWorkRecord, KnowledgePoint, Student, VALID_PROGRESS
+from services import knowledge_point_service
 
 
 DEFAULT_DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")
 
 
 def _empty_payload() -> dict:
-    return {"students": [], "homeworks": [], "defects": []}
+    return {"students": [], "homeworks": [], "defects": [], "knowledge_points": []}
 
 
 def clean_data(data: AppData) -> AppData:
@@ -55,6 +56,7 @@ def clean_data(data: AppData) -> AppData:
                 content=str(h.content or ""),
                 accuracy=accuracy,
                 performance=str(h.performance or ""),
+                module_name=str(getattr(h, "module_name", None) or ""),
             )
         )
 
@@ -81,11 +83,61 @@ def clean_data(data: AppData) -> AppData:
             )
         )
 
-    return AppData(students=students, homeworks=homeworks, defects=defects)
+    knowledge_points = []
+    seen_names = set()
+    raw_kps = []
+    for k in data.knowledge_points:
+        name = str(k.name or "").strip()
+        if not name:
+            continue
+        key = name.lower()
+        if key in seen_names:
+            continue
+        seen_names.add(key)
+        raw_kps.append(
+            KnowledgePoint(
+                id=str(k.id or ""),
+                name=name,
+                category=str(k.category or ""),
+                note=str(k.note or ""),
+                create_time=str(k.create_time or ""),
+                parent_id=str(getattr(k, "parent_id", None) or ""),
+            )
+        )
+
+    # Drop parent_id that points to a missing catalog entry (backward-safe).
+    id_set = {k.id for k in raw_kps if k.id}
+    for k in raw_kps:
+        pid = (k.parent_id or "").strip()
+        if pid and pid not in id_set:
+            pid = ""
+        if pid and pid == k.id:
+            pid = ""
+        knowledge_points.append(
+            KnowledgePoint(
+                id=k.id,
+                name=k.name,
+                category=k.category,
+                note=k.note,
+                create_time=k.create_time,
+                parent_id=pid,
+            )
+        )
+
+    return AppData(
+        students=students,
+        homeworks=homeworks,
+        defects=defects,
+        knowledge_points=knowledge_points,
+    )
 
 
 def load_data(path: Optional[str] = None) -> AppData:
-    """Load data from JSON. Missing or empty files yield empty lists."""
+    """Load data from JSON. Missing or empty files yield empty lists.
+
+    Old files without ``knowledge_points`` remain loadable; unique defect
+    module names are backfilled into the catalog in memory.
+    """
     file_path = path or DEFAULT_DATA_FILE
     if not os.path.exists(file_path):
         return AppData()
@@ -102,7 +154,7 @@ def load_data(path: Optional[str] = None) -> AppData:
     if not isinstance(payload, dict):
         return AppData()
 
-    for key in ("students", "homeworks", "defects"):
+    for key in ("students", "homeworks", "defects", "knowledge_points"):
         if key not in payload or payload[key] is None:
             payload[key] = []
         if not isinstance(payload[key], list):
@@ -113,7 +165,9 @@ def load_data(path: Optional[str] = None) -> AppData:
     except (TypeError, ValueError, KeyError):
         return AppData()
 
-    return clean_data(data)
+    cleaned = clean_data(data)
+    knowledge_point_service.sync_catalog_from_defects(cleaned)
+    return cleaned
 
 
 def save_data(data: AppData, path: Optional[str] = None) -> None:
@@ -122,6 +176,7 @@ def save_data(data: AppData, path: Optional[str] = None) -> None:
     directory = os.path.dirname(os.path.abspath(file_path)) or "."
     os.makedirs(directory, exist_ok=True)
 
+    knowledge_point_service.sync_catalog_from_defects(data)
     cleaned = clean_data(data)
     payload = cleaned.to_dict()
 

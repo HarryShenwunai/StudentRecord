@@ -1,0 +1,289 @@
+"""Auth, permissions, and JSON↔DB sync tests (uses memory:// backend)."""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+from auth.passwords import hash_password, verify_password
+from auth.permissions import defaults_for_role, sanitize_permissions
+from auth.service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, AuthService
+from auth.validation import validate_password, validate_username
+from db.factory import create_backend
+from db.json_bridge import export_app_data_to_json, import_app_data_from_json
+from models import AppData, Student
+from web_app import create_app
+
+
+@pytest.fixture
+def backend():
+    b = create_backend("memory://")
+    yield b
+    b.close()
+
+
+@pytest.fixture
+def auth(backend):
+    svc = AuthService(backend)
+    svc.ensure_seed_admin()
+    return svc
+
+
+@pytest.fixture
+def client(tmp_path):
+    data_file = str(tmp_path / "web_data.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        yield c
+    if os.path.exists(data_file):
+        try:
+            os.remove(data_file)
+        except OSError:
+            pass
+
+
+def _login(client, username=DEFAULT_ADMIN_USERNAME, password=DEFAULT_ADMIN_PASSWORD):
+    return client.post(
+        "/login",
+        data={"username": username, "password": password},
+        follow_redirects=True,
+    )
+
+
+def test_password_hash_roundtrip():
+    stored = hash_password("Secret123")
+    assert verify_password("Secret123", stored)
+    assert not verify_password("wrong", stored)
+
+
+def test_username_validation():
+    ok, val = validate_username("ab")
+    assert not ok
+    ok, val = validate_username("teacher_01")
+    assert ok and val == "teacher_01"
+    # Injection-like string rejected by format rules
+    ok, _ = validate_username("admin'; DROP TABLE users;--")
+    assert not ok
+
+
+def test_password_rules():
+    ok, _ = validate_password("short")
+    assert not ok
+    ok, _ = validate_password("allletters")
+    assert not ok
+    ok, _ = validate_password("Admin123!")
+    assert ok
+
+
+def test_seed_admin_and_login(auth):
+    ok, msg, user = auth.authenticate(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD)
+    assert ok and user is not None
+    assert user.role == "admin"
+    assert "users.manage" in user.permissions
+
+
+def test_malicious_username_login_safe(auth):
+    ok, msg, user = auth.authenticate("admin' OR '1'='1", "x")
+    assert not ok
+    assert user is None
+
+
+def test_parent_permissions_sanitized():
+    perms = sanitize_permissions(
+        "parent",
+        list(defaults_for_role("parent")) + ["users.manage", "homework.write"],
+    )
+    assert "users.manage" not in perms
+    assert "homework.write" not in perms
+    assert "history.read" in perms
+
+
+def test_cannot_remove_own_manage(auth):
+    admin = auth.backend.get_user_by_username(DEFAULT_ADMIN_USERNAME)
+    assert admin is not None
+    ok, msg, _ = auth.update_user_permissions(
+        admin,
+        admin.id,
+        permissions=["students.read"],
+    )
+    assert not ok
+    assert "不能移除自己的用户管理权限" in msg
+
+
+def test_json_bridge_roundtrip(backend, tmp_path):
+    data = AppData(
+        students=[
+            Student(id="S1", name="甲", create_time="2026-01-01 00:00:00", comment="")
+        ]
+    )
+    backend.save_app_data(data)
+    path = str(tmp_path / "snap.json")
+    ok, msg = export_app_data_to_json(backend, path)
+    assert ok
+    backend.save_app_data(AppData())
+    assert backend.business_row_count() == 0
+    ok, msg, loaded = import_app_data_from_json(backend, path)
+    assert ok
+    assert len(loaded.students) == 1
+    assert loaded.students[0].id == "S1"
+
+
+def test_web_requires_login(client):
+    resp = client.get("/students", follow_redirects=False)
+    assert resp.status_code in (302, 303)
+    assert "/login" in resp.headers.get("Location", "")
+
+
+def test_landing_public(client):
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert "用邮箱注册".encode("utf-8") in resp.data
+    assert "教师工作台".encode("utf-8") not in resp.data
+    assert "site-header-light".encode("utf-8") in resp.data
+    assert "记作业".encode("utf-8") not in resp.data
+
+
+def test_logout_post_to_landing(client):
+    _login(client)
+    home = client.get("/")
+    assert "你好".encode("utf-8") in home.data
+    assert "登出".encode("utf-8") in home.data
+    assert "no-store" in home.headers.get("Cache-Control", "")
+
+    resp = client.post("/logout", follow_redirects=True)
+    assert resp.status_code == 200
+    assert "已登出".encode("utf-8") in resp.data
+    assert "用邮箱注册".encode("utf-8") in resp.data
+    assert "记作业".encode("utf-8") not in resp.data
+    assert "学习总结".encode("utf-8") not in resp.data
+
+    guarded = client.get("/students", follow_redirects=False)
+    assert guarded.status_code in (302, 303)
+    assert "/login" in guarded.headers.get("Location", "")
+
+
+def test_logout_get_compat_to_landing(client):
+    _login(client)
+    resp = client.get("/logout", follow_redirects=False)
+    assert resp.status_code in (302, 303)
+    assert resp.headers.get("Location", "").endswith("/")
+    landing = client.get("/")
+    assert "用邮箱注册".encode("utf-8") in landing.data
+
+
+def test_register_email_and_home_greeting(client):
+    resp = client.post(
+        "/register",
+        data={
+            "email": "zhang@school.com",
+            "display_name": "张老师",
+            "password": "Teacher12",
+            "confirm_password": "Teacher12",
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "你好，张老师".encode("utf-8") in resp.data
+    assert "教师工作台".encode("utf-8") not in resp.data
+
+    client.get("/logout")
+    resp = client.post(
+        "/login",
+        data={"username": "zhang@school.com", "password": "Teacher12"},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "你好，张老师".encode("utf-8") in resp.data
+
+
+def test_email_login_and_admin_username(auth):
+    ok, user, msg = auth.register_with_email(
+        "li@school.com", "Teacher12", "李老师", confirm_password="Teacher12"
+    )
+    assert ok, msg
+    assert user is not None
+    assert user.role == "teacher"
+    ok, _, u = auth.authenticate("li@school.com", "Teacher12")
+    assert ok and u is not None
+    ok, _, admin = auth.authenticate(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD)
+    assert ok and admin is not None
+
+
+def test_greeting_name_fallback(auth):
+    from auth.service import greeting_name
+
+    ok, user, msg = auth.register_with_email(
+        "only@school.com", "Teacher12", "王老师", confirm_password="Teacher12"
+    )
+    assert ok, msg
+    assert greeting_name(user) == "王老师"
+    user.display_name = ""
+    assert greeting_name(user) == "only"
+    user.email = None
+    assert greeting_name(user) == user.username
+
+
+def test_web_login_and_students(client):
+    resp = _login(client)
+    assert resp.status_code == 200
+    assert "学生作业与知识缺漏".encode("utf-8") in resp.data
+    assert "你好".encode("utf-8") in resp.data
+    resp = client.post(
+        "/students",
+        data={"action": "add", "stu_id": "S100", "name": "测试生", "comment": ""},
+        follow_redirects=True,
+    )
+    assert "已新增学生".encode("utf-8") in resp.data
+
+
+def test_logged_in_redirects_from_login_register(client):
+    _login(client)
+    resp = client.get("/login", follow_redirects=False)
+    assert resp.status_code in (302, 303)
+    assert resp.headers.get("Location", "").endswith("/")
+    resp = client.get("/register", follow_redirects=False)
+    assert resp.status_code in (302, 303)
+    assert resp.headers.get("Location", "").endswith("/")
+
+
+def test_parent_cannot_write(client, auth):
+    ok, parent, msg = auth.create_user(
+        "parent01",
+        "Parent123",
+        "parent",
+        linked_student_ids=["S100"],
+    )
+    assert ok, msg
+    # Ensure student exists via admin session
+    _login(client)
+    client.post(
+        "/students",
+        data={"action": "add", "stu_id": "S100", "name": "孩子", "comment": ""},
+        follow_redirects=True,
+    )
+    client.get("/logout")
+    resp = _login(client, "parent01", "Parent123")
+    assert resp.status_code == 200
+    # Homework page forbidden
+    resp = client.get("/homework", follow_redirects=False)
+    assert resp.status_code in (302, 303)
+    # History allowed
+    resp = client.get("/history", follow_redirects=True)
+    assert resp.status_code == 200
+
+
+def test_bad_postgres_url_does_not_crash(tmp_path):
+    data_file = str(tmp_path / "web_data.json")
+    app = create_app(
+        data_path=data_file,
+        database_url="postgresql://user:pass@localhost:5432/homework",
+    )
+    assert app.config["AUTH_ENABLED"] is False
+    assert app.config.get("DB_ERROR")
+    assert "password" in app.config["DB_ERROR"].lower() or "无法连接" in app.config["DB_ERROR"]
+    client = app.test_client()
+    resp = client.get("/setup")
+    assert resp.status_code == 503
+    assert "数据库连接失败".encode("utf-8") in resp.data

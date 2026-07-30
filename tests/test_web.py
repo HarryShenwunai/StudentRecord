@@ -1,0 +1,329 @@
+"""Smoke tests for Flask web routes (no browser automation)."""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+from auth.service import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME
+from web_app import create_app
+
+
+@pytest.fixture
+def client(tmp_path):
+    data_file = str(tmp_path / "web_data.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        login = c.post(
+            "/login",
+            data={
+                "username": DEFAULT_ADMIN_USERNAME,
+                "password": DEFAULT_ADMIN_PASSWORD,
+            },
+            follow_redirects=True,
+        )
+        assert login.status_code == 200
+        yield c
+    if os.path.exists(data_file):
+        try:
+            os.remove(data_file)
+        except OSError:
+            pass
+
+
+def test_index_ok(client):
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert "你好".encode("utf-8") in resp.data
+    assert "学生作业与知识缺漏".encode("utf-8") in resp.data
+    assert "教师工作台".encode("utf-8") not in resp.data
+
+
+def test_landing_when_logged_out(tmp_path):
+    data_file = str(tmp_path / "web_data.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        resp = c.get("/")
+        assert resp.status_code == 200
+        assert "用邮箱注册".encode("utf-8") in resp.data
+        assert "登录".encode("utf-8") in resp.data
+        assert "site-header-light".encode("utf-8") in resp.data
+
+
+def test_home_card_groups_when_logged_in(client):
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert "记录".encode("utf-8") in resp.data
+    assert "查看".encode("utf-8") in resp.data
+    assert "管理".encode("utf-8") in resp.data
+    assert "登出".encode("utf-8") in resp.data
+    assert "no-store" in resp.headers.get("Cache-Control", "")
+
+
+def test_logout_clears_session_and_requires_login(client):
+    resp = client.post("/logout", follow_redirects=True)
+    assert resp.status_code == 200
+    assert "已登出".encode("utf-8") in resp.data
+    assert "用邮箱注册".encode("utf-8") in resp.data
+    guarded = client.get("/students", follow_redirects=False)
+    assert guarded.status_code in (302, 303)
+    assert "/login" in guarded.headers.get("Location", "")
+
+
+def test_students_pages_ok(client):
+    assert client.get("/students").status_code == 200
+    assert client.get("/homework").status_code == 200
+    assert client.get("/defects").status_code == 200
+    assert client.get("/history").status_code == 200
+    assert client.get("/summary").status_code == 200
+
+
+def test_add_student_and_list(client):
+    resp = client.post(
+        "/students",
+        data={"action": "add", "stu_id": "S100", "name": "测试生", "comment": "备注"},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "已新增学生".encode("utf-8") in resp.data
+    assert "测试生".encode("utf-8") in resp.data
+    assert "S100".encode("utf-8") in resp.data
+
+
+def test_add_homework_via_web(client):
+    client.post(
+        "/students",
+        data={"action": "add", "stu_id": "S200", "name": "作业生", "comment": ""},
+        follow_redirects=True,
+    )
+    resp = client.post(
+        "/homework",
+        data={
+            "stu_id": "S200",
+            "date": "2026-07-01",
+            "content": "分数练习",
+            "module_name": "分数加减",
+            "accuracy": "0.85",
+            "performance": "良好",
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "已录入作业记录".encode("utf-8") in resp.data
+
+    page = client.get("/homework")
+    assert page.status_code == 200
+    assert b'name="module_name"' in page.data
+    assert b'list="knowledge-point-options"' in page.data or b"knowledge-point-options" in page.data
+    assert "分数加减".encode("utf-8") in page.data
+
+
+def test_add_defect_progress_chinese(client):
+    client.post(
+        "/students",
+        data={"action": "add", "stu_id": "S300", "name": "缺漏生", "comment": ""},
+        follow_redirects=True,
+    )
+    resp = client.post(
+        "/defects",
+        data={
+            "action": "add_defect",
+            "stu_id": "S300",
+            "module_name": "分数除法",
+            "reason": "概念不清",
+            "freq": "2",
+            "suggestion": "多练",
+            "progress": "Improving",
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "已记录知识缺漏".encode("utf-8") in resp.data
+    assert "分数除法".encode("utf-8") in resp.data
+
+    hist = client.get("/history?name=缺漏生")
+    assert hist.status_code == 200
+    assert "分数除法".encode("utf-8") in hist.data
+    assert "改进中".encode("utf-8") in hist.data
+
+
+def test_add_knowledge_point_via_web(client):
+    import re
+
+    resp = client.post(
+        "/defects",
+        data={
+            "action": "add_knowledge_point",
+            "kp_name": "小学(加减)",
+            "kp_category": "",
+            "kp_note": "父层",
+            "kp_parent_id": "",
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "已新建知识点".encode("utf-8") in resp.data
+    assert "小学(加减)".encode("utf-8") in resp.data
+
+    page = client.get("/defects")
+    assert "小学(加减)".encode("utf-8") in page.data
+    assert b'list="knowledge-point-options"' in page.data or b"knowledge-point-options" in page.data
+    assert b'name="kp_parent_id"' in page.data
+
+    html = page.data.decode("utf-8")
+    match = re.search(
+        r'<option value="(KP[^"]+)"[^>]*>\s*小学\(加减\)\s*</option>',
+        html,
+    )
+    assert match, "parent option not found in defects page"
+    parent_id = match.group(1)
+
+    child = client.post(
+        "/defects",
+        data={
+            "action": "add_knowledge_point",
+            "kp_name": "加减(G1)",
+            "kp_parent_id": parent_id,
+            "kp_note": "",
+            "kp_category": "",
+        },
+        follow_redirects=True,
+    )
+    assert child.status_code == 200
+    assert "加减(G1)".encode("utf-8") in child.data
+    assert "小学(加减) / 加减(G1)".encode("utf-8") in child.data
+
+    searched = client.get("/defects?kp_q=加减")
+    assert searched.status_code == 200
+    body = searched.data.decode("utf-8")
+    assert "小学(加减)" in body
+    assert "加减(G1)" in body
+
+
+def test_validation_empty_student_id(client):
+    resp = client.post(
+        "/students",
+        data={"action": "add", "stu_id": "", "name": "无名", "comment": ""},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "学号不能为空".encode("utf-8") in resp.data
+
+
+def test_summary_route(client):
+    client.post(
+        "/students",
+        data={"action": "add", "stu_id": "S400", "name": "总结生", "comment": ""},
+        follow_redirects=True,
+    )
+    client.post(
+        "/homework",
+        data={
+            "stu_id": "S400",
+            "date": "2026-07-10",
+            "content": "测验",
+            "module_name": "单元测验",
+            "accuracy": "0.5",
+            "performance": "",
+        },
+        follow_redirects=True,
+    )
+    resp = client.get("/summary?name=总结生")
+    assert resp.status_code == 200
+    assert "平均正确率".encode("utf-8") in resp.data
+    assert "总结生".encode("utf-8") in resp.data
+
+
+def test_add_homework_fraction_via_web(client):
+    client.post(
+        "/students",
+        data={"action": "add", "stu_id": "S201", "name": "分数生", "comment": ""},
+        follow_redirects=True,
+    )
+    resp = client.post(
+        "/homework",
+        data={
+            "stu_id": "S201",
+            "date": "2026-07-02",
+            "content": "分数正确率",
+            "module_name": "分数",
+            "accuracy": "3/4",
+            "performance": "",
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "已录入作业记录".encode("utf-8") in resp.data
+
+
+def test_batch_import_and_trend_routes(client):
+    assert client.get("/students/import").status_code == 200
+    assert client.get("/trend").status_code == 200
+
+    resp = client.post(
+        "/students/import",
+        data={"import_text": "S500,导入生,批注\nS501,另一人\n"},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "成功导入".encode("utf-8") in resp.data
+
+    client.post(
+        "/homework",
+        data={
+            "stu_id": "S500",
+            "date": "2026-07-01",
+            "content": "A",
+            "module_name": "模块A",
+            "accuracy": "1/2",
+            "performance": "",
+        },
+        follow_redirects=True,
+    )
+    client.post(
+        "/homework",
+        data={
+            "stu_id": "S500",
+            "date": "2026-07-02",
+            "content": "B",
+            "module_name": "模块B",
+            "accuracy": "0.8",
+            "performance": "",
+        },
+        follow_redirects=True,
+    )
+    trend = client.get("/trend?name=导入生")
+    assert trend.status_code == 200
+    assert "上升".encode("utf-8") in trend.data or "正确率".encode("utf-8") in trend.data
+
+
+def test_summary_export_download(client):
+    client.post(
+        "/students",
+        data={"action": "add", "stu_id": "S600", "name": "导出生", "comment": ""},
+        follow_redirects=True,
+    )
+    client.post(
+        "/homework",
+        data={
+            "stu_id": "S600",
+            "date": "2026-07-01",
+            "content": "测验",
+            "module_name": "导出模块",
+            "accuracy": "0.7",
+            "performance": "",
+        },
+        follow_redirects=True,
+    )
+    resp = client.get("/summary/export?name=导出生&fmt=txt")
+    assert resp.status_code == 200
+    assert "text/plain" in (resp.content_type or "")
+    assert "导出生".encode("utf-8") in resp.data
+
+    resp_csv = client.get("/summary/export?name=导出生&fmt=csv")
+    assert resp_csv.status_code == 200
+    assert "text/csv" in (resp_csv.content_type or "")
+    assert b"S600" in resp_csv.data

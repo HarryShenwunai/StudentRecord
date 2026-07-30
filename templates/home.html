@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}你好，{{ greeting }} · 学生作业与知识缺漏{% endblock %}
+{% block content %}
+<section class="home-greeting" aria-label="问候">
+  <h1>你好，{{ greeting }}</h1>
+  <p>{{ role_lead }}</p>
+</section>
+
+<section class="stats-row" aria-label="概览">
+  <div class="stat">
+    <span class="stat-num">{{ student_count }}</span>
+    <span class="stat-label">学生</span>
+  </div>
+  <div class="stat">
+    <span class="stat-num">{{ homework_count }}</span>
+    <span class="stat-label">作业记录</span>
+  </div>
+  <div class="stat">
+    <span class="stat-num">{{ defect_count }}</span>
+    <span class="stat-label">知识缺漏</span>
+  </div>
+</section>
+
+<section class="home-cards" aria-label="功能入口">
+  {% set show_record = has_perm('students.read') or has_perm('homework.write') or has_perm('defects.write') or has_perm('knowledge.write') %}
+  {% set show_view = has_perm('history.read') or has_perm('summary.read') or has_perm('trend.read') %}
+  {% set show_manage = has_perm('users.manage') or has_perm('data.sync') %}
+
+  {% if show_record %}
+  <div class="home-card-group">
+    <h2 class="home-cards-title">记录</h2>
+    <ul class="home-card-list">
+      {% if has_perm('students.read') %}
+      <li><a href="{{ url_for('students') }}"><strong>学生</strong><span>查看与维护学生名单</span></a></li>
+      {% endif %}
+      {% if has_perm('homework.write') %}
+      <li><a href="{{ url_for('homework') }}"><strong>记作业</strong><span>录入作业与正确率</span></a></li>
+      {% endif %}
+      {% if has_perm('defects.write') or has_perm('knowledge.write') %}
+      <li><a href="{{ url_for('defects') }}"><strong>知识缺漏</strong><span>记录缺漏与知识点</span></a></li>
+      {% endif %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if show_view %}
+  <div class="home-card-group">
+    <h2 class="home-cards-title">查看</h2>
+    <ul class="home-card-list">
+      {% if has_perm('history.read') %}
+      <li><a href="{{ url_for('history') }}"><strong>学习情况</strong><span>查询历史记录</span></a></li>
+      {% endif %}
+      {% if has_perm('summary.read') %}
+      <li><a href="{{ url_for('summary') }}"><strong>学习总结</strong><span>汇总表现与正确率</span></a></li>
+      {% endif %}
+      {% if has_perm('trend.read') %}
+      <li><a href="{{ url_for('trend') }}"><strong>正确率趋势</strong><span>看近几次变化</span></a></li>
+      {% endif %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if show_manage %}
+  <div class="home-card-group">
+    <h2 class="home-cards-title">管理</h2>
+    <ul class="home-card-list">
+      {% if has_perm('users.manage') %}
+      <li><a href="{{ url_for('users') }}"><strong>用户与权限</strong><span>管理教师与家长账号</span></a></li>
+      {% endif %}
+      {% if has_perm('data.sync') %}
+      <li><a href="{{ url_for('data_sync') }}"><strong>数据同步</strong><span>备份与恢复学习档案</span></a></li>
+      {% endif %}
+    </ul>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

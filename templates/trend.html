@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}正确率趋势 · 学生作业与知识缺漏管理系统{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>正确率趋势</h1>
+  <p class="lead">比较最近 3 次作业正确率，看是上升、下降还是持平。</p>
+</section>
+
+<section class="panel">
+  <form method="get" class="form-inline">
+    <label>
+      <span>姓名或学号 <em>*</em></span>
+      <input type="text" name="name" required value="{{ name }}" placeholder="必填">
+    </label>
+    <button type="submit" class="btn btn-primary">查看趋势</button>
+  </form>
+</section>
+
+{% if searched and results %}
+  {% for item in results %}
+  <section class="panel summary-block">
+    <h2>{{ item.student.name }}（学号 {{ item.student.id }}）</h2>
+    <p class="trend-label">{{ item.trend.label }}</p>
+    {% if item.trend.records %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>日期</th>
+            <th>知识点</th>
+            <th>内容</th>
+            <th>正确率</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in item.trend.records %}
+          <tr>
+            <td>{{ h.date }}</td>
+            <td>{{ h.module_name or "—" }}</td>
+            <td>{{ h.content or "—" }}</td>
+            <td>{{ "%.4f"|format(h.accuracy) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+  {% endfor %}
+{% elif searched %}
+  <p class="empty">无趋势结果。</p>
+{% endif %}
+{% endblock %}

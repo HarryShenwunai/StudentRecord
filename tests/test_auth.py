@@ -285,5 +285,14 @@ def test_bad_postgres_url_does_not_crash(tmp_path):
     assert "password" in app.config["DB_ERROR"].lower() or "无法连接" in app.config["DB_ERROR"]
     client = app.test_client()
     resp = client.get("/setup")
-    assert resp.status_code == 503
+    assert resp.status_code == 200
     assert "数据库连接失败".encode("utf-8") in resp.data
+
+
+def test_health_ok_without_database(tmp_path):
+    data_file = str(tmp_path / "web_data.json")
+    app = create_app(data_path=data_file, database_url=None)
+    client = app.test_client()
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    assert resp.get_json()["status"] == "ok"

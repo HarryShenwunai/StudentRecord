@@ -19,11 +19,17 @@ def normalize_database_url(url: Optional[str] = None) -> str:
 
     Railway (and some Heroku-style plugins) may inject ``postgres://``;
     rewrite to ``postgresql://`` for psycopg compatibility.
+    Remote hosts also get ``sslmode=require`` when missing (Railway needs SSL).
     """
     raw = url if url is not None else os.environ.get("DATABASE_URL", "")
     text = (raw or "").strip()
     if text.startswith("postgres://"):
         text = "postgresql://" + text[len("postgres://") :]
+    if text.startswith("postgresql://") and "sslmode=" not in text.lower():
+        host = (urlparse(text).hostname or "").lower()
+        if host and host not in ("localhost", "127.0.0.1", "::1"):
+            sep = "&" if "?" in text else "?"
+            text = text + sep + "sslmode=require"
     return text
 
 

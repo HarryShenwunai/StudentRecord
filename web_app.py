@@ -221,12 +221,23 @@ def create_app(
     @app.before_request
     def load_user_and_guard() -> Optional[Response]:
         g.current_user = None
-        if not app.config["AUTH_ENABLED"]:
-            if request.endpoint in (None, "static", "setup_required"):
-                return None
-            if request.endpoint != "setup_required":
-                return redirect(url_for("setup_required"))
+        # Always allow health checks (Railway) without auth/DB.
+        if request.endpoint == "health":
             return None
+        if not app.config["AUTH_ENABLED"]:
+            # Allow landing/auth pages as 200 UX; only force setup for other routes.
+            if request.endpoint in (
+                None,
+                "static",
+                "setup_required",
+                "index",
+                "login",
+                "register",
+                "logout",
+                "health",
+            ):
+                return None
+            return redirect(url_for("setup_required"))
 
         svc: AuthService = app.config["AUTH_SERVICE"]
         uid = session.get("user_id")
@@ -234,7 +245,16 @@ def create_app(
             g.current_user = svc.backend.get_user_by_id(uid)
 
         ep = request.endpoint
-        public_eps = (None, "static", "login", "logout", "register", "index", "setup_required")
+        public_eps = (
+            None,
+            "static",
+            "login",
+            "logout",
+            "register",
+            "index",
+            "setup_required",
+            "health",
+        )
         if ep in public_eps:
             # Logged-in users should not stay on login/register.
             if ep in ("login", "register") and g.current_user and g.current_user.is_active:
@@ -256,15 +276,18 @@ def create_app(
             return redirect(url_for("index"))
         return None
 
+    @app.route("/health")
+    def health():
+        """Liveness for Railway / load balancers — always 200 once the process listens."""
+        return {"status": "ok"}, 200
+
     @app.route("/setup")
     def setup_required():
-        return (
-            render_template(
-                "setup_required.html",
-                db_error=app.config.get("DB_ERROR"),
-                database_url_set=bool(app.config.get("DATABASE_URL")),
-            ),
-            503,
+        # Use 200 so browsers and mistaken healthchecks on /setup still render.
+        return render_template(
+            "setup_required.html",
+            db_error=app.config.get("DB_ERROR"),
+            database_url_set=bool(app.config.get("DATABASE_URL")),
         )
 
     @app.route("/login", methods=["GET", "POST"])

@@ -31,7 +31,13 @@ class PostgresBackend:
             ) from exc
         self._psycopg = psycopg
         self._url = database_url
-        self._conn = psycopg.connect(database_url, autocommit=False)
+        # Short connect timeout so Railway boot fails fast into degraded mode
+        # instead of hanging past the healthcheck window.
+        self._conn = psycopg.connect(
+            database_url,
+            autocommit=False,
+            connect_timeout=10,
+        )
 
     def ensure_schema(self) -> None:
         with open(_SCHEMA_PATH, "r", encoding="utf-8") as f:

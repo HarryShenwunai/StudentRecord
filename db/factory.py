@@ -15,9 +15,16 @@ class DatabaseConnectionError(RuntimeError):
 
 
 def normalize_database_url(url: Optional[str] = None) -> str:
-    """Return trimmed URL from arg or env; empty if unset."""
+    """Return trimmed URL from arg or env; empty if unset.
+
+    Railway (and some Heroku-style plugins) may inject ``postgres://``;
+    rewrite to ``postgresql://`` for psycopg compatibility.
+    """
     raw = url if url is not None else os.environ.get("DATABASE_URL", "")
-    return (raw or "").strip()
+    text = (raw or "").strip()
+    if text.startswith("postgres://"):
+        text = "postgresql://" + text[len("postgres://") :]
+    return text
 
 
 def is_memory_url(url: str) -> bool:

@@ -26,6 +26,7 @@ def add_student(
     stu_id: str,
     name: str,
     comment: str = "",
+    created_by: str = "",
 ) -> Tuple[bool, str, Optional[Student]]:
     """
     Add a student. Student ID must be unique and non-empty; name required.
@@ -43,6 +44,7 @@ def add_student(
     stu_id = stu_id.strip()
     name = name.strip()
     comment = (comment or "").strip()
+    created_by = (created_by or "").strip()
 
     if find_student_by_id(data, stu_id) is not None:
         return False, "学号已存在：{0}".format(stu_id), None
@@ -52,9 +54,25 @@ def add_student(
         name=name,
         create_time=now_str(),
         comment=comment,
+        created_by=created_by,
     )
     data.students.append(student)
     return True, "已新增学生 {0}（{1}）".format(name, stu_id), student
+
+
+def can_mutate_student(actor_role: str, actor_id: str, student: Student) -> bool:
+    """
+    Whether actor may edit/delete this student's profile.
+
+    Admin always may; empty created_by (legacy) is editable by any writer;
+    otherwise only the creator.
+    """
+    if (actor_role or "").strip() == "admin":
+        return True
+    owner = (getattr(student, "created_by", None) or "").strip()
+    if not owner:
+        return True
+    return owner == (actor_id or "").strip()
 
 
 def search_students_by_name(data: AppData, name: str) -> List[Student]:
@@ -171,6 +189,7 @@ def parse_student_import_text(text: str) -> List[Tuple[int, List[str]]]:
 def batch_import_students(
     data: AppData,
     text: str,
+    created_by: str = "",
 ) -> Tuple[int, int, List[str], List[Student]]:
     """
     Batch-import students from multi-line CSV/text.
@@ -188,6 +207,7 @@ def batch_import_students(
     fail_count = 0
     messages: List[str] = []
     added: List[Student] = []
+    owner = (created_by or "").strip()
 
     for line_no, cells in rows:
         parsed_ok, parse_msg, triple = _parse_import_row(cells, line_no)
@@ -200,7 +220,7 @@ def batch_import_students(
             continue
         assert triple is not None
         stu_id, name, comment = triple
-        ok, msg, student = add_student(data, stu_id, name, comment)
+        ok, msg, student = add_student(data, stu_id, name, comment, created_by=owner)
         if ok and student is not None:
             ok_count += 1
             added.append(student)
@@ -215,6 +235,7 @@ def batch_import_students(
 def batch_import_students_from_file(
     data: AppData,
     path: str,
+    created_by: str = "",
 ) -> Tuple[int, int, List[str], List[Student]]:
     """Load a UTF-8 text/CSV file and batch-import students."""
     if not is_non_empty(path):
@@ -224,4 +245,4 @@ def batch_import_students_from_file(
             text = fh.read()
     except OSError as exc:
         return 0, 1, ["读取文件失败：{0}".format(exc)], []
-    return batch_import_students(data, text)
+    return batch_import_students(data, text, created_by=created_by)

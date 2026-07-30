@@ -60,6 +60,11 @@ class PostgresBackend:
                 "ALTER TABLE homeworks ADD COLUMN IF NOT EXISTS "
                 "module_name TEXT NOT NULL DEFAULT ''"
             )
+            # Migration: student creator ownership.
+            cur.execute(
+                "ALTER TABLE students ADD COLUMN IF NOT EXISTS "
+                "created_by TEXT NOT NULL DEFAULT ''"
+            )
         self._conn.commit()
 
     def close(self) -> None:
@@ -85,7 +90,8 @@ class PostgresBackend:
     def load_app_data(self) -> AppData:
         with self._conn.cursor() as cur:
             cur.execute(
-                "SELECT id, name, create_time, comment FROM students ORDER BY id"
+                "SELECT id, name, create_time, comment, created_by "
+                "FROM students ORDER BY id"
             )
             students = [
                 Student(
@@ -93,6 +99,7 @@ class PostgresBackend:
                     name=r[1],
                     create_time=r[2] or "",
                     comment=r[3] or "",
+                    created_by=r[4] or "",
                 )
                 for r in cur.fetchall()
             ]
@@ -164,9 +171,16 @@ class PostgresBackend:
             cur.execute("DELETE FROM students")
             for s in cleaned.students:
                 cur.execute(
-                    "INSERT INTO students (id, name, create_time, comment) "
-                    "VALUES (%s, %s, %s, %s)",
-                    (s.id, s.name, s.create_time, s.comment),
+                    "INSERT INTO students "
+                    "(id, name, create_time, comment, created_by) "
+                    "VALUES (%s, %s, %s, %s, %s)",
+                    (
+                        s.id,
+                        s.name,
+                        s.create_time,
+                        s.comment,
+                        getattr(s, "created_by", "") or "",
+                    ),
                 )
             for h in cleaned.homeworks:
                 cur.execute(

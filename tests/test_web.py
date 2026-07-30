@@ -328,3 +328,165 @@ def test_summary_export_download(client):
     assert resp_csv.status_code == 200
     assert "text/csv" in (resp_csv.content_type or "")
     assert b"S600" in resp_csv.data
+
+
+def _register_teacher(client, email: str, display_name: str, password: str = "Teacher12"):
+    from auth.teacher_key import current_code
+
+    resp = client.post(
+        "/register",
+        data={
+            "email": email,
+            "display_name": display_name,
+            "password": password,
+            "confirm_password": password,
+            "access_key": current_code(),
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "你好".encode("utf-8") in resp.data
+    return resp
+
+
+def _login_teacher(client, email: str, password: str = "Teacher12"):
+    from auth.teacher_key import current_code
+
+    resp = client.post(
+        "/login",
+        data={
+            "username": email,
+            "password": password,
+            "access_key": current_code(),
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    return resp
+
+
+def test_student_owner_teacher_can_edit_other_cannot(tmp_path):
+    data_file = str(tmp_path / "owner_web.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        _register_teacher(c, "ta@school.com", "教师甲")
+        c.post("/students", data={
+            "action": "add", "stu_id": "SO1", "name": "甲创建生", "comment": "c1",
+        }, follow_redirects=True)
+        page = c.get("/students")
+        assert "编辑".encode("utf-8") in page.data
+        c.get("/logout")
+
+        _register_teacher(c, "tb@school.com", "教师乙")
+        listed = c.get("/students")
+        assert "甲创建生".encode("utf-8") in listed.data
+        # No edit/delete controls for non-owner
+        assert b'edit=SO1' not in listed.data
+        denied = c.post(
+            "/students",
+            data={"action": "edit", "stu_id": "SO1", "name": "改名", "comment": ""},
+            follow_redirects=True,
+        )
+        assert "仅创建者或管理员可编辑该学生".encode("utf-8") in denied.data
+        del_denied = c.post(
+            "/students",
+            data={"action": "delete", "stu_id": "SO1"},
+            follow_redirects=True,
+        )
+        assert "仅创建者或管理员可编辑该学生".encode("utf-8") in del_denied.data
+        still = c.get("/students")
+        assert "甲创建生".encode("utf-8") in still.data
+        c.get("/logout")
+
+        _login_teacher(c, "ta@school.com")
+        ok_edit = c.post(
+            "/students",
+            data={"action": "edit", "stu_id": "SO1", "name": "甲改名", "comment": "c2"},
+            follow_redirects=True,
+        )
+        assert "已更新学生".encode("utf-8") in ok_edit.data
+        assert "甲改名".encode("utf-8") in ok_edit.data
+
+
+def test_admin_can_edit_other_teacher_student(tmp_path):
+    data_file = str(tmp_path / "admin_owner.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        _register_teacher(c, "tc@school.com", "教师丙")
+        c.post("/students", data={
+            "action": "add", "stu_id": "SO2", "name": "丙创建生", "comment": "",
+        }, follow_redirects=True)
+        c.get("/logout")
+
+        login = c.post(
+            "/login",
+            data={
+                "username": DEFAULT_ADMIN_USERNAME,
+                "password": DEFAULT_ADMIN_PASSWORD,
+            },
+            follow_redirects=True,
+        )
+        assert login.status_code == 200
+        resp = c.post(
+            "/students",
+            data={"action": "edit", "stu_id": "SO2", "name": "管理员改", "comment": ""},
+            follow_redirects=True,
+        )
+        assert "已更新学生".encode("utf-8") in resp.data
+        assert "管理员改".encode("utf-8") in resp.data
+
+
+def test_legacy_unowned_student_editable_by_teacher(tmp_path):
+    data_file = str(tmp_path / "legacy_owner.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.app_context():
+        data = app.config["APP_DATA"]
+        from models import Student
+        from utils import now_str
+
+        data.students.append(
+            Student(
+                id="LEG1",
+                name="遗留学生",
+                create_time=now_str(),
+                comment="",
+                created_by="",
+            )
+        )
+    with app.test_client() as c:
+        _register_teacher(c, "td@school.com", "教师丁")
+        resp = c.post(
+            "/students",
+            data={"action": "edit", "stu_id": "LEG1", "name": "遗留已改", "comment": ""},
+            follow_redirects=True,
+        )
+        assert "已更新学生".encode("utf-8") in resp.data
+        assert "遗留已改".encode("utf-8") in resp.data
+
+
+def test_import_sets_created_by_owner(tmp_path):
+    data_file = str(tmp_path / "import_owner.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        _register_teacher(c, "te@school.com", "教师戊")
+        resp = c.post(
+            "/students/import",
+            data={"import_text": "IMP1,导入生\n"},
+            follow_redirects=True,
+        )
+        assert resp.status_code == 200
+        assert "导入生".encode("utf-8") in resp.data
+        students = app.config["APP_DATA"].students
+        imported = next(s for s in students if s.id == "IMP1")
+        assert imported.created_by
+        auth = app.config["AUTH_SERVICE"]
+        te = auth.backend.get_user_by_email("te@school.com")
+        assert te is not None
+        assert imported.created_by == te.id
+        # Owner sees edit link
+        page = c.get("/students")
+        assert b"edit=IMP1" in page.data

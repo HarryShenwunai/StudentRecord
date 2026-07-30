@@ -2,19 +2,48 @@
 
 from __future__ import annotations
 
-from models import AppData
-from services.student_service import add_student, list_students, search_students_by_name
+from models import AppData, Student
+from services.student_service import (
+    add_student,
+    batch_import_students,
+    can_mutate_student,
+    list_students,
+    search_students_by_name,
+)
 
 
 def test_add_student_success():
     data = AppData()
-    ok, msg, student = add_student(data, "S001", "Alice", "good")
+    ok, msg, student = add_student(data, "S001", "Alice", "good", created_by="UteacherA")
     assert ok is True
     assert student is not None
     assert student.id == "S001"
     assert student.name == "Alice"
+    assert student.created_by == "UteacherA"
     assert len(data.students) == 1
     assert "成功" in msg or "已新增" in msg
+
+
+def test_can_mutate_student_rules():
+    owned = Student(
+        id="S1", name="A", create_time="t", comment="", created_by="Ua"
+    )
+    legacy = Student(id="S2", name="B", create_time="t", comment="", created_by="")
+    assert can_mutate_student("admin", "Ux", owned) is True
+    assert can_mutate_student("teacher", "Ua", owned) is True
+    assert can_mutate_student("teacher", "Ub", owned) is False
+    assert can_mutate_student("teacher", "Ub", legacy) is True
+
+
+def test_batch_import_sets_created_by():
+    data = AppData()
+    text = "S010,Carol\nS011,Dave\n"
+    ok_count, fail_count, _, added = batch_import_students(
+        data, text, created_by="Uimporter"
+    )
+    assert ok_count == 2
+    assert fail_count == 0
+    assert all(s.created_by == "Uimporter" for s in added)
 
 
 def test_add_student_duplicate_id_rejected():

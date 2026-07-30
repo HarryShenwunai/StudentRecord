@@ -42,7 +42,7 @@ PERMISSION_LABELS: Dict[str, str] = {
     "summary.export": "导出总结",
     "trend.read": "正确率趋势（已并入学习总结）",
     "users.manage": "用户与权限管理",
-    "data.sync": "JSON ↔ 数据库同步",
+    "data.sync": "数据备份与恢复",
 }
 
 PERMISSION_GROUPS: List[Tuple[str, Sequence[str]]] = [

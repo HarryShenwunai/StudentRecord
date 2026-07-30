@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 import os
 import sys
+from datetime import date
+from io import BytesIO
 from typing import Any, Dict, List, Optional, Set, Tuple
 from urllib.parse import quote
 
@@ -21,6 +23,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_file,
     session,
     url_for,
 )
@@ -44,8 +47,8 @@ from db.base import UserRecord
 from db.factory import normalize_database_url, try_create_backend
 from db.json_bridge import (
     dual_write,
-    export_app_data_to_json,
-    import_app_data_from_json,
+    export_app_data_to_bytes,
+    import_app_data_from_fileobj,
     sync_json_into_backend_if_empty,
 )
 from models import PROGRESS_DISPLAY, VALID_PROGRESS, AppData, normalize_progress, progress_label
@@ -89,8 +92,12 @@ ENDPOINT_PERMS: Dict[str, str] = {
     "user_delete": "users.manage",
     "teacher_key_api": "users.manage",
     "data_sync": "data.sync",
+    "data_sync_download": "data.sync",
     # /account is available to any logged-in user (no code here).
 }
+
+# Max size for browser-uploaded business backup JSON (5 MiB).
+MAX_BACKUP_UPLOAD_BYTES = 5 * 1024 * 1024
 
 
 def _summary_chart_payload(summary: Dict[str, Any]) -> Dict[str, Any]:
@@ -1408,34 +1415,77 @@ def create_app(
         if denied:
             return denied
         backend_obj = app.config["DB_BACKEND"]
-        json_path = app.config["DATA_PATH"]
         if backend_obj is None:
             flash("未配置数据库", "error")
             return redirect(url_for("index"))
 
         if request.method == "POST":
             action = (request.form.get("action") or "").strip()
-            if action == "export":
-                ok, msg = export_app_data_to_json(backend_obj, json_path)
-                # refresh memory from backend
-                app.config["APP_DATA"] = backend_obj.load_app_data()
-                flash(msg, "ok" if ok else "error")
-            elif action == "import":
-                ok, msg, data = import_app_data_from_json(backend_obj, json_path)
-                if ok:
-                    app.config["APP_DATA"] = data
-                flash(msg, "ok" if ok else "error")
-            else:
+            if action != "upload":
                 flash("未知同步操作", "error")
+                return redirect(url_for("data_sync"))
+
+            upload = request.files.get("backup")
+            if upload is None or not (upload.filename or "").strip():
+                flash("请选择要上传的 JSON 备份文件", "error")
+                return redirect(url_for("data_sync"))
+
+            filename = (upload.filename or "").strip()
+            if not filename.lower().endswith(".json"):
+                flash("仅支持 .json 备份文件", "error")
+                return redirect(url_for("data_sync"))
+
+            raw = upload.read(MAX_BACKUP_UPLOAD_BYTES + 1)
+            if len(raw) > MAX_BACKUP_UPLOAD_BYTES:
+                flash(
+                    "备份文件过大（上限 {0} MB）".format(
+                        MAX_BACKUP_UPLOAD_BYTES // (1024 * 1024)
+                    ),
+                    "error",
+                )
+                return redirect(url_for("data_sync"))
+            if not raw:
+                flash("上传文件为空", "error")
+                return redirect(url_for("data_sync"))
+
+            ok, msg, data = import_app_data_from_fileobj(backend_obj, BytesIO(raw))
+            if ok:
+                app.config["APP_DATA"] = data
+            flash(msg, "ok" if ok else "error")
             return redirect(url_for("data_sync"))
 
+        data = get_data()
         return render_template(
             "sync.html",
-            data_path=json_path,
-            student_count=len(get_data().students),
-            homework_count=len(get_data().homeworks),
-            defect_count=len(get_data().defects),
-            kp_count=len(get_data().knowledge_points),
+            student_count=len(data.students),
+            homework_count=len(data.homeworks),
+            defect_count=len(data.defects),
+            kp_count=len(data.knowledge_points),
+        )
+
+    @app.route("/sync/download", methods=["GET"])
+    def data_sync_download():
+        denied = require_perm("data.sync")
+        if denied:
+            return denied
+        backend_obj = app.config["DB_BACKEND"]
+        if backend_obj is None:
+            flash("未配置数据库", "error")
+            return redirect(url_for("index"))
+
+        ok, msg, raw = export_app_data_to_bytes(backend_obj)
+        if not ok:
+            flash(msg, "error")
+            return redirect(url_for("data_sync"))
+
+        download_name = "homework_backup_{0}.json".format(
+            date.today().strftime("%Y%m%d")
+        )
+        return send_file(
+            BytesIO(raw),
+            mimetype="application/json",
+            as_attachment=True,
+            download_name=download_name,
         )
 
     return app

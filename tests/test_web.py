@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import os
 
 import pytest
@@ -553,3 +554,98 @@ def test_users_page_lists_students_edit_perm(tmp_path):
         assert "编辑学生档案".encode("utf-8") in resp.data
         assert b"students.edit" in resp.data
         assert "确认".encode("utf-8") in resp.data
+
+
+def test_sync_page_shows_db_counts_not_server_path(client):
+    client.post(
+        '/students',
+        data={'action': 'add', 'stu_id': 'SYNC1', 'name': '同步生', 'comment': ''},
+        follow_redirects=True,
+    )
+    resp = client.get('/sync')
+    assert resp.status_code == 200
+    assert '当前数据库业务数据'.encode('utf-8') in resp.data
+    assert '下载备份到本机'.encode('utf-8') in resp.data
+    assert '从本机选择文件并导入'.encode('utf-8') in resp.data
+    assert '你的电脑'.encode('utf-8') in resp.data
+    assert 'JSON 路径'.encode('utf-8') not in resp.data
+    assert '导出到 JSON'.encode('utf-8') not in resp.data
+    assert '学生 1'.encode('utf-8') in resp.data
+
+
+def test_sync_download_returns_json_backup(client):
+    import json
+
+    client.post(
+        '/students',
+        data={'action': 'add', 'stu_id': 'DL1', 'name': '下载生', 'comment': ''},
+        follow_redirects=True,
+    )
+    resp = client.get('/sync/download')
+    assert resp.status_code == 200
+    ctype = resp.headers.get('Content-Type', '')
+    assert 'application/json' in ctype or 'octet-stream' in ctype
+    disposition = resp.headers.get('Content-Disposition', '')
+    assert 'attachment' in disposition
+    assert 'homework_backup_' in disposition
+    payload = json.loads(resp.data.decode('utf-8'))
+    assert 'students' in payload
+    assert 'homeworks' in payload
+    assert 'defects' in payload
+    assert 'knowledge_points' in payload
+    assert any(s.get('id') == 'DL1' for s in payload['students'])
+    assert 'users' not in payload
+
+
+def test_sync_upload_replaces_business_data(client):
+    import json
+
+    client.post(
+        '/students',
+        data={'action': 'add', 'stu_id': 'OLD1', 'name': '旧学生', 'comment': ''},
+        follow_redirects=True,
+    )
+    backup = {
+        'students': [
+            {
+                'id': 'UP1',
+                'name': '上传生',
+                'create_time': '2026-01-01 00:00:00',
+                'comment': '',
+            }
+        ],
+        'homeworks': [],
+        'defects': [],
+        'knowledge_points': [],
+    }
+    raw = json.dumps(backup, ensure_ascii=False).encode('utf-8')
+    resp = client.post(
+        '/sync',
+        data={
+            'action': 'upload',
+            'backup': (io.BytesIO(raw), 'restore.json'),
+        },
+        content_type='multipart/form-data',
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert '已从上传文件导入数据库'.encode('utf-8') in resp.data
+    listed = client.get('/students')
+    assert '上传生'.encode('utf-8') in listed.data
+    assert '旧学生'.encode('utf-8') not in listed.data
+    me = client.get('/account')
+    assert me.status_code == 200
+
+
+def test_sync_requires_permission(tmp_path):
+    data_file = str(tmp_path / 'sync_perm.json')
+    app = create_app(data_path=data_file, database_url='memory://')
+    app.config['TESTING'] = True
+    with app.test_client() as c:
+        _register_teacher(c, 'nosync@school.com', '无同步教师')
+        for path in ('/sync', '/sync/download'):
+            resp = c.get(path, follow_redirects=False)
+            assert resp.status_code in (302, 303)
+        denied = c.get('/sync', follow_redirects=True)
+        assert denied.status_code == 200
+        assert '下载备份到本机'.encode('utf-8') not in denied.data

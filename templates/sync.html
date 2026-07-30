@@ -3,20 +3,25 @@
 {% block content %}
 <section class="page-head">
   <h1>数据同步</h1>
-  <p class="lead">在数据库与本地备份文件之间同步学习档案。账号与权限只保存在数据库中，不会写入备份文件。</p>
+  <p class="lead">备份下载到<strong>你的电脑</strong>，需要时再从本机上传恢复。云部署不依赖服务器上的文件路径。账号与权限只保存在数据库中，不会写入备份。</p>
 </section>
 
 <section class="panel">
-  <h2>当前业务快照</h2>
+  <h2>当前数据库业务数据</h2>
   <ul class="plain-list">
-    <li>JSON 路径：<code>{{ data_path }}</code></li>
     <li>学生 {{ student_count }} · 作业 {{ homework_count }} · 缺漏 {{ defect_count }} · 知识点 {{ kp_count }}</li>
   </ul>
-  <form method="post" class="actions sync-actions">
-    <button class="btn btn-primary" type="submit" name="action" value="export"
-            onclick="return confirm('将数据库业务表导出覆盖 JSON？');">导出到 JSON</button>
-    <button class="btn" type="submit" name="action" value="import"
-            onclick="return confirm('将用 JSON 整表替换数据库业务数据（账号不受影响）？');">从 JSON 导入</button>
+  <div class="actions sync-actions">
+    <a class="btn btn-primary" href="{{ url_for('data_sync_download') }}">下载备份到本机</a>
+  </div>
+  <form method="post" enctype="multipart/form-data" class="actions sync-actions"
+        onsubmit="return confirm('将用上传的 JSON 整表替换数据库业务数据（账号不受影响）？');">
+    <input type="hidden" name="action" value="upload">
+    <label>
+      选择备份文件
+      <input type="file" name="backup" accept=".json,application/json" required>
+    </label>
+    <button class="btn" type="submit">从本机选择文件并导入</button>
   </form>
 </section>
 {% endblock %}

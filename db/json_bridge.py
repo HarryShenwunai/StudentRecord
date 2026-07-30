@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any, Tuple
+import json
+import os
+import tempfile
+from typing import Any, BinaryIO, Tuple, Union
 
 from db.base import StoreBackend
 from models import AppData
-from storage import load_data, save_data
+from storage import clean_data, load_data, save_data
+from services import knowledge_point_service
 
 
 def export_app_data_to_json(backend: StoreBackend, path: str) -> Tuple[bool, str]:
@@ -19,6 +23,19 @@ def export_app_data_to_json(backend: StoreBackend, path: str) -> Tuple[bool, str
         return False, "导出失败：{0}".format(exc)
 
 
+def export_app_data_to_bytes(backend: StoreBackend) -> Tuple[bool, str, bytes]:
+    """Export business tables from backend as UTF-8 JSON bytes (for browser download)."""
+    try:
+        data = backend.load_app_data()
+        knowledge_point_service.sync_catalog_from_defects(data)
+        cleaned = clean_data(data)
+        payload = cleaned.to_dict()
+        text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+        return True, "ok", text.encode("utf-8")
+    except Exception as exc:  # noqa: BLE001
+        return False, "导出失败：{0}".format(exc), b""
+
+
 def import_app_data_from_json(backend: StoreBackend, path: str) -> Tuple[bool, str, AppData]:
     """Import JSON into backend (replace business tables). Auth tables untouched."""
     try:
@@ -27,6 +44,34 @@ def import_app_data_from_json(backend: StoreBackend, path: str) -> Tuple[bool, s
         return True, "已从 {0} 导入数据库".format(path), data
     except Exception as exc:  # noqa: BLE001
         return False, "导入失败：{0}".format(exc), AppData()
+
+
+def import_app_data_from_fileobj(
+    backend: StoreBackend, fileobj: Union[BinaryIO, Any]
+) -> Tuple[bool, str, AppData]:
+    """Import uploaded JSON into backend via a temporary file. Auth tables untouched."""
+    fd, tmp_path = tempfile.mkstemp(prefix=".upload_", suffix=".json")
+    try:
+        with os.fdopen(fd, "wb") as out:
+            while True:
+                chunk = fileobj.read(65536)
+                if not chunk:
+                    break
+                if isinstance(chunk, str):
+                    chunk = chunk.encode("utf-8")
+                out.write(chunk)
+        ok, msg, data = import_app_data_from_json(backend, tmp_path)
+        if ok:
+            return True, "已从上传文件导入数据库", data
+        return ok, msg, data
+    except Exception as exc:  # noqa: BLE001
+        return False, "导入失败：{0}".format(exc), AppData()
+    finally:
+        try:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+        except OSError:
+            pass
 
 
 def sync_json_into_backend_if_empty(

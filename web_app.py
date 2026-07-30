@@ -81,10 +81,9 @@ ENDPOINT_PERMS: Dict[str, str] = {
     "defect_edit": "defects.write",
     "defect_delete": "defects.write",
     "history": "history.read",
-    "summary": "summary.read",
+    # summary / trend: either summary.read or trend.read (checked in before_request + view)
     "summary_export": "summary.export",
     "attention": "summary.read",
-    "trend": "trend.read",
     "users": "users.manage",
     "user_edit": "users.manage",
     "user_delete": "users.manage",
@@ -217,6 +216,17 @@ def create_app(
             return redirect(url_for("index"))
         return None
 
+    def require_any_perm(*codes: str) -> Optional[Response]:
+        user = current_user()
+        svc = app.config["AUTH_SERVICE"]
+        if svc is None or user is None:
+            flash("权限不足：需要 {0}".format(" 或 ".join(codes)), "error")
+            return redirect(url_for("index"))
+        if any(svc.user_has_perm(user, code) for code in codes):
+            return None
+        flash("权限不足：需要 {0}".format(" 或 ".join(codes)), "error")
+        return redirect(url_for("index"))
+
     def parse_optional_date_filters() -> Tuple[bool, Optional[str], Optional[str], str]:
         date_from_raw = (request.values.get("date_from") or "").strip()
         date_to_raw = (request.values.get("date_to") or "").strip()
@@ -290,6 +300,14 @@ def create_app(
                 return None
             flash("权限不足", "error")
             return redirect(url_for("index"))
+        # Unified learning summary: summary.read OR trend.read
+        if ep in ("summary", "trend"):
+            if not (
+                svc.user_has_perm(g.current_user, "summary.read")
+                or svc.user_has_perm(g.current_user, "trend.read")
+            ):
+                flash("权限不足", "error")
+                return redirect(url_for("index"))
         return None
 
     @app.route("/health")
@@ -316,10 +334,7 @@ def create_app(
         if request.method == "POST":
             username = request.form.get("username") or ""
             password = request.form.get("password") or ""
-            access_key = request.form.get("access_key") or ""
-            ok, msg, user = svc.authenticate(
-                username, password, access_key=access_key
-            )
+            ok, msg, user = svc.authenticate(username, password)
             if ok and user is not None:
                 session.clear()
                 session["user_id"] = user.id
@@ -486,7 +501,14 @@ def create_app(
                     return redirect(url_for("students"))
                 flash(msg, "error")
             elif action == "edit":
-                if not svc.user_has_perm(current_user(), "students.write"):
+                user = current_user()
+                if not (
+                    user is not None
+                    and (
+                        user.role == "admin"
+                        or svc.user_has_perm(user, "students.edit")
+                    )
+                ):
                     flash("权限不足：无法编辑学生", "error")
                     return redirect(url_for("students"))
                 stu_id = (request.form.get("stu_id") or "").strip()
@@ -504,7 +526,6 @@ def create_app(
                     "gender": gender,
                 }
                 target = student_service.find_student_by_id(data, stu_id)
-                user = current_user()
                 if target is None or not student_service.can_mutate_student(
                     user.role, user.id, target
                 ):
@@ -525,12 +546,18 @@ def create_app(
                     return redirect(url_for("students"))
                 flash(msg, "error")
             elif action == "delete":
-                if not svc.user_has_perm(current_user(), "students.write"):
+                user = current_user()
+                if not (
+                    user is not None
+                    and (
+                        user.role == "admin"
+                        or svc.user_has_perm(user, "students.edit")
+                    )
+                ):
                     flash("权限不足：无法删除学生", "error")
                     return redirect(url_for("students"))
                 stu_id = (request.form.get("stu_id") or "").strip()
                 target = student_service.find_student_by_id(data, stu_id)
-                user = current_user()
                 if target is None or not student_service.can_mutate_student(
                     user.role, user.id, target
                 ):
@@ -553,8 +580,11 @@ def create_app(
 
         user = current_user()
         can_write = svc.user_has_perm(user, "students.write")
+        can_edit = user is not None and (
+            user.role == "admin" or svc.user_has_perm(user, "students.edit")
+        )
         editable_ids = set()
-        if can_write and user is not None:
+        if can_edit and user is not None:
             editable_ids = {
                 s.id
                 for s in students_list
@@ -564,8 +594,10 @@ def create_app(
         edit_stu_id = (request.values.get("edit") or edit_values.get("stu_id") or "").strip()
         if edit_stu_id and not edit_values:
             target = student_service.find_student_by_id(data, edit_stu_id)
-            if target is None or not student_service.can_mutate_student(
-                user.role, user.id, target
+            if (
+                not can_edit
+                or target is None
+                or not student_service.can_mutate_student(user.role, user.id, target)
             ):
                 flash("仅创建者或管理员可编辑该学生", "error")
                 return redirect(url_for("students", q=keyword or None))
@@ -585,6 +617,7 @@ def create_app(
             form_values=form_values,
             edit_values=edit_values,
             can_write=can_write,
+            can_edit=can_edit,
             editable_ids=editable_ids,
             grade_options=student_service.VALID_GRADES,
             gender_options=student_service.VALID_GENDERS,
@@ -1049,12 +1082,19 @@ def create_app(
 
     @app.route("/summary", methods=["GET", "POST"])
     def summary():
-        denied = require_perm("summary.read")
+        denied = require_any_perm("summary.read", "trend.read")
         if denied:
             return denied
         data = get_data()
         name = (request.values.get("name") or "").strip()
         knowledge = (request.values.get("knowledge") or "").strip() or None
+        n_raw = (request.values.get("n") or "").strip()
+        try:
+            n = int(n_raw) if n_raw else 3
+        except ValueError:
+            n = 3
+        if n < 1:
+            n = 3
         summaries: List[Dict[str, Any]] = []
         searched = False
 
@@ -1073,6 +1113,7 @@ def create_app(
                         date_from=date_from,
                         date_to=date_to,
                         knowledge_point=knowledge,
+                        n=n,
                     )
                     if not ok:
                         flash(msg, "error")
@@ -1098,8 +1139,10 @@ def create_app(
             date_from=(request.values.get("date_from") or "").strip(),
             date_to=(request.values.get("date_to") or "").strip(),
             knowledge=(request.values.get("knowledge") or "").strip(),
+            n=n,
             summaries=summaries,
             searched=searched,
+            can_export=get_auth().user_has_perm(current_user(), "summary.export"),
             summaries_json=summaries_json,
             age_from_birth_date=student_service.age_from_birth_date,
         )
@@ -1228,67 +1271,16 @@ def create_app(
 
     @app.route("/trend", methods=["GET", "POST"])
     def trend():
-        denied = require_perm("trend.read")
+        """Deprecated: redirect to unified learning summary (preserves query args)."""
+        denied = require_any_perm("summary.read", "trend.read")
         if denied:
             return denied
-        data = get_data()
-        name = (request.values.get("name") or "").strip()
-        knowledge = (request.values.get("knowledge") or "").strip() or None
-        n_raw = (request.values.get("n") or "3").strip()
-        try:
-            window_n = int(n_raw)
-        except (TypeError, ValueError):
-            window_n = 3
-        if window_n < 2:
-            window_n = 2
-        if window_n > 20:
-            window_n = 20
-        results: List[Any] = []
-        searched = False
-        date_from_s = (request.values.get("date_from") or "").strip()
-        date_to_s = (request.values.get("date_to") or "").strip()
-
-        if request.method == "POST" or name:
-            searched = True
-            if not name:
-                flash("姓名不能为空", "error")
-            else:
-                ok_dates, date_from, date_to, err = parse_optional_date_filters()
-                if not ok_dates:
-                    flash(err, "error")
-                else:
-                    ok, msg, results = stats_service.trend_by_name(
-                        data,
-                        name,
-                        n=window_n,
-                        date_from=date_from,
-                        date_to=date_to,
-                        knowledge_point=knowledge,
-                    )
-                    if not ok:
-                        flash(msg, "error")
-                        results = []
-                    else:
-                        scope = parent_scope_ids()
-                        if scope is not None:
-                            results = [
-                                r
-                                for r in results
-                                if r.get("student") and r["student"].id in scope
-                            ]
-                            if not results:
-                                flash("未找到学生：{0}".format(name), "error")
-
-        return render_template(
-            "trend.html",
-            name=name,
-            results=results,
-            searched=searched,
-            n=window_n,
-            date_from=date_from_s,
-            date_to=date_to_s,
-            knowledge=(request.values.get("knowledge") or "").strip(),
-        )
+        args: Dict[str, str] = {}
+        for key in ("name", "knowledge", "date_from", "date_to", "n"):
+            val = (request.values.get(key) or "").strip()
+            if val:
+                args[key] = val
+        return redirect(url_for("summary", **args), code=302)
 
     @app.route("/users", methods=["GET", "POST"])
     def users():

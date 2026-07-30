@@ -369,12 +369,14 @@ def learning_summary(
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     knowledge_point: Optional[str] = None,
+    n: int = 3,
 ) -> Dict[str, Any]:
     """
     Build a learning-situation summary for a student.
 
     Includes average accuracy, mastery, weak Top-K, attention tags,
-    strategy hints, accuracy series, and anonymous grade cohort compare.
+    strategy hints, accuracy series, grade cohort compare, and
+    accuracy trend over the latest ``n`` filtered homeworks.
     """
     homeworks = filter_homeworks(
         data,
@@ -411,6 +413,7 @@ def learning_summary(
         "top_weak_freq": top[1] if top else None,
         "homeworks": homeworks,
         "defects": defects,
+        "trend": homework_accuracy_trend(homeworks, n=n),
         "mastery_rate": mastery_rate(defects),
         "progress_distribution": dist,
         "progress_distribution_labels": {
@@ -442,6 +445,7 @@ def summary_by_name(
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     knowledge_point: Optional[str] = None,
+    n: int = 3,
 ) -> Tuple[bool, str, List[Dict[str, Any]]]:
     """Resolve students by name and return summaries. Supports filters."""
     if not is_non_empty(name):
@@ -461,6 +465,7 @@ def summary_by_name(
             date_from=date_from,
             date_to=date_to,
             knowledge_point=knowledge_point,
+            n=n,
         )
         for s in students
     ]
@@ -575,26 +580,20 @@ def trend_by_name(
     date_to: Optional[str] = None,
     knowledge_point: Optional[str] = None,
 ) -> Tuple[bool, str, List[Dict[str, Any]]]:
-    """Resolve students by name/id and return latest-n homework trends with filters."""
-    if not is_non_empty(name):
-        return False, "姓名不能为空", []
-    students = resolve_students_by_name(data, name)
-    if not students:
-        by_id = find_student_by_id(data, name.strip())
-        if by_id is not None:
-            students = [by_id]
-    if not students:
-        return False, "未找到学生：{0}".format(name.strip()), []
+    """Resolve students by name/id and return latest-n homework trends.
 
-    results: List[Dict[str, Any]] = []
-    for student in students:
-        homeworks = filter_homeworks(
-            data,
-            stu_id=student.id,
-            date_from=date_from,
-            date_to=date_to,
-            knowledge_point=knowledge_point,
-        )
-        trend = homework_accuracy_trend(homeworks, n=n)
-        results.append({"student": student, "trend": trend})
+    Prefer ``summary_by_name`` / ``learning_summary`` (trend is included).
+    This helper remains for CLI/tests; filters match the summary path.
+    """
+    ok, msg, summaries = summary_by_name(
+        data,
+        name,
+        date_from=date_from,
+        date_to=date_to,
+        knowledge_point=knowledge_point,
+        n=n,
+    )
+    if not ok:
+        return ok, msg, []
+    results = [{"student": s["student"], "trend": s["trend"]} for s in summaries]
     return True, "ok", results

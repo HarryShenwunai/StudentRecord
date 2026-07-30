@@ -94,11 +94,21 @@ def test_malicious_username_login_safe(auth):
 def test_parent_permissions_sanitized():
     perms = sanitize_permissions(
         "parent",
-        list(defaults_for_role("parent")) + ["users.manage", "homework.write"],
+        list(defaults_for_role("parent"))
+        + ["users.manage", "homework.write", "students.edit", "students.write"],
     )
     assert "users.manage" not in perms
     assert "homework.write" not in perms
+    assert "students.edit" not in perms
+    assert "students.write" not in perms
     assert "history.read" in perms
+
+
+def test_teacher_defaults_exclude_students_edit():
+    teacher_perms = defaults_for_role("teacher")
+    assert "students.write" in teacher_perms
+    assert "students.edit" not in teacher_perms
+    assert "students.edit" in defaults_for_role("admin")
 
 
 def test_cannot_remove_own_manage(auth):
@@ -199,7 +209,6 @@ def test_register_email_and_home_greeting(client):
         data={
             "username": "zhang@school.com",
             "password": "Teacher12",
-            "access_key": current_code(),
         },
         follow_redirects=True,
     )
@@ -223,7 +232,7 @@ def test_register_without_key_fails(client):
     assert "你好".encode("utf-8") not in resp.data
 
 
-def test_teacher_login_requires_key(client):
+def test_teacher_login_without_key_succeeds(client):
     key = current_code()
     reg = client.post(
         "/register",
@@ -238,26 +247,16 @@ def test_teacher_login_requires_key(client):
     )
     assert "你好，需钥匙".encode("utf-8") in reg.data
     client.get("/logout")
-    bad = client.post(
-        "/login",
-        data={
-            "username": "needkey@school.com",
-            "password": "Teacher12",
-            "access_key": "abcdef",
-        },
-        follow_redirects=True,
-    )
-    assert "通行 Key 无效或已过期".encode("utf-8") in bad.data
     good = client.post(
         "/login",
         data={
             "username": "needkey@school.com",
             "password": "Teacher12",
-            "access_key": current_code(),
         },
         follow_redirects=True,
     )
     assert "你好，需钥匙".encode("utf-8") in good.data
+    assert "通行 Key 无效或已过期".encode("utf-8") not in good.data
 
 
 def test_email_login_and_admin_username(auth):
@@ -271,11 +270,9 @@ def test_email_login_and_admin_username(auth):
     assert ok, msg
     assert user is not None
     assert user.role == "teacher"
-    ok, _, u = auth.authenticate(
-        "li@school.com", "Teacher12", access_key=current_code()
-    )
+    ok, _, u = auth.authenticate("li@school.com", "Teacher12")
     assert ok and u is not None
-    ok_bad, _, _ = auth.authenticate("li@school.com", "Teacher12")
+    ok_bad, _, _ = auth.authenticate("li@school.com", "WrongPass1")
     assert not ok_bad
     ok, _, admin = auth.authenticate(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD)
     assert ok and admin is not None

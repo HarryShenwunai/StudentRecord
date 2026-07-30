@@ -10,6 +10,7 @@
   {% if auth_enabled and current_user %}
   {% set nav_record = has_perm('students.read') or has_perm('homework.write') or has_perm('defects.write') or has_perm('knowledge.write') %}
   {% set nav_view = has_perm('history.read') or has_perm('summary.read') or has_perm('trend.read') %}
+  {% set can_summary = has_perm('summary.read') or has_perm('trend.read') %}
   {% set nav_manage = has_perm('users.manage') or has_perm('data.sync') %}
   <header class="site-header">
     <div class="wrap header-inner">
@@ -33,14 +34,11 @@
           {% if has_perm('history.read') %}
           <a href="{{ url_for('history') }}" {% if request.endpoint == 'history' %}class="active"{% endif %}>学习情况</a>
           {% endif %}
-          {% if has_perm('summary.read') %}
-          <a href="{{ url_for('summary') }}" {% if request.endpoint == 'summary' or request.endpoint == 'summary_export' %}class="active"{% endif %}>学习总结</a>
+          {% if can_summary %}
+          <a href="{{ url_for('summary') }}" {% if request.endpoint == 'summary' or request.endpoint == 'summary_export' or request.endpoint == 'trend' %}class="active"{% endif %}>学习总结</a>
           {% endif %}
           {% if current_user.role in ('admin', 'teacher') and has_perm('summary.read') %}
           <a href="{{ url_for('attention') }}" {% if request.endpoint == 'attention' %}class="active"{% endif %}>年级关注</a>
-          {% endif %}
-          {% if has_perm('trend.read') %}
-          <a href="{{ url_for('trend') }}" {% if request.endpoint == 'trend' %}class="active"{% endif %}>正确率趋势</a>
           {% endif %}
         </div>
         {% endif %}

@@ -50,8 +50,9 @@
     </div>
   </form>
 </section>
+{% endif %}
 
-{% if edit_values and edit_values.get('stu_id') and edit_values.stu_id in editable_ids %}
+{% if can_edit and edit_values and edit_values.get('stu_id') and edit_values.stu_id in editable_ids %}
 <section class="panel">
   <h2>编辑学生（学号不可改）</h2>
   <form method="post" class="form-grid" novalidate>
@@ -98,7 +99,6 @@
   </form>
 </section>
 {% endif %}
-{% endif %}
 
 <section class="panel">
   <h2>查询 / 列出学生</h2>
@@ -122,7 +122,7 @@
           <th>性别</th>
           <th>创建时间</th>
           <th>备注</th>
-          {% if can_write %}<th>操作</th>{% endif %}
+          {% if can_edit %}<th>操作</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -138,7 +138,7 @@
           <td>{{ s.gender or "未填" }}</td>
           <td>{{ s.create_time }}</td>
           <td>{{ s.comment or "无" }}</td>
-          {% if can_write %}
+          {% if can_edit %}
           <td class="row-actions">
             {% if s.id in editable_ids %}
             <a class="btn btn-sm" href="{{ url_for('students', q=keyword or none, edit=s.id) }}">编辑</a>

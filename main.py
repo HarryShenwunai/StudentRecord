@@ -80,10 +80,10 @@ def print_menu() -> None:
     print("3. 录入作业记录")
     print("4. 记录知识缺漏")
     print("5. 查询学生历史（姓名；可选日期/知识点）")
-    print("6. 学习情况总结")
+    print("6. 学习情况总结（含正确率趋势）")
     print("7. 导出学习总结（TXT/CSV）")
     print("8. 批量导入学生")
-    print("9. 作业正确率趋势（最近3次）")
+    print("9. 作业正确率趋势（同菜单6，仅打印趋势）")
     print("10. 管理知识点/模块目录")
     print("11. 与数据库同步（JSON ↔ PostgreSQL）")
     print("12. 退出")
@@ -435,7 +435,7 @@ def handle_query_history() -> None:
 
 
 def handle_learning_summary() -> None:
-    """菜单6：学习情况总结。"""
+    """菜单6：学习情况总结（含正确率趋势）。"""
     print("\n【学习情况总结】")
     name = prompt("学生姓名（或学号）：")
     if not name:
@@ -447,12 +447,21 @@ def handle_learning_summary() -> None:
         return
     date_from, date_to, knowledge = filters
 
+    n_raw = prompt("趋势窗口 n（回车=3）：").strip()
+    try:
+        n = int(n_raw) if n_raw else 3
+    except ValueError:
+        n = 3
+    if n < 1:
+        n = 3
+
     ok, msg, summaries = stats_service.summary_by_name(
         DATA,
         name,
         date_from=date_from,
         date_to=date_to,
         knowledge_point=knowledge,
+        n=n,
     )
     if not ok:
         print_error(msg)
@@ -476,6 +485,17 @@ def handle_learning_summary() -> None:
             )
         else:
             print("最弱知识点：暂无缺漏数据")
+        trend = summary.get("trend") or {}
+        print("正确率趋势：{0}".format(trend.get("label") or "无"))
+        for h in trend.get("records") or []:
+            print(
+                "  [{0}] {1}（{2}）正确率={3:.4f}".format(
+                    h.date,
+                    h.module_name or "（无知识点）",
+                    h.content or "无内容",
+                    h.accuracy,
+                )
+            )
 
 
 def handle_export_summary() -> None:
@@ -557,14 +577,34 @@ def handle_batch_import_students() -> None:
 
 
 def handle_homework_trend() -> None:
-    """菜单9：最近 3 次作业正确率趋势。"""
-    print("\n【作业正确率趋势】")
+    """菜单9：正确率趋势（与菜单6同一服务；网页请用「学习总结」）。"""
+    print("\n【作业正确率趋势】（与菜单6同一数据；网页统一在「学习总结」）")
     name = prompt("学生姓名（或学号）：")
     if not name:
         print_error("姓名不能为空")
         return
 
-    ok, msg, results = stats_service.trend_by_name(DATA, name, n=3)
+    filters = _read_optional_filters()
+    if filters is None:
+        return
+    date_from, date_to, knowledge = filters
+
+    n_raw = prompt("趋势窗口 n（回车=3）：").strip()
+    try:
+        n = int(n_raw) if n_raw else 3
+    except ValueError:
+        n = 3
+    if n < 1:
+        n = 3
+
+    ok, msg, results = stats_service.trend_by_name(
+        DATA,
+        name,
+        n=n,
+        date_from=date_from,
+        date_to=date_to,
+        knowledge_point=knowledge,
+    )
     if not ok:
         print_error(msg)
         return
@@ -574,6 +614,11 @@ def handle_homework_trend() -> None:
         trend = item["trend"]
         print("\n=== {0}（学号 {1}）最近作业趋势 ===".format(student.name, student.id))
         print(trend["label"])
+        if trend.get("deltas"):
+            print(
+                "逐次变化："
+                + " → ".join("{0:+.4f}".format(d) for d in trend["deltas"])
+            )
         if trend["records"]:
             for h in trend["records"]:
                 print(

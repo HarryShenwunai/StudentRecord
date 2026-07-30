@@ -16,6 +16,7 @@ ROLE_LABELS = {
 ALL_PERMISSIONS: Tuple[str, ...] = (
     "students.read",
     "students.write",
+    "students.edit",
     "students.import",
     "homework.write",
     "defects.write",
@@ -31,6 +32,7 @@ ALL_PERMISSIONS: Tuple[str, ...] = (
 PERMISSION_LABELS: Dict[str, str] = {
     "students.read": "查看学生",
     "students.write": "新增学生",
+    "students.edit": "编辑学生档案",
     "students.import": "批量导入学生",
     "homework.write": "录入作业",
     "defects.write": "记录知识缺漏",
@@ -38,13 +40,13 @@ PERMISSION_LABELS: Dict[str, str] = {
     "history.read": "查询历史",
     "summary.read": "学习总结",
     "summary.export": "导出总结",
-    "trend.read": "正确率趋势",
+    "trend.read": "正确率趋势（已并入学习总结）",
     "users.manage": "用户与权限管理",
     "data.sync": "JSON ↔ 数据库同步",
 }
 
 PERMISSION_GROUPS: List[Tuple[str, Sequence[str]]] = [
-    ("学生", ("students.read", "students.write", "students.import")),
+    ("学生", ("students.read", "students.write", "students.edit", "students.import")),
     ("作业与缺漏", ("homework.write", "defects.write", "knowledge.write")),
     ("查询与统计", ("history.read", "summary.read", "summary.export", "trend.read")),
     ("系统", ("users.manage", "data.sync")),
@@ -75,6 +77,7 @@ ROLE_DEFAULTS: Dict[str, Tuple[str, ...]] = {
 # Parent may never hold write / admin permissions even if checked in UI.
 PARENT_FORBIDDEN: Tuple[str, ...] = (
     "students.write",
+    "students.edit",
     "students.import",
     "homework.write",
     "defects.write",

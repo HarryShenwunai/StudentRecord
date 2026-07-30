@@ -236,6 +236,7 @@ def test_summary_route(client):
     assert resp.status_code == 200
     assert "平均正确率".encode("utf-8") in resp.data
     assert "总结生".encode("utf-8") in resp.data
+    assert "正确率趋势".encode("utf-8") in resp.data
 
 
 def test_add_homework_fraction_via_web(client):
@@ -262,7 +263,10 @@ def test_add_homework_fraction_via_web(client):
 
 def test_batch_import_and_trend_routes(client):
     assert client.get("/students/import").status_code == 200
-    assert client.get("/trend").status_code == 200
+    # /trend redirects to unified /summary
+    trend_redirect = client.get("/trend")
+    assert trend_redirect.status_code == 302
+    assert "/summary" in (trend_redirect.headers.get("Location") or "")
 
     resp = client.post(
         "/students/import",
@@ -296,9 +300,16 @@ def test_batch_import_and_trend_routes(client):
         },
         follow_redirects=True,
     )
-    trend = client.get("/trend?name=导入生")
-    assert trend.status_code == 200
-    assert "上升".encode("utf-8") in trend.data or "正确率".encode("utf-8") in trend.data
+    redirected = client.get("/trend?name=导入生&n=3")
+    assert redirected.status_code == 302
+    loc = redirected.headers.get("Location") or ""
+    assert "/summary" in loc
+    assert "name=" in loc
+
+    summary = client.get("/summary?name=导入生&n=3")
+    assert summary.status_code == 200
+    assert "上升".encode("utf-8") in summary.data or "正确率".encode("utf-8") in summary.data
+    assert "正确率趋势".encode("utf-8") in summary.data
 
 
 def test_summary_export_download(client):
@@ -350,19 +361,27 @@ def _register_teacher(client, email: str, display_name: str, password: str = "Te
 
 
 def _login_teacher(client, email: str, password: str = "Teacher12"):
-    from auth.teacher_key import current_code
-
     resp = client.post(
         "/login",
         data={
             "username": email,
             "password": password,
-            "access_key": current_code(),
         },
         follow_redirects=True,
     )
     assert resp.status_code == 200
     return resp
+
+
+def _grant_students_edit(app, email: str):
+    auth = app.config["AUTH_SERVICE"]
+    user = auth.backend.get_user_by_email(email)
+    assert user is not None
+    perms = list(user.permissions)
+    if "students.edit" not in perms:
+        perms.append("students.edit")
+    auth.backend.update_user(user.id, permissions=perms)
+    return auth.backend.get_user_by_id(user.id)
 
 
 def test_student_owner_teacher_can_edit_other_cannot(tmp_path):
@@ -374,15 +393,24 @@ def test_student_owner_teacher_can_edit_other_cannot(tmp_path):
         c.post("/students", data={
             "action": "add", "stu_id": "SO1", "name": "甲创建生", "comment": "c1",
         }, follow_redirects=True)
+        # Default teacher has students.write but not students.edit
         page = c.get("/students")
-        assert "编辑".encode("utf-8") in page.data
+        assert "甲创建生".encode("utf-8") in page.data
+        assert b"edit=SO1" not in page.data
+        blocked = c.post(
+            "/students",
+            data={"action": "edit", "stu_id": "SO1", "name": "应失败", "comment": ""},
+            follow_redirects=True,
+        )
+        assert "权限不足：无法编辑学生".encode("utf-8") in blocked.data
         c.get("/logout")
 
         _register_teacher(c, "tb@school.com", "教师乙")
+        _grant_students_edit(app, "tb@school.com")
         listed = c.get("/students")
         assert "甲创建生".encode("utf-8") in listed.data
-        # No edit/delete controls for non-owner
-        assert b'edit=SO1' not in listed.data
+        # Has students.edit but is not owner
+        assert b"edit=SO1" not in listed.data
         denied = c.post(
             "/students",
             data={"action": "edit", "stu_id": "SO1", "name": "改名", "comment": ""},
@@ -400,6 +428,9 @@ def test_student_owner_teacher_can_edit_other_cannot(tmp_path):
         c.get("/logout")
 
         _login_teacher(c, "ta@school.com")
+        _grant_students_edit(app, "ta@school.com")
+        page = c.get("/students")
+        assert b"edit=SO1" in page.data
         ok_edit = c.post(
             "/students",
             data={"action": "edit", "stu_id": "SO1", "name": "甲改名", "comment": "c2"},
@@ -458,6 +489,14 @@ def test_legacy_unowned_student_editable_by_teacher(tmp_path):
         )
     with app.test_client() as c:
         _register_teacher(c, "td@school.com", "教师丁")
+        # Without students.edit, cannot edit legacy student either
+        denied = c.post(
+            "/students",
+            data={"action": "edit", "stu_id": "LEG1", "name": "应失败", "comment": ""},
+            follow_redirects=True,
+        )
+        assert "权限不足：无法编辑学生".encode("utf-8") in denied.data
+        _grant_students_edit(app, "td@school.com")
         resp = c.post(
             "/students",
             data={"action": "edit", "stu_id": "LEG1", "name": "遗留已改", "comment": ""},
@@ -487,6 +526,30 @@ def test_import_sets_created_by_owner(tmp_path):
         te = auth.backend.get_user_by_email("te@school.com")
         assert te is not None
         assert imported.created_by == te.id
-        # Owner sees edit link
+        # Default teacher cannot edit without students.edit
+        page = c.get("/students")
+        assert b"edit=IMP1" not in page.data
+        _grant_students_edit(app, "te@school.com")
         page = c.get("/students")
         assert b"edit=IMP1" in page.data
+
+
+def test_users_page_lists_students_edit_perm(tmp_path):
+    data_file = str(tmp_path / "users_edit_perm.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        login = c.post(
+            "/login",
+            data={
+                "username": DEFAULT_ADMIN_USERNAME,
+                "password": DEFAULT_ADMIN_PASSWORD,
+            },
+            follow_redirects=True,
+        )
+        assert login.status_code == 200
+        resp = c.get("/users")
+        assert resp.status_code == 200
+        assert "编辑学生档案".encode("utf-8") in resp.data
+        assert b"students.edit" in resp.data
+        assert "确认".encode("utf-8") in resp.data

@@ -444,6 +444,96 @@ tbody tr:hover {
   font-weight: 600;
 }
 
+.trend-heading {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.trend-label {
+  margin: 0 0 0.85rem;
+  font-size: 0.98rem;
+  color: var(--text);
+}
+
+.trend-label.trend-improving {
+  color: #1a6b3c;
+}
+
+.trend-label.trend-declining {
+  color: #9b2c2c;
+}
+
+.trend-label.trend-stable,
+.trend-label.trend-insufficient {
+  color: var(--muted);
+}
+
+.trend-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  height: 8rem;
+  margin: 0 0 0.85rem;
+  padding: 0.5rem 0.25rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.trend-bar-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  min-width: 0;
+  height: 100%;
+}
+
+.trend-bar {
+  width: 100%;
+  max-width: 2.75rem;
+  height: var(--bar-h, 0%);
+  min-height: 0.25rem;
+  margin-top: auto;
+  background: linear-gradient(180deg, #2d6a8f, #3d8eb5);
+  border-radius: 3px 3px 0 0;
+}
+
+.trend-bar-val {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.trend-bar-date {
+  font-size: 0.72rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.trend-deltas {
+  margin: 0 0 0.85rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.delta-up {
+  color: #1a6b3c;
+  font-weight: 600;
+}
+
+.delta-down {
+  color: #9b2c2c;
+  font-weight: 600;
+}
+
+.delta-flat {
+  color: var(--muted);
+}
+
 .summary-section-title {
   margin: 1.25rem 0 0.65rem;
   font-size: 1.05rem;

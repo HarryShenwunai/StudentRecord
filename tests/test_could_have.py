@@ -86,3 +86,14 @@ def test_trend_by_name():
     assert ok is True
     assert len(results) == 1
     assert results[0]["trend"]["direction"] == "improving"
+
+
+def test_learning_summary_includes_trend():
+    data = _seed_alice()
+    ok, _, summaries = stats_service.summary_by_name(data, "Alice", n=3)
+    assert ok is True
+    assert len(summaries) == 1
+    trend = summaries[0]["trend"]
+    assert trend["direction"] == "improving"
+    assert trend["count"] == 3
+    assert "上升" in trend["label"]

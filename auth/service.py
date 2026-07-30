@@ -94,7 +94,6 @@ class AuthService:
         self,
         login: str,
         password: str,
-        access_key: Optional[str] = None,
     ) -> Tuple[bool, str, Optional[UserRecord]]:
         ident = (login or "").strip()
         if not ident or not password:
@@ -117,10 +116,6 @@ class AuthService:
             return False, "账号或密码错误", None
         if not verify_password(password, user.password_hash):
             return False, "账号或密码错误", None
-        if user.role == "teacher":
-            ok_k, err_k = verify_teacher_access_key(access_key)
-            if not ok_k:
-                return False, err_k or "通行 Key 无效或已过期", None
         return True, "登录成功", user
 
     def register_with_email(

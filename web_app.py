@@ -803,31 +803,55 @@ def create_app(
 
         cfg = settings_service.get_photo_grade_config(backend_obj)
         config_ready = settings_service.photo_grade_config_ready(cfg)
-        result: Optional[PhotoGradeResult] = None
+        results: List[Dict[str, Any]] = []
         can_manage = get_auth().user_has_perm(current_user(), "users.manage")
 
         if request.method == "POST":
-            upload = request.files.get("image")
-            if upload is None or not (upload.filename or "").strip():
+            uploads = [
+                u
+                for u in request.files.getlist("image")
+                if u is not None and (u.filename or "").strip()
+            ]
+            if not uploads:
                 flash("请选择试卷图片", "error")
-            else:
-                raw = upload.read(photo_grade_service.MAX_IMAGE_BYTES + 1)
-                ok, msg, graded = photo_grade_service.grade_image(
-                    backend_obj,
-                    raw,
-                    content_type=upload.mimetype or "",
-                    filename=upload.filename or "",
+            elif len(uploads) > photo_grade_service.MAX_IMAGES:
+                flash(
+                    "一次最多上传 {0} 张图片".format(photo_grade_service.MAX_IMAGES),
+                    "error",
                 )
-                if ok and graded is not None:
-                    result = graded
+            else:
+                for upload in uploads:
+                    raw = upload.read(photo_grade_service.MAX_IMAGE_BYTES + 1)
+                    ok, msg, graded = photo_grade_service.grade_image(
+                        backend_obj,
+                        raw,
+                        content_type=upload.mimetype or "",
+                        filename=upload.filename or "",
+                    )
+                    results.append(
+                        {
+                            "filename": upload.filename or "未命名",
+                            "ok": bool(ok and graded is not None),
+                            "error": "" if (ok and graded is not None) else msg,
+                            "result": graded,
+                        }
+                    )
+                ok_count = sum(1 for item in results if item["ok"])
+                if ok_count == len(results):
                     flash("识别完成，请核对后可填入记作业", "ok")
+                elif ok_count > 0:
+                    flash("部分图片识别完成，请核对成功项或查看失败原因", "ok")
                 else:
-                    flash(msg, "error")
+                    # Prefer the single error when only one file failed.
+                    if len(results) == 1:
+                        flash(results[0]["error"] or "识别失败", "error")
+                    else:
+                        flash("识别失败，请查看各图片的错误信息", "error")
 
         return render_template(
             "photo_grade.html",
             config_ready=config_ready,
-            result=result,
+            results=results,
             can_manage_settings=can_manage,
         )
 

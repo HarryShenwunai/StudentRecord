@@ -179,6 +179,7 @@ def create_app(
             "db_error": app.config.get("DB_ERROR"),
             "has_perm": lambda code: bool(auth and user and auth.user_has_perm(user, code)),
             "greeting_name": greeting_name(user) if user else "",
+            "truncate_analysis": photo_grade_service.truncate_analysis,
         }
 
     def get_data() -> AppData:

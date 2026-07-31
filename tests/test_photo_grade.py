@@ -143,6 +143,19 @@ def test_photo_grade_nav_and_page(client):
     assert "分析错题" in html
     assert "错题思路提示" in html
     assert "多图会串行" in html or "耗时" in html
+    assert 'div class="lead lead-with-help"' in html
+    assert "p class=\"lead lead-with-help\"" not in html
+    assert 'class="lead-text"' in html
+
+
+def test_settings_page_lead_not_nesting_details(client):
+    page = client.get("/settings/photo-grade")
+    assert page.status_code == 200
+    html = page.data.decode("utf-8")
+    assert 'div class="lead lead-with-help"' in html
+    assert "p class=\"lead lead-with-help\"" not in html
+    assert 'class="help-tip"' in html
+    assert 'class="lead-text"' in html
 
 
 def test_validate_image_rejects_oversize():
@@ -659,6 +672,87 @@ def test_grade_image_api_4xx_friendly_error(backend):
     assert result is None
     assert "视觉 API 返回错误 400" in msg
     assert len(msg) < 400
+
+
+def test_format_vision_api_error_maps_image_url():
+    msg = photo_grade_service.format_vision_api_error(
+        400,
+        'Invalid parameter: messages.content.parts[1].image_url expected text',
+    )
+    assert "不支持图片" in msg
+    assert "视觉模型" in msg
+    assert "image_url" not in msg
+
+
+def test_grade_image_api_4xx_image_url_maps_chinese(backend):
+    settings_service.save_photo_grade_settings(
+        backend,
+        "https://api.example.com/v1",
+        "text-only-model",
+        "test-key",
+    )
+    fake = _FakeClient(
+        _FakeResponse(
+            400,
+            {"error": {"message": "Invalid type for image_url: expected text"}},
+        )
+    )
+    fake.response.text = json.dumps(
+        {"error": {"message": "Invalid type for image_url: expected text"}}
+    )
+    ok, msg, result = photo_grade_service.grade_image(
+        backend,
+        TINY_PNG,
+        content_type="image/png",
+        filename="sheet.png",
+        client=fake,
+    )
+    assert not ok
+    assert result is None
+    assert "当前模型或接口不支持图片" in msg
+
+
+def test_result_page_long_analysis_collapsible(client, monkeypatch):
+    client.post(
+        "/settings/photo-grade",
+        data={
+            "api_base_url": "https://api.example.com/v1",
+            "api_model": "vision-model",
+            "api_key": "web-key",
+        },
+        follow_redirects=True,
+    )
+    long_analysis = "错因分析内容" * 40
+    assert len(long_analysis) > 160
+
+    def _fake_grade(backend, raw, content_type="", filename="", **kwargs):
+        return True, "ok", PhotoGradeResult(
+            correct=1,
+            wrong=1,
+            total=2,
+            accuracy=0.5,
+            notes="短备注",
+            analysis=long_analysis,
+            mode="wrong_analysis",
+        )
+
+    monkeypatch.setattr(photo_grade_service, "grade_image", _fake_grade)
+    resp = client.post(
+        "/photo-grade",
+        data={
+            "mode": "wrong_analysis",
+            "image": (io.BytesIO(TINY_PNG), "very_long_filename_" + ("x" * 80) + ".png"),
+        },
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert 'class="photo-grade-filename"' in html
+    assert 'class="photo-grade-expand"' in html
+    assert "展开全文" in html
+    assert 'div class="lead lead-with-help"' in html
+    assert long_analysis in html
 
 
 def test_parse_grade_payload_reconciles_total_mismatch():

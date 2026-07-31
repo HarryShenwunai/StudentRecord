@@ -390,6 +390,11 @@ textarea:focus {
   gap: 0.35rem 0.45rem;
 }
 
+.lead-with-help > .lead-text {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
 .help-tip {
   display: inline-block;
   margin: 0;
@@ -1268,12 +1273,42 @@ tbody tr:hover {
   border-bottom: none;
 }
 
-.photo-grade-item h3 {
+.photo-grade-item h3,
+.photo-grade-filename {
   margin: 0 0 0.5rem;
   font-size: 1.05rem;
+  word-break: break-all;
 }
 
 .photo-grade-analysis {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.photo-grade-expand {
+  margin: 0;
+}
+
+.photo-grade-expand > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.photo-grade-expand > summary::-webkit-details-marker {
+  display: none;
+}
+
+.photo-grade-expand > summary::marker {
+  content: "";
+}
+
+.photo-grade-expand[open] > summary .expand-closed,
+.photo-grade-expand:not([open]) > summary .expand-open {
+  display: none;
+}
+
+.photo-grade-expand-body {
+  margin-top: 0.35rem;
   white-space: pre-wrap;
   word-break: break-word;
 }

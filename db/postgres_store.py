@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import functools
 import os
-from typing import Any, List, Optional, Sequence
+from typing import Any, Callable, List, Optional, Sequence, TypeVar
 
 from db.base import UserRecord
 from models import (
@@ -17,6 +18,23 @@ from services import knowledge_point_service
 from storage import clean_data
 
 _SCHEMA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "schema.sql")
+
+_T = TypeVar("_T")
+
+
+def _db_op(method: Callable[..., _T]) -> Callable[..., _T]:
+    """Ensure a live connection; retry once on OperationalError."""
+
+    @functools.wraps(method)
+    def wrapper(self: "PostgresBackend", *args: Any, **kwargs: Any) -> _T:
+        self._ensure_conn()
+        try:
+            return method(self, *args, **kwargs)
+        except self._psycopg.OperationalError:
+            self._ensure_conn(force=True)
+            return method(self, *args, **kwargs)
+
+    return wrapper
 
 
 class PostgresBackend:
@@ -33,12 +51,45 @@ class PostgresBackend:
         self._url = database_url
         # Short connect timeout so Railway boot fails fast into degraded mode
         # instead of hanging past the healthcheck window.
-        self._conn = psycopg.connect(
-            database_url,
+        self._conn = self._connect()
+
+    def _connect(self) -> Any:
+        """Open a connection with TCP keepalives for idle hosted Postgres."""
+        return self._psycopg.connect(
+            self._url,
             autocommit=False,
             connect_timeout=10,
+            keepalives=1,
+            keepalives_idle=30,
+            keepalives_interval=10,
+            keepalives_count=3,
         )
 
+    def _close_conn(self) -> None:
+        conn = getattr(self, "_conn", None)
+        if conn is None:
+            return
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+    def _ensure_conn(self, force: bool = False) -> None:
+        """Reconnect if missing, closed, forced, or SELECT 1 probe fails."""
+        conn = getattr(self, "_conn", None)
+        needs = force or conn is None or bool(getattr(conn, "closed", 1))
+        if not needs and conn is not None:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT 1")
+                return
+            except Exception:
+                needs = True
+        if needs:
+            self._close_conn()
+            self._conn = self._connect()
+
+    @_db_op
     def ensure_schema(self) -> None:
         with open(_SCHEMA_PATH, "r", encoding="utf-8") as f:
             sql = f.read()
@@ -87,11 +138,9 @@ class PostgresBackend:
         self._conn.commit()
 
     def close(self) -> None:
-        try:
-            self._conn.close()
-        except Exception:
-            pass
+        self._close_conn()
 
+    @_db_op
     def business_row_count(self) -> int:
         with self._conn.cursor() as cur:
             cur.execute(
@@ -106,6 +155,7 @@ class PostgresBackend:
             row = cur.fetchone()
             return int(row[0]) if row else 0
 
+    @_db_op
     def load_app_data(self) -> AppData:
         with self._conn.cursor() as cur:
             cur.execute(
@@ -183,6 +233,7 @@ class PostgresBackend:
         knowledge_point_service.sync_catalog_from_defects(cleaned)
         return cleaned
 
+    @_db_op
     def save_app_data(self, data: AppData) -> None:
         knowledge_point_service.sync_catalog_from_defects(data)
         cleaned = clean_data(data)
@@ -283,12 +334,14 @@ class PostgresBackend:
         "id, username, password_hash, role, is_active, created_at, email, display_name"
     )
 
+    @_db_op
     def count_users(self) -> int:
         with self._conn.cursor() as cur:
             cur.execute("SELECT COUNT(*) FROM users")
             row = cur.fetchone()
             return int(row[0]) if row else 0
 
+    @_db_op
     def get_user_by_id(self, user_id: str) -> Optional[UserRecord]:
         with self._conn.cursor() as cur:
             cur.execute(
@@ -300,6 +353,7 @@ class PostgresBackend:
                 return None
             return self._row_to_user(cur, row)
 
+    @_db_op
     def get_user_by_username(self, username: str) -> Optional[UserRecord]:
         with self._conn.cursor() as cur:
             cur.execute(
@@ -313,6 +367,7 @@ class PostgresBackend:
                 return None
             return self._row_to_user(cur, row)
 
+    @_db_op
     def get_user_by_email(self, email: str) -> Optional[UserRecord]:
         with self._conn.cursor() as cur:
             cur.execute(
@@ -325,6 +380,7 @@ class PostgresBackend:
                 return None
             return self._row_to_user(cur, row)
 
+    @_db_op
     def list_users(self) -> List[UserRecord]:
         with self._conn.cursor() as cur:
             cur.execute(
@@ -333,6 +389,7 @@ class PostgresBackend:
             rows = cur.fetchall()
             return [self._row_to_user(cur, row) for row in rows]
 
+    @_db_op
     def create_user(
         self,
         user_id: str,
@@ -378,6 +435,7 @@ class PostgresBackend:
         assert user is not None
         return user
 
+    @_db_op
     def update_user(
         self,
         user_id: str,
@@ -443,6 +501,7 @@ class PostgresBackend:
         self._conn.commit()
         return self.get_user_by_id(user_id)
 
+    @_db_op
     def delete_user(self, user_id: str) -> bool:
         with self._conn.cursor() as cur:
             cur.execute("DELETE FROM users WHERE id = %s", (user_id,))
@@ -450,6 +509,7 @@ class PostgresBackend:
         self._conn.commit()
         return deleted
 
+    @_db_op
     def get_setting(self, key: str) -> Optional[str]:
         with self._conn.cursor() as cur:
             cur.execute(
@@ -461,6 +521,7 @@ class PostgresBackend:
                 return None
             return row[0]
 
+    @_db_op
     def set_setting(self, key: str, value: str) -> None:
         with self._conn.cursor() as cur:
             cur.execute(

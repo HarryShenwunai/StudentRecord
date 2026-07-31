@@ -6,6 +6,12 @@
   <p class="lead">为学生登记一次作业。知识点必填，作业内容可空；正确率可填小数（如 0.8）或分数（如 3/4）。</p>
 </section>
 
+{% if from_photo_grade %}
+<section class="panel" aria-label="拍照判卷预填提示">
+  <p class="flash flash-ok">来自拍照判卷，请核对正确率与备注后选择学号与知识点，再点「保存作业记录」。未保存不会入库。</p>
+</section>
+{% endif %}
+
 <section class="panel">
   <form method="post" class="form-grid" novalidate>
     <label>

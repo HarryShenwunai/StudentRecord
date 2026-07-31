@@ -78,6 +78,12 @@ class PostgresBackend:
                 "ALTER TABLE students ADD COLUMN IF NOT EXISTS "
                 "gender TEXT NOT NULL DEFAULT ''"
             )
+            # Migration: app_settings for photo-grade API etc.
+            cur.execute(
+                "CREATE TABLE IF NOT EXISTS app_settings ("
+                "key TEXT PRIMARY KEY, "
+                "value TEXT NOT NULL DEFAULT '')"
+            )
         self._conn.commit()
 
     def close(self) -> None:
@@ -443,3 +449,23 @@ class PostgresBackend:
             deleted = cur.rowcount > 0
         self._conn.commit()
         return deleted
+
+    def get_setting(self, key: str) -> Optional[str]:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                "SELECT value FROM app_settings WHERE key = %s",
+                (key,),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            return row[0]
+
+    def set_setting(self, key: str, value: str) -> None:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO app_settings (key, value) VALUES (%s, %s) "
+                "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+                (key, value),
+            )
+        self._conn.commit()

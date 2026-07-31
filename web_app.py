@@ -57,9 +57,12 @@ from services import (
     export_service,
     homework_service,
     knowledge_point_service,
+    photo_grade_service,
+    settings_service,
     stats_service,
     student_service,
 )
+from services.photo_grade_service import PhotoGradeResult
 from storage import DEFAULT_DATA_FILE, ensure_data_file, load_data
 from utils import parse_date, parse_freq, today_str
 
@@ -80,6 +83,8 @@ ENDPOINT_PERMS: Dict[str, str] = {
     "homework": "homework.write",
     "homework_edit": "homework.write",
     "homework_delete": "homework.write",
+    "photo_grade": "homework.write",
+    "photo_grade_to_homework": "homework.write",
     "defects": "defects.write",
     "defect_edit": "defects.write",
     "defect_delete": "defects.write",
@@ -91,6 +96,7 @@ ENDPOINT_PERMS: Dict[str, str] = {
     "user_edit": "users.manage",
     "user_delete": "users.manage",
     "teacher_key_api": "users.manage",
+    "photo_grade_settings": "users.manage",
     "data_sync": "data.sync",
     "data_sync_download": "data.sync",
     # /account is available to any logged-in user (no code here).
@@ -645,6 +651,7 @@ def create_app(
             "accuracy": "",
             "performance": "",
         }
+        from_photo_grade = False
 
         if request.method == "POST":
             stu_id = (request.form.get("stu_id") or "").strip()
@@ -671,10 +678,21 @@ def create_app(
                 module_name=module_name,
             )
             if ok:
+                session.pop("photo_grade_draft", None)
                 autosave()
                 flash(msg, "ok")
                 return redirect(url_for("homework"))
             flash(msg, "error")
+        else:
+            draft = session.pop("photo_grade_draft", None)
+            if isinstance(draft, dict):
+                from_photo_grade = True
+                for key in ("accuracy", "content", "performance", "date"):
+                    val = draft.get(key)
+                    if val is not None and str(val).strip() != "":
+                        form_values[key] = str(val).strip()
+                if not form_values.get("date"):
+                    form_values["date"] = today_str()
 
         all_kps = knowledge_point_service.list_knowledge_points(data)
         kp_paths = {
@@ -692,6 +710,7 @@ def create_app(
             knowledge_points=all_kps,
             kp_paths=kp_paths,
             recent_homeworks=recent,
+            from_photo_grade=from_photo_grade,
         )
 
     @app.route("/homework/<record_id>/edit", methods=["GET", "POST"])
@@ -771,6 +790,105 @@ def create_app(
         if nxt.startswith("/") and not nxt.startswith("//"):
             return redirect(nxt)
         return redirect(url_for("homework"))
+
+    @app.route("/photo-grade", methods=["GET", "POST"])
+    def photo_grade():
+        denied = require_perm("homework.write")
+        if denied:
+            return denied
+        backend_obj = app.config["DB_BACKEND"]
+        if backend_obj is None:
+            flash("未配置数据库", "error")
+            return redirect(url_for("index"))
+
+        cfg = settings_service.get_photo_grade_config(backend_obj)
+        config_ready = settings_service.photo_grade_config_ready(cfg)
+        result: Optional[PhotoGradeResult] = None
+        can_manage = get_auth().user_has_perm(current_user(), "users.manage")
+
+        if request.method == "POST":
+            upload = request.files.get("image")
+            if upload is None or not (upload.filename or "").strip():
+                flash("请选择试卷图片", "error")
+            else:
+                raw = upload.read(photo_grade_service.MAX_IMAGE_BYTES + 1)
+                ok, msg, graded = photo_grade_service.grade_image(
+                    backend_obj,
+                    raw,
+                    content_type=upload.mimetype or "",
+                    filename=upload.filename or "",
+                )
+                if ok and graded is not None:
+                    result = graded
+                    flash("识别完成，请核对后可填入记作业", "ok")
+                else:
+                    flash(msg, "error")
+
+        return render_template(
+            "photo_grade.html",
+            config_ready=config_ready,
+            result=result,
+            can_manage_settings=can_manage,
+        )
+
+    @app.route("/photo-grade/to-homework", methods=["POST"])
+    def photo_grade_to_homework():
+        denied = require_perm("homework.write")
+        if denied:
+            return denied
+        try:
+            correct = int(request.form.get("correct") or 0)
+            wrong = int(request.form.get("wrong") or 0)
+            total = int(request.form.get("total") or (correct + wrong))
+            accuracy = float(request.form.get("accuracy") or 0)
+        except (TypeError, ValueError):
+            flash("识别结果无效，请重新拍照判卷", "error")
+            return redirect(url_for("photo_grade"))
+        notes = (request.form.get("notes") or "").strip()
+        ok, msg, graded = photo_grade_service.parse_grade_payload(
+            {
+                "correct": correct,
+                "wrong": wrong,
+                "total": total,
+                "accuracy": accuracy,
+                "notes": notes,
+            }
+        )
+        if not ok or graded is None:
+            flash(msg or "识别结果无效，请重新拍照判卷", "error")
+            return redirect(url_for("photo_grade"))
+        draft = photo_grade_service.draft_from_result(graded)
+        draft["date"] = today_str()
+        session["photo_grade_draft"] = draft
+        flash("已填入记作业表单，请核对学号与知识点后保存", "ok")
+        return redirect(url_for("homework"))
+
+    @app.route("/settings/photo-grade", methods=["GET", "POST"])
+    def photo_grade_settings():
+        denied = require_perm("users.manage")
+        if denied:
+            return denied
+        backend_obj = app.config["DB_BACKEND"]
+        if backend_obj is None:
+            flash("未配置数据库", "error")
+            return redirect(url_for("index"))
+
+        if request.method == "POST":
+            ok, msg = settings_service.save_photo_grade_settings(
+                backend_obj,
+                request.form.get("api_base_url") or "",
+                request.form.get("api_model") or "",
+                request.form.get("api_key") or "",
+            )
+            flash(msg, "ok" if ok else "error")
+            if ok:
+                return redirect(url_for("photo_grade_settings"))
+
+        form_values = settings_service.get_photo_grade_settings_for_form(backend_obj)
+        return render_template(
+            "settings/photo_grade.html",
+            form_values=form_values,
+        )
 
     @app.route("/defects", methods=["GET", "POST"])
     def defects():

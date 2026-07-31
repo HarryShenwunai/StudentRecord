@@ -117,6 +117,18 @@ def _summary_chart_payload(summary: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _is_db_operational_error(exc: BaseException) -> bool:
+    """True for psycopg OperationalError (connection closed / server gone)."""
+    try:
+        import psycopg
+
+        if isinstance(exc, psycopg.OperationalError):
+            return True
+    except ImportError:
+        pass
+    return type(exc).__name__ == "OperationalError"
+
+
 def create_app(
     data_path: Optional[str] = None,
     database_url: Optional[str] = None,
@@ -282,7 +294,28 @@ def create_app(
         svc: AuthService = app.config["AUTH_SERVICE"]
         uid = session.get("user_id")
         if uid:
-            g.current_user = svc.backend.get_user_by_id(uid)
+            try:
+                g.current_user = svc.backend.get_user_by_id(uid)
+            except Exception as exc:
+                # Store layer already retried once; still failing → friendly degrade.
+                if not _is_db_operational_error(exc):
+                    raise
+                session.clear()
+                g.current_user = None
+                flash("服务暂时不可用，请重新登录", "error")
+                public_eps_early = (
+                    None,
+                    "static",
+                    "login",
+                    "logout",
+                    "register",
+                    "index",
+                    "setup_required",
+                    "health",
+                )
+                if request.endpoint in public_eps_early:
+                    return None
+                return redirect(url_for("login", next=request.path))
 
         ep = request.endpoint
         public_eps = (

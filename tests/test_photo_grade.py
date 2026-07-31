@@ -133,6 +133,21 @@ def test_photo_grade_nav_and_page(client):
     resp = client.get("/photo-grade")
     assert resp.status_code == 200
     assert "上传".encode("utf-8") in resp.data
+    html = resp.data.decode("utf-8")
+    assert 'type="file"' in html
+    assert "multiple" in html
+
+
+def test_validate_image_rejects_oversize():
+    oversized = b"x" * (photo_grade_service.MAX_IMAGE_BYTES + 1)
+    ok, msg, mime = photo_grade_service.validate_image(
+        oversized,
+        content_type="image/png",
+        filename="big.png",
+    )
+    assert not ok
+    assert "过大" in msg
+    assert mime == ""
 
 
 def test_grade_image_mocked_http(backend):
@@ -196,6 +211,135 @@ def test_photo_grade_web_upload_mocked(client, monkeypatch):
     assert "识别完成".encode("utf-8") in resp.data
     assert "填入记作业".encode("utf-8") in resp.data
     assert b"3" in resp.data
+
+
+def test_photo_grade_web_multi_upload_mocked(client, monkeypatch):
+    client.post(
+        "/settings/photo-grade",
+        data={
+            "api_base_url": "https://api.example.com/v1",
+            "api_model": "vision-model",
+            "api_key": "web-key",
+        },
+        follow_redirects=True,
+    )
+    calls = []
+
+    def _fake_grade(backend, raw, content_type="", filename="", **kwargs):
+        calls.append(filename)
+        if filename == "fail.png":
+            return False, "模拟识别失败", None
+        n = len(calls)
+        return True, "ok", PhotoGradeResult(
+            correct=n,
+            wrong=1,
+            total=n + 1,
+            accuracy=round(n / (n + 1), 4),
+            notes="多图测",
+        )
+
+    monkeypatch.setattr(photo_grade_service, "grade_image", _fake_grade)
+    resp = client.post(
+        "/photo-grade",
+        data={
+            "image": [
+                (io.BytesIO(TINY_PNG), "a.png"),
+                (io.BytesIO(TINY_PNG), "b.png"),
+                (io.BytesIO(TINY_PNG), "fail.png"),
+            ]
+        },
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert calls == ["a.png", "b.png", "fail.png"]
+    html = resp.data.decode("utf-8")
+    assert "部分图片识别完成" in html
+    assert "a.png" in html
+    assert "b.png" in html
+    assert "fail.png" in html
+    assert "模拟识别失败" in html
+    assert html.count('action="/photo-grade/to-homework"') == 2
+
+
+def test_photo_grade_web_rejects_oversize(client, monkeypatch):
+    client.post(
+        "/settings/photo-grade",
+        data={
+            "api_base_url": "https://api.example.com/v1",
+            "api_model": "vision-model",
+            "api_key": "web-key",
+        },
+        follow_redirects=True,
+    )
+    grade_calls = []
+
+    def _grade_via_validate(backend, raw, content_type="", filename="", **kwargs):
+        grade_calls.append(len(raw))
+        ok, msg, _mime = photo_grade_service.validate_image(
+            raw, content_type=content_type, filename=filename
+        )
+        if not ok:
+            return False, msg, None
+        return True, "ok", PhotoGradeResult(
+            correct=1, wrong=0, total=1, accuracy=1.0, notes=""
+        )
+
+    monkeypatch.setattr(photo_grade_service, "grade_image", _grade_via_validate)
+    oversized = b"x" * (photo_grade_service.MAX_IMAGE_BYTES + 1)
+    resp = client.post(
+        "/photo-grade",
+        data={
+            "image": [
+                (io.BytesIO(TINY_PNG), "ok.png"),
+                (io.BytesIO(oversized), "too-big.png"),
+            ]
+        },
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert len(grade_calls) == 2
+    html = resp.data.decode("utf-8")
+    assert "部分图片识别完成" in html
+    assert "ok.png" in html
+    assert "too-big.png" in html
+    assert "过大" in html
+    assert html.count('action="/photo-grade/to-homework"') == 1
+
+
+def test_photo_grade_web_rejects_too_many_files(client, monkeypatch):
+    client.post(
+        "/settings/photo-grade",
+        data={
+            "api_base_url": "https://api.example.com/v1",
+            "api_model": "vision-model",
+            "api_key": "web-key",
+        },
+        follow_redirects=True,
+    )
+    called = {"n": 0}
+
+    def _fake_grade(backend, raw, content_type="", filename="", **kwargs):
+        called["n"] += 1
+        return True, "ok", PhotoGradeResult(
+            correct=1, wrong=0, total=1, accuracy=1.0, notes=""
+        )
+
+    monkeypatch.setattr(photo_grade_service, "grade_image", _fake_grade)
+    files = [
+        (io.BytesIO(TINY_PNG), "p{0}.png".format(i))
+        for i in range(photo_grade_service.MAX_IMAGES + 1)
+    ]
+    resp = client.post(
+        "/photo-grade",
+        data={"image": files},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert called["n"] == 0
+    assert "一次最多上传".encode("utf-8") in resp.data
 
 
 def test_fill_homework_prefills_accuracy_not_student(client):

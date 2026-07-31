@@ -17,8 +17,8 @@
   <form method="post" action="{{ url_for('photo_grade') }}" enctype="multipart/form-data" class="form-grid">
     <label class="span-2">
       <span>试卷图片 <em>*</em></span>
-      <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" required>
-      <span class="hint">支持 JPEG / PNG / WebP / GIF，上限 5 MB。请确保红笔勾叉清晰可见。图片仅用于本次识别，不会存档。</span>
+      <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" multiple required>
+      <span class="hint">可多选，支持 JPEG / PNG / WebP / GIF；单张上限 5 MB，一次最多 10 张。请确保红笔勾叉清晰可见。图片仅用于本次识别，不会存档。</span>
     </label>
     <div class="form-actions span-2">
       <button type="submit" class="btn btn-primary" {% if not config_ready %}disabled{% endif %}>开始识别</button>
@@ -26,27 +26,36 @@
   </form>
 </section>
 
-{% if result %}
+{% if results %}
 <section class="panel" aria-label="识别结果">
   <h2>识别结果</h2>
-  <p class="lead">请核对下列计数后再填入记作业；本功能不自动入库。</p>
-  <ul class="plain-list photo-grade-result">
-    <li>对：<strong>{{ result.correct }}</strong></li>
-    <li>错：<strong>{{ result.wrong }}</strong></li>
-    <li>共：<strong>{{ result.total }}</strong></li>
-    <li>正确率：<strong>{{ result.accuracy_str() }}</strong>（{{ "%.2f"|format(result.accuracy) }}）</li>
-    {% if result.notes %}
-    <li>备注：{{ result.notes }}</li>
+  <p class="lead">请核对下列计数后再填入记作业；本功能不自动入库。多张图片请分别选择要填入的结果。</p>
+  {% for item in results %}
+  <article class="photo-grade-item">
+    <h3>{{ item.filename }}</h3>
+    {% if item.ok and item.result %}
+    <ul class="plain-list photo-grade-result">
+      <li>对：<strong>{{ item.result.correct }}</strong></li>
+      <li>错：<strong>{{ item.result.wrong }}</strong></li>
+      <li>共：<strong>{{ item.result.total }}</strong></li>
+      <li>正确率：<strong>{{ item.result.accuracy_str() }}</strong>（{{ "%.2f"|format(item.result.accuracy) }}）</li>
+      {% if item.result.notes %}
+      <li>备注：{{ item.result.notes }}</li>
+      {% endif %}
+    </ul>
+    <form method="post" action="{{ url_for('photo_grade_to_homework') }}" class="form-actions">
+      <input type="hidden" name="correct" value="{{ item.result.correct }}">
+      <input type="hidden" name="wrong" value="{{ item.result.wrong }}">
+      <input type="hidden" name="total" value="{{ item.result.total }}">
+      <input type="hidden" name="accuracy" value="{{ item.result.accuracy }}">
+      <input type="hidden" name="notes" value="{{ item.result.notes }}">
+      <button type="submit" class="btn btn-primary">填入记作业</button>
+    </form>
+    {% else %}
+    <p class="flash flash-error">{{ item.error or "识别失败" }}</p>
     {% endif %}
-  </ul>
-  <form method="post" action="{{ url_for('photo_grade_to_homework') }}" class="form-actions">
-    <input type="hidden" name="correct" value="{{ result.correct }}">
-    <input type="hidden" name="wrong" value="{{ result.wrong }}">
-    <input type="hidden" name="total" value="{{ result.total }}">
-    <input type="hidden" name="accuracy" value="{{ result.accuracy }}">
-    <input type="hidden" name="notes" value="{{ result.notes }}">
-    <button type="submit" class="btn btn-primary">填入记作业</button>
-  </form>
+  </article>
+  {% endfor %}
 </section>
 {% endif %}
 {% endblock %}

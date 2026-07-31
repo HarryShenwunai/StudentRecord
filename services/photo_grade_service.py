@@ -29,6 +29,7 @@ EXT_MIME = {
 }
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_IMAGES = 10
 
 GRADE_PROMPT = (
     "你是阅卷助手。图片是教师已用红笔批改的试卷。"

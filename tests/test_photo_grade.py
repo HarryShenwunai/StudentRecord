@@ -14,6 +14,7 @@ from db.factory import try_create_backend
 from db.json_bridge import export_app_data_to_bytes
 from services import photo_grade_service, settings_service
 from services.photo_grade_service import PhotoGradeResult
+from utils import parse_accuracy
 from web_app import create_app
 
 
@@ -136,6 +137,12 @@ def test_photo_grade_nav_and_page(client):
     html = resp.data.decode("utf-8")
     assert 'type="file"' in html
     assert "multiple" in html
+    assert 'name="mode"' in html
+    assert 'name="school_grade"' in html
+    assert "统计正确率" in html
+    assert "分析错题" in html
+    assert "错题思路提示" in html
+    assert "多图会串行" in html or "耗时" in html
 
 
 def test_validate_image_rejects_oversize():
@@ -259,7 +266,10 @@ def test_photo_grade_web_multi_upload_mocked(client, monkeypatch):
     assert "b.png" in html
     assert "fail.png" in html
     assert "模拟识别失败" in html
-    assert html.count('action="/photo-grade/to-homework"') == 2
+    # 2 successful per-image forms + 1 server-side aggregate form
+    assert html.count('action="/photo-grade/to-homework"') == 3
+    assert "汇总" in html
+    assert "分张" in html
 
 
 def test_photo_grade_web_rejects_oversize(client, monkeypatch):
@@ -305,7 +315,8 @@ def test_photo_grade_web_rejects_oversize(client, monkeypatch):
     assert "ok.png" in html
     assert "too-big.png" in html
     assert "过大" in html
-    assert html.count('action="/photo-grade/to-homework"') == 1
+    # 1 success → per-image + aggregate
+    assert html.count('action="/photo-grade/to-homework"') == 2
 
 
 def test_photo_grade_web_rejects_too_many_files(client, monkeypatch):
@@ -444,3 +455,239 @@ def test_parse_grade_payload_markdown_fence():
     ok, _, result = photo_grade_service.parse_grade_payload(parsed)
     assert ok and result is not None
     assert result.total == 2
+
+
+def test_normalize_mode_invalid_falls_back_to_accuracy():
+    ok, mode, err = photo_grade_service.normalize_mode("not-a-mode")
+    assert not ok
+    assert mode == "accuracy"
+    assert err
+    ok2, mode2, err2 = photo_grade_service.normalize_mode("")
+    assert ok2 and mode2 == "accuracy" and err2 == ""
+    ok3, mode3, _ = photo_grade_service.normalize_mode("wrong_hints")
+    assert ok3 and mode3 == "wrong_hints"
+
+
+def test_aggregate_results_sums_and_empty():
+    a = PhotoGradeResult(correct=3, wrong=1, total=4, accuracy=0.75, notes="a")
+    b = PhotoGradeResult(correct=5, wrong=5, total=10, accuracy=0.5, notes="b")
+    agg = photo_grade_service.aggregate_results([a, b])
+    assert agg is not None
+    assert agg.correct == 8
+    assert agg.wrong == 6
+    assert agg.total == 14
+    assert abs(agg.accuracy - round(8 / 14, 4)) < 1e-9
+    assert "共 2 张成功" in agg.notes
+    assert photo_grade_service.aggregate_results([]) is None
+
+
+def test_grade_image_wrong_analysis_prompt_and_page(client, monkeypatch, backend):
+    settings_service.save_photo_grade_settings(
+        backend,
+        "https://api.example.com/v1",
+        "vision-model",
+        "test-key",
+    )
+    content = json.dumps(
+        {
+            "correct": 2,
+            "wrong": 1,
+            "total": 3,
+            "accuracy": 0.6667,
+            "notes": "有一处红叉",
+            "analysis": "分数通分步骤易错",
+        }
+    )
+    fake = _FakeClient(
+        _FakeResponse(200, {"choices": [{"message": {"content": content}}]})
+    )
+    ok, msg, result = photo_grade_service.grade_image(
+        backend,
+        TINY_PNG,
+        content_type="image/png",
+        filename="sheet.png",
+        mode="wrong_analysis",
+        school_grade="初一",
+        client=fake,
+    )
+    assert ok, msg
+    assert result is not None
+    assert result.mode == "wrong_analysis"
+    assert "分数通分" in result.analysis
+    prompt = fake.calls[0]["json"]["messages"][0]["content"][0]["text"]
+    assert "分析" in prompt or "错因" in prompt
+    assert "analysis" in prompt
+    assert "初一" in prompt
+
+    client.post(
+        "/settings/photo-grade",
+        data={
+            "api_base_url": "https://api.example.com/v1",
+            "api_model": "vision-model",
+            "api_key": "web-key",
+        },
+        follow_redirects=True,
+    )
+
+    def _fake_grade(backend, raw, content_type="", filename="", **kwargs):
+        assert kwargs.get("mode") == "wrong_analysis"
+        return True, "ok", PhotoGradeResult(
+            correct=2,
+            wrong=1,
+            total=3,
+            accuracy=0.6667,
+            notes="有一处红叉",
+            analysis="分数通分步骤易错",
+            mode="wrong_analysis",
+        )
+
+    monkeypatch.setattr(photo_grade_service, "grade_image", _fake_grade)
+    resp = client.post(
+        "/photo-grade",
+        data={
+            "mode": "wrong_analysis",
+            "school_grade": "初一",
+            "image": (io.BytesIO(TINY_PNG), "paper.png"),
+        },
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert "分数通分步骤易错" in html
+    assert "分析：" in html
+
+
+def test_aggregate_fill_homework_accuracy_contract(client, monkeypatch):
+    client.post(
+        "/settings/photo-grade",
+        data={
+            "api_base_url": "https://api.example.com/v1",
+            "api_model": "vision-model",
+            "api_key": "web-key",
+        },
+        follow_redirects=True,
+    )
+
+    def _fake_grade(backend, raw, content_type="", filename="", **kwargs):
+        if filename == "a.png":
+            return True, "ok", PhotoGradeResult(
+                correct=3, wrong=1, total=4, accuracy=0.75, notes="a"
+            )
+        return True, "ok", PhotoGradeResult(
+            correct=5, wrong=5, total=10, accuracy=0.5, notes="b"
+        )
+
+    monkeypatch.setattr(photo_grade_service, "grade_image", _fake_grade)
+    page = client.post(
+        "/photo-grade",
+        data={
+            "image": [
+                (io.BytesIO(TINY_PNG), "a.png"),
+                (io.BytesIO(TINY_PNG), "b.png"),
+            ]
+        },
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert page.status_code == 200
+    html = page.data.decode("utf-8")
+    assert "汇总填入记作业" in html
+
+    resp = client.post(
+        "/photo-grade/to-homework",
+        data={
+            "correct": "8",
+            "wrong": "6",
+            "total": "14",
+            "accuracy": "0.5714",
+            "notes": "共 2 张成功",
+            "analysis": "",
+            "mode": "accuracy",
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    hw_html = resp.data.decode("utf-8")
+    assert 'value="8/14"' in hw_html
+    ok, value, err = parse_accuracy("8/14")
+    assert ok, err
+    assert abs(value - 8 / 14) < 1e-6
+
+
+def test_draft_from_result_truncates_long_analysis():
+    long_text = "错因分析" * 250
+    assert len(long_text) > photo_grade_service.ANALYSIS_MAX_CHARS
+    result = PhotoGradeResult(
+        correct=1,
+        wrong=1,
+        total=2,
+        accuracy=0.5,
+        notes="短备注",
+        analysis=long_text,
+        mode="wrong_analysis",
+    )
+    draft = photo_grade_service.draft_from_result(result)
+    assert draft["accuracy"] == "1/2"
+    ok, _, _ = parse_accuracy(draft["accuracy"])
+    assert ok
+    assert len(draft["performance"]) <= photo_grade_service.ANALYSIS_MAX_CHARS
+    assert draft["performance"].endswith("…")
+    assert len(long_text) > len(draft["performance"])
+
+
+def test_grade_image_api_4xx_friendly_error(backend):
+    settings_service.save_photo_grade_settings(
+        backend,
+        "https://api.example.com/v1",
+        "text-only-model",
+        "test-key",
+    )
+    fake = _FakeClient(
+        _FakeResponse(400, {"error": {"message": "model does not support images"}})
+    )
+    # Override text with a longer body for truncation check path
+    fake.response.text = "x" * 400
+    ok, msg, result = photo_grade_service.grade_image(
+        backend,
+        TINY_PNG,
+        content_type="image/png",
+        filename="sheet.png",
+        client=fake,
+    )
+    assert not ok
+    assert result is None
+    assert "视觉 API 返回错误 400" in msg
+    assert len(msg) < 400
+
+
+def test_parse_grade_payload_reconciles_total_mismatch():
+    ok, msg, result = photo_grade_service.parse_grade_payload(
+        {"correct": 4, "wrong": 1, "total": 99, "accuracy": 2.5, "notes": ""}
+    )
+    assert ok, msg
+    assert result is not None
+    assert result.total == 5
+    assert abs(result.accuracy - 0.8) < 1e-6
+
+
+def test_parent_cannot_access_photo_grade(client):
+    svc = client.application.config["AUTH_SERVICE"]
+    ok, _parent, msg = svc.create_user(
+        "pg_parent",
+        "Parent123",
+        "parent",
+        linked_student_ids=[],
+    )
+    assert ok, msg
+    client.get("/logout")
+    login = client.post(
+        "/login",
+        data={"username": "pg_parent", "password": "Parent123"},
+        follow_redirects=True,
+    )
+    assert login.status_code == 200
+    resp = client.get("/photo-grade", follow_redirects=False)
+    assert resp.status_code in (302, 303)
+    location = resp.headers.get("Location") or ""
+    assert location.endswith("/") or location.endswith("/index") or "/login" in location

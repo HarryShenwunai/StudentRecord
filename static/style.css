@@ -350,6 +350,141 @@ textarea:focus {
   font-size: 0.92rem;
 }
 
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+}
+
+.form-field > label,
+.field-label-row > label {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.form-field label em,
+.field-label-row label em {
+  color: #9a4a3a;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.form-field .hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.field-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.35rem;
+}
+
+.lead-with-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.45rem;
+}
+
+.help-tip {
+  display: inline-block;
+  margin: 0;
+  vertical-align: middle;
+}
+
+.field-label-row > .help-tip[open],
+.lead-with-help > .help-tip[open] {
+  flex: 1 1 100%;
+  display: block;
+}
+
+.help-tip > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg-accent);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+
+.help-tip > summary::-webkit-details-marker {
+  display: none;
+}
+
+.help-tip > summary::marker {
+  content: "";
+}
+
+.help-tip > summary:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #f0f5f2;
+}
+
+.help-tip > summary:focus-visible {
+  outline: 2px solid rgba(47, 93, 80, 0.35);
+  outline-offset: 2px;
+}
+
+.help-tip[open] > summary {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #e8f0ec;
+}
+
+.help-tip-body {
+  margin-top: 0.45rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #f7f5f0;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 400;
+  line-height: 1.5;
+  max-width: 36rem;
+}
+
+.help-tip-body p {
+  margin: 0 0 0.45rem;
+}
+
+.help-tip-body p:last-child {
+  margin-bottom: 0;
+}
+
+.help-tip-body ul {
+  margin: 0;
+  padding-left: 1.15rem;
+}
+
+.help-tip-body li {
+  margin-bottom: 0.3rem;
+}
+
+.help-tip-body li:last-child {
+  margin-bottom: 0;
+}
+
+.help-tip-body code {
+  font-family: var(--mono);
+  font-size: 0.84em;
+}
+
 .meta {
   margin: 0.75rem 0 0;
   color: var(--muted);
@@ -1082,6 +1217,45 @@ tbody tr:hover {
   padding-left: 1.1rem;
 }
 
+.photo-grade-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.photo-grade-result-head h2 {
+  margin: 0;
+}
+
+.photo-grade-view-toggle {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+.photo-grade-tab {
+  appearance: none;
+  border: 1px solid var(--border, #ccc);
+  background: var(--panel-bg, #fff);
+  color: inherit;
+  padding: 0.35rem 0.75rem;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.photo-grade-tab.is-active {
+  border-color: var(--accent, #2a6f97);
+  background: var(--accent-soft, #e8f1f6);
+  font-weight: 600;
+}
+
+.photo-grade-view.is-hidden {
+  display: none;
+}
+
 .photo-grade-item {
   margin: 0 0 1.25rem;
   padding-bottom: 1rem;
@@ -1097,6 +1271,11 @@ tbody tr:hover {
 .photo-grade-item h3 {
   margin: 0 0 0.5rem;
   font-size: 1.05rem;
+}
+
+.photo-grade-analysis {
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .sync-actions {

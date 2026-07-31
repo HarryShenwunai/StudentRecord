@@ -3,7 +3,16 @@
 {% block content %}
 <section class="page-head">
   <h1>拍照判卷</h1>
-  <p class="lead">上传<strong>已用红笔批改</strong>的试卷照片，统计勾/叉并预览正确率。结果可填入「记作业」表单，须教师核对后手动保存。</p>
+  <p class="lead lead-with-help">
+    上传红笔批改的试卷，统计勾/叉并预览结果。
+    <details class="help-tip">
+      <summary aria-label="使用说明">?</summary>
+      <div class="help-tip-body">
+        <p>请上传<strong>已用红笔批改</strong>的卷面照片。识别完成后可按「分张」逐张查看，或在有多张成功时切换「汇总」。</p>
+        <p>「填入记作业」仅预填表单，须教师核对后手动保存，不会自动入库。图片仅用于本次识别并发送至已配置的视觉 API，系统不会存档。</p>
+      </div>
+    </details>
+  </p>
 </section>
 
 {% if not config_ready %}
@@ -15,11 +24,58 @@
 <section class="panel">
   <h2>上传试卷</h2>
   <form method="post" action="{{ url_for('photo_grade') }}" enctype="multipart/form-data" class="form-grid">
-    <label class="span-2">
-      <span>试卷图片 <em>*</em></span>
-      <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" multiple required>
-      <span class="hint">可多选，支持 JPEG / PNG / WebP / GIF；单张上限 5 MB，一次最多 10 张。请确保红笔勾叉清晰可见。图片仅用于本次识别，不会存档。</span>
-    </label>
+    <div class="form-field">
+      <div class="field-label-row">
+        <label for="pg-mode">功能</label>
+        <details class="help-tip">
+          <summary aria-label="功能说明">?</summary>
+          <div class="help-tip-body">
+            <ul>
+              <li><strong>统计正确率</strong>：数红笔勾/叉，给出对、错、共与正确率。</li>
+              <li><strong>分析错题</strong>：在计数之外，简要说明错因与知识点。</li>
+              <li><strong>错题思路提示</strong>：在计数之外，给出简短解题思路（不直接写完整答案）。</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+      <select id="pg-mode" name="mode">
+        {% for m in mode_options %}
+        <option value="{{ m }}" {% if selected_mode == m %}selected{% endif %}>{{ mode_labels.get(m, m) }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-field">
+      <div class="field-label-row">
+        <label for="pg-school-grade">年级</label>
+        <details class="help-tip">
+          <summary aria-label="年级说明">?</summary>
+          <div class="help-tip-body">
+            <p>可选。选定后，模型会按该年级常见题型与表述难度来写分析或思路提示；不影响勾/叉计数本身。</p>
+          </div>
+        </details>
+      </div>
+      <select id="pg-school-grade" name="school_grade">
+        <option value="" {% if not selected_school_grade %}selected{% endif %}>不指定</option>
+        {% for g in grade_options %}
+        <option value="{{ g }}" {% if selected_school_grade == g %}selected{% endif %}>{{ g }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-field span-2">
+      <div class="field-label-row">
+        <label for="pg-images">试卷图片 <em>*</em></label>
+        <details class="help-tip">
+          <summary aria-label="上传说明">?</summary>
+          <div class="help-tip-body">
+            <p>支持 JPEG / PNG / WebP / GIF；单张上限 5 MB，一次最多 10 张。</p>
+            <p>多图会串行调用视觉 API，耗时与费用随张数增加。请确保红笔勾叉清晰可见。</p>
+            <p>图片仅用于本次识别、发往已配置的视觉 API，系统不会存档。</p>
+          </div>
+        </details>
+      </div>
+      <input id="pg-images" type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" multiple required>
+      <span class="hint">可多选；红笔勾叉需清晰。</span>
+    </div>
     <div class="form-actions span-2">
       <button type="submit" class="btn btn-primary" {% if not config_ready %}disabled{% endif %}>开始识别</button>
     </div>
@@ -27,35 +83,130 @@
 </section>
 
 {% if results %}
-<section class="panel" aria-label="识别结果">
-  <h2>识别结果</h2>
-  <p class="lead">请核对下列计数后再填入记作业；本功能不自动入库。多张图片请分别选择要填入的结果。</p>
-  {% for item in results %}
-  <article class="photo-grade-item">
-    <h3>{{ item.filename }}</h3>
-    {% if item.ok and item.result %}
-    <ul class="plain-list photo-grade-result">
-      <li>对：<strong>{{ item.result.correct }}</strong></li>
-      <li>错：<strong>{{ item.result.wrong }}</strong></li>
-      <li>共：<strong>{{ item.result.total }}</strong></li>
-      <li>正确率：<strong>{{ item.result.accuracy_str() }}</strong>（{{ "%.2f"|format(item.result.accuracy) }}）</li>
-      {% if item.result.notes %}
-      <li>备注：{{ item.result.notes }}</li>
-      {% endif %}
-    </ul>
-    <form method="post" action="{{ url_for('photo_grade_to_homework') }}" class="form-actions">
-      <input type="hidden" name="correct" value="{{ item.result.correct }}">
-      <input type="hidden" name="wrong" value="{{ item.result.wrong }}">
-      <input type="hidden" name="total" value="{{ item.result.total }}">
-      <input type="hidden" name="accuracy" value="{{ item.result.accuracy }}">
-      <input type="hidden" name="notes" value="{{ item.result.notes }}">
-      <button type="submit" class="btn btn-primary">填入记作业</button>
-    </form>
-    {% else %}
-    <p class="flash flash-error">{{ item.error or "识别失败" }}</p>
+<section class="panel" aria-label="识别结果" id="photo-grade-results">
+  <div class="photo-grade-result-head">
+    <h2>识别结果</h2>
+    {% if aggregate %}
+    <div class="photo-grade-view-toggle" role="tablist" aria-label="结果视图">
+      <button type="button" class="photo-grade-tab is-active" data-view="per" role="tab" aria-selected="true" aria-controls="photo-grade-per">分张</button>
+      <button type="button" class="photo-grade-tab" data-view="agg" role="tab" aria-selected="false" aria-controls="photo-grade-agg">汇总</button>
+    </div>
     {% endif %}
-  </article>
-  {% endfor %}
+  </div>
+  <p class="lead lead-with-help">
+    请核对后再填入记作业。
+    <details class="help-tip">
+      <summary aria-label="结果说明">?</summary>
+      <div class="help-tip-body">
+        <p><strong>对 / 错 / 共</strong>：红笔勾、叉数量及合计；正确率 = 对 ÷ 共（共为 0 时按结果展示）。</p>
+        <p><strong>分张</strong>：逐张查看，失败项只在此视图显示。<strong>汇总</strong>：仅合计成功项，可一次填入记作业。</p>
+        <p>本功能不自动入库；填入后须教师核对并手动保存。</p>
+      </div>
+    </details>
+  </p>
+
+  <div id="photo-grade-per" class="photo-grade-view" data-view-panel="per">
+    {% for item in results %}
+    <article class="photo-grade-item">
+      <h3>{{ item.filename }}</h3>
+      {% if item.ok and item.result %}
+      <ul class="plain-list photo-grade-result">
+        <li>对：<strong>{{ item.result.correct }}</strong></li>
+        <li>错：<strong>{{ item.result.wrong }}</strong></li>
+        <li>共：<strong>{{ item.result.total }}</strong></li>
+        <li>正确率：<strong>{{ item.result.accuracy_str() }}</strong>（{{ "%.2f"|format(item.result.accuracy) }}）</li>
+        {% if item.result.notes %}
+        <li>备注：{{ item.result.notes }}</li>
+        {% endif %}
+        {% if item.result.analysis %}
+        <li class="photo-grade-analysis">分析：{{ item.result.analysis }}</li>
+        {% endif %}
+      </ul>
+      <form method="post" action="{{ url_for('photo_grade_to_homework') }}" class="form-actions">
+        <input type="hidden" name="correct" value="{{ item.result.correct }}">
+        <input type="hidden" name="wrong" value="{{ item.result.wrong }}">
+        <input type="hidden" name="total" value="{{ item.result.total }}">
+        <input type="hidden" name="accuracy" value="{{ item.result.accuracy }}">
+        <input type="hidden" name="notes" value="{{ item.result.notes }}">
+        <input type="hidden" name="analysis" value="{{ item.result.analysis }}">
+        <input type="hidden" name="mode" value="{{ item.result.mode }}">
+        <button type="submit" class="btn btn-primary">填入记作业</button>
+      </form>
+      {% else %}
+      <p class="flash flash-error">{{ item.error or "识别失败" }}</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+
+  {% if aggregate %}
+  <div id="photo-grade-agg" class="photo-grade-view is-hidden" data-view-panel="agg" hidden>
+    <article class="photo-grade-item">
+      <h3>汇总（仅成功项）</h3>
+      <ul class="plain-list photo-grade-result">
+        <li>对：<strong>{{ aggregate.correct }}</strong></li>
+        <li>错：<strong>{{ aggregate.wrong }}</strong></li>
+        <li>共：<strong>{{ aggregate.total }}</strong></li>
+        <li>正确率：<strong>{{ aggregate.accuracy_str() }}</strong>（{{ "%.2f"|format(aggregate.accuracy) }}）</li>
+        {% if aggregate.notes %}
+        <li>备注：{{ aggregate.notes }}</li>
+        {% endif %}
+        {% if aggregate.analysis %}
+        <li class="photo-grade-analysis">分析：{{ aggregate.analysis }}</li>
+        {% endif %}
+      </ul>
+      <form method="post" action="{{ url_for('photo_grade_to_homework') }}" class="form-actions">
+        <input type="hidden" name="correct" value="{{ aggregate.correct }}">
+        <input type="hidden" name="wrong" value="{{ aggregate.wrong }}">
+        <input type="hidden" name="total" value="{{ aggregate.total }}">
+        <input type="hidden" name="accuracy" value="{{ aggregate.accuracy }}">
+        <input type="hidden" name="notes" value="{{ aggregate.notes }}">
+        <input type="hidden" name="analysis" value="{{ aggregate.analysis }}">
+        <input type="hidden" name="mode" value="{{ aggregate.mode }}">
+        <button type="submit" class="btn btn-primary">汇总填入记作业</button>
+      </form>
+    </article>
+  </div>
+  {% endif %}
 </section>
+{% if aggregate %}
+<script>
+(function () {
+  var root = document.getElementById("photo-grade-results");
+  if (!root) return;
+  var tabs = root.querySelectorAll(".photo-grade-tab");
+  var per = document.getElementById("photo-grade-per");
+  var agg = document.getElementById("photo-grade-agg");
+  if (!tabs.length || !per || !agg) return;
+
+  function showView(name) {
+    var showPer = name !== "agg";
+    per.classList.toggle("is-hidden", !showPer);
+    if (showPer) {
+      per.removeAttribute("hidden");
+    } else {
+      per.setAttribute("hidden", "");
+    }
+    agg.classList.toggle("is-hidden", showPer);
+    if (showPer) {
+      agg.setAttribute("hidden", "");
+    } else {
+      agg.removeAttribute("hidden");
+    }
+    tabs.forEach(function (tab) {
+      var active = tab.getAttribute("data-view") === name;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+    });
+  }
+
+  tabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      showView(tab.getAttribute("data-view") || "per");
+    });
+  });
+})();
+</script>
+{% endif %}
 {% endif %}
 {% endblock %}

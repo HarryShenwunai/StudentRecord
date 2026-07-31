@@ -6,7 +6,7 @@ import base64
 import json
 import re
 from dataclasses import asdict, dataclass
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from db.base import StoreBackend
 from services import settings_service
@@ -30,18 +30,111 @@ EXT_MIME = {
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGES = 10
+ANALYSIS_MAX_CHARS = 800
 
-GRADE_PROMPT = (
-    "你是阅卷助手。图片是教师已用红笔批改的试卷。"
-    "请数出红笔勾（对）与叉（错）的数量。"
-    "只输出一个 JSON 对象，不要 Markdown，字段如下：\n"
+VALID_MODES = ("accuracy", "wrong_analysis", "wrong_hints")
+
+MODE_LABELS = {
+    "accuracy": "统计正确率",
+    "wrong_analysis": "分析错题",
+    "wrong_hints": "错题思路提示",
+}
+
+_COUNT_JSON = (
     '{"correct": <对题数整数>, "wrong": <错题数整数>, '
     '"total": <总数整数>, "accuracy": <0到1的小数>, '
-    '"notes": "<简短中文说明>"}\n'
+    '"notes": "<简短中文说明>"'
+)
+
+_COUNT_RULES = (
     "要求：total = correct + wrong；"
     "若 total>0 则 accuracy = correct/total（保留最多4位小数）；"
     "若看不清红笔标记，仍尽量估计并在 notes 说明。"
 )
+
+
+def _prompt_accuracy(school_grade: str = "") -> str:
+    grade_line = _grade_line(school_grade)
+    return (
+        "你是阅卷助手。图片是教师已用红笔批改的试卷。"
+        "请数出红笔勾（对）与叉（错）的数量。"
+        "{0}"
+        "只输出一个 JSON 对象，不要 Markdown，字段如下：\n"
+        "{1}}}\n"
+        "{2}"
+    ).format(grade_line, _COUNT_JSON, _COUNT_RULES)
+
+
+def _prompt_wrong_analysis(school_grade: str = "") -> str:
+    grade_line = _grade_line(school_grade)
+    return (
+        "你是阅卷助手。图片是教师已用红笔批改的试卷。"
+        "请数出红笔勾（对）与叉（错）的数量，并简要分析错题（红叉）可能的错因与涉及知识点。"
+        "{0}"
+        "只输出一个 JSON 对象，不要 Markdown，字段如下：\n"
+        '{1}, "analysis": "<错题分析，中文，简洁>"}}\n'
+        "{2}"
+        "analysis 针对错题；若无明显错题可写「未见明显错题」。"
+    ).format(grade_line, _COUNT_JSON, _COUNT_RULES)
+
+
+def _prompt_wrong_hints(school_grade: str = "") -> str:
+    grade_line = _grade_line(school_grade)
+    return (
+        "你是阅卷助手。图片是教师已用红笔批改的试卷。"
+        "请数出红笔勾（对）与叉（错）的数量，并为错题（红叉）给出简短解题思路提示（勿直接完整写答案）。"
+        "{0}"
+        "只输出一个 JSON 对象，不要 Markdown，字段如下：\n"
+        '{1}, "analysis": "<错题思路提示，中文，简洁>"}}\n'
+        "{2}"
+        "analysis 给出思路提示；若无明显错题可写「未见明显错题」。"
+    ).format(grade_line, _COUNT_JSON, _COUNT_RULES)
+
+
+PROMPTS = {
+    "accuracy": _prompt_accuracy,
+    "wrong_analysis": _prompt_wrong_analysis,
+    "wrong_hints": _prompt_wrong_hints,
+}
+
+
+def _grade_line(school_grade: str) -> str:
+    text = (school_grade or "").strip()
+    if not text:
+        return ""
+    return "学生年级：{0}。请按该年级常见题型与表述难度来说明。".format(text)
+
+
+def normalize_mode(raw: Optional[str]) -> Tuple[bool, str, str]:
+    """
+    Normalize mode to whitelist value.
+
+    Returns (ok, mode, error_message).
+    Empty → accuracy. Invalid → fallback accuracy with ok=False.
+    """
+    text = (raw or "").strip()
+    if not text:
+        return True, "accuracy", ""
+    if text in VALID_MODES:
+        return True, text, ""
+    return False, "accuracy", "功能模式无效，已回退为统计正确率"
+
+
+def truncate_analysis(text: str, limit: int = ANALYSIS_MAX_CHARS) -> str:
+    """Hard-truncate analysis / performance text for session and forms."""
+    raw = (text or "").strip()
+    if len(raw) <= limit:
+        return raw
+    if limit <= 1:
+        return "…"
+    return raw[: limit - 1] + "…"
+
+
+def build_prompt(mode: str, school_grade: str = "") -> str:
+    """Return the vision prompt for a normalized mode."""
+    _, mode_n, _ = normalize_mode(mode)
+    builder = PROMPTS.get(mode_n, _prompt_accuracy)
+    return builder(school_grade or "")
 
 
 @dataclass
@@ -51,6 +144,8 @@ class PhotoGradeResult:
     total: int
     accuracy: float
     notes: str
+    analysis: str = ""
+    mode: str = "accuracy"
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -133,7 +228,11 @@ def _extract_json_object(text: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-def parse_grade_payload(payload: Dict[str, Any]) -> Tuple[bool, str, Optional[PhotoGradeResult]]:
+def parse_grade_payload(
+    payload: Dict[str, Any],
+    *,
+    mode: str = "accuracy",
+) -> Tuple[bool, str, Optional[PhotoGradeResult]]:
     """Normalize model JSON into PhotoGradeResult."""
     try:
         correct = int(payload.get("correct", 0))
@@ -172,12 +271,65 @@ def parse_grade_payload(payload: Dict[str, Any]) -> Tuple[bool, str, Optional[Ph
             accuracy = correct / total
 
     notes = str(payload.get("notes") or "").strip()
+    analysis = truncate_analysis(str(payload.get("analysis") or ""))
+    _, mode_n, _ = normalize_mode(mode)
     return True, "ok", PhotoGradeResult(
         correct=correct,
         wrong=wrong,
         total=total,
         accuracy=round(accuracy, 4),
         notes=notes,
+        analysis=analysis,
+        mode=mode_n,
+    )
+
+
+def aggregate_results(
+    ok_results: Sequence[PhotoGradeResult],
+) -> Optional[PhotoGradeResult]:
+    """
+    Sum counts from successful results only (server-side).
+
+    Returns None when there are no successful items.
+    """
+    items = [r for r in ok_results if r is not None]
+    if not items:
+        return None
+
+    correct = sum(int(r.correct) for r in items)
+    wrong = sum(int(r.wrong) for r in items)
+    total = correct + wrong
+    accuracy = round(correct / total, 4) if total > 0 else 0.0
+
+    note_bits: List[str] = []
+    for r in items:
+        bit = (r.notes or "").strip()
+        if bit:
+            note_bits.append(bit)
+    notes = "共 {0} 张成功".format(len(items))
+    if note_bits:
+        joined = "；".join(note_bits)
+        if len(joined) > 200:
+            joined = joined[:199] + "…"
+        notes = "{0}。{1}".format(notes, joined)
+
+    analysis_bits: List[str] = []
+    for idx, r in enumerate(items, start=1):
+        bit = (r.analysis or "").strip()
+        if bit:
+            analysis_bits.append("【第{0}张】{1}".format(idx, bit))
+    analysis = truncate_analysis("\n".join(analysis_bits))
+
+    mode = items[0].mode if items else "accuracy"
+    _, mode_n, _ = normalize_mode(mode)
+    return PhotoGradeResult(
+        correct=correct,
+        wrong=wrong,
+        total=total,
+        accuracy=accuracy,
+        notes=notes,
+        analysis=analysis,
+        mode=mode_n,
     )
 
 
@@ -206,6 +358,8 @@ def grade_image(
     content_type: str = "",
     filename: str = "",
     *,
+    mode: str = "accuracy",
+    school_grade: str = "",
     client: Any = None,
     timeout: float = 60.0,
 ) -> Tuple[bool, str, Optional[PhotoGradeResult]]:
@@ -213,10 +367,14 @@ def grade_image(
     Validate image, call configured vision API, parse red-pen counts.
 
     ``client`` may be an httpx.Client (for tests); otherwise a one-shot client is used.
+    ``mode`` / ``school_grade`` should already be normalized by the caller when possible.
     """
     ok, err, mime = validate_image(raw, content_type=content_type, filename=filename)
     if not ok:
         return False, err, None
+
+    _, mode_n, _ = normalize_mode(mode)
+    grade_text = (school_grade or "").strip()
 
     cfg = settings_service.get_photo_grade_config(backend)
     if not settings_service.photo_grade_config_ready(cfg):
@@ -231,6 +389,7 @@ def grade_image(
     endpoint = settings_service.resolve_chat_completions_url(cfg["api_base_url"])
     b64 = base64.b64encode(raw).decode("ascii")
     data_url = "data:{0};base64,{1}".format(mime, b64)
+    prompt = build_prompt(mode_n, grade_text)
     payload = {
         "model": cfg["api_model"],
         "temperature": 0,
@@ -238,7 +397,7 @@ def grade_image(
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": GRADE_PROMPT},
+                    {"type": "text", "text": prompt},
                     {
                         "type": "image_url",
                         "image_url": {"url": data_url},
@@ -290,13 +449,19 @@ def grade_image(
     parsed = _extract_json_object(text)
     if parsed is None:
         return False, "未能从模型回复中解析 JSON 计数结果", None
-    return parse_grade_payload(parsed)
+    return parse_grade_payload(parsed, mode=mode_n)
 
 
 def draft_from_result(result: PhotoGradeResult) -> Dict[str, str]:
     """Build session draft for homework form prefill (no stu_id / module_name)."""
+    performance = result.summary_line()
+    analysis = truncate_analysis(result.analysis or "")
+    if analysis:
+        performance = "{0}\n{1}".format(performance, analysis)
+    # Keep session payload bounded even if notes were long.
+    performance = truncate_analysis(performance, ANALYSIS_MAX_CHARS)
     return {
         "accuracy": result.accuracy_str(),
         "content": "",
-        "performance": result.summary_line(),
+        "performance": performance,
     }

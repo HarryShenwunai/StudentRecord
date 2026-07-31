@@ -805,8 +805,21 @@ def create_app(
         config_ready = settings_service.photo_grade_config_ready(cfg)
         results: List[Dict[str, Any]] = []
         can_manage = get_auth().user_has_perm(current_user(), "users.manage")
+        selected_mode = "accuracy"
+        selected_school_grade = ""
+        aggregate = None
 
         if request.method == "POST":
+            _, selected_mode, _ = photo_grade_service.normalize_mode(
+                request.form.get("mode")
+            )
+            # Invalid grade → silent empty (same as student form normalize).
+            ok_g, selected_school_grade, _ = student_service.normalize_grade(
+                request.form.get("school_grade")
+            )
+            if not ok_g:
+                selected_school_grade = ""
+
             uploads = [
                 u
                 for u in request.files.getlist("image")
@@ -827,6 +840,8 @@ def create_app(
                         raw,
                         content_type=upload.mimetype or "",
                         filename=upload.filename or "",
+                        mode=selected_mode,
+                        school_grade=selected_school_grade,
                     )
                     results.append(
                         {
@@ -836,7 +851,13 @@ def create_app(
                             "result": graded,
                         }
                     )
-                ok_count = sum(1 for item in results if item["ok"])
+                ok_results = [
+                    item["result"]
+                    for item in results
+                    if item["ok"] and item["result"] is not None
+                ]
+                aggregate = photo_grade_service.aggregate_results(ok_results)
+                ok_count = len(ok_results)
                 if ok_count == len(results):
                     flash("识别完成，请核对后可填入记作业", "ok")
                 elif ok_count > 0:
@@ -852,7 +873,13 @@ def create_app(
             "photo_grade.html",
             config_ready=config_ready,
             results=results,
+            aggregate=aggregate,
             can_manage_settings=can_manage,
+            selected_mode=selected_mode,
+            selected_school_grade=selected_school_grade,
+            mode_options=photo_grade_service.VALID_MODES,
+            mode_labels=photo_grade_service.MODE_LABELS,
+            grade_options=student_service.VALID_GRADES,
         )
 
     @app.route("/photo-grade/to-homework", methods=["POST"])
@@ -869,6 +896,8 @@ def create_app(
             flash("识别结果无效，请重新拍照判卷", "error")
             return redirect(url_for("photo_grade"))
         notes = (request.form.get("notes") or "").strip()
+        analysis = (request.form.get("analysis") or "").strip()
+        _, mode_n, _ = photo_grade_service.normalize_mode(request.form.get("mode"))
         ok, msg, graded = photo_grade_service.parse_grade_payload(
             {
                 "correct": correct,
@@ -876,7 +905,9 @@ def create_app(
                 "total": total,
                 "accuracy": accuracy,
                 "notes": notes,
-            }
+                "analysis": analysis,
+            },
+            mode=mode_n,
         )
         if not ok or graded is None:
             flash(msg or "识别结果无效，请重新拍照判卷", "error")

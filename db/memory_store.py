@@ -19,6 +19,7 @@ class MemoryBackend:
         self._users: Dict[str, UserRecord] = {}
         self._by_username: Dict[str, str] = {}
         self._by_email: Dict[str, str] = {}
+        self._settings: Dict[str, str] = {}
 
     def ensure_schema(self) -> None:
         return None
@@ -161,6 +162,14 @@ class MemoryBackend:
         if user.email:
             self._by_email.pop(user.email.lower(), None)
         return True
+
+    def get_setting(self, key: str) -> Optional[str]:
+        if key not in self._settings:
+            return None
+        return self._settings[key]
+
+    def set_setting(self, key: str, value: str) -> None:
+        self._settings[key] = value
 
     def close(self) -> None:
         return None

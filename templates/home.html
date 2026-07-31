@@ -35,6 +35,7 @@
       {% endif %}
       {% if has_perm('homework.write') %}
       <li><a href="{{ url_for('homework') }}"><strong>记作业</strong><span>录入作业与正确率</span></a></li>
+      <li><a href="{{ url_for('photo_grade') }}"><strong>拍照判卷</strong><span>红笔卷面计数预览</span></a></li>
       {% endif %}
       {% if has_perm('defects.write') or has_perm('knowledge.write') %}
       <li><a href="{{ url_for('defects') }}"><strong>知识缺漏</strong><span>记录缺漏与知识点</span></a></li>
@@ -66,6 +67,7 @@
     <ul class="home-card-list">
       {% if has_perm('users.manage') %}
       <li><a href="{{ url_for('users') }}"><strong>用户与权限</strong><span>管理教师与家长账号</span></a></li>
+      <li><a href="{{ url_for('photo_grade_settings') }}"><strong>拍照判卷设置</strong><span>配置视觉 API</span></a></li>
       {% endif %}
       {% if has_perm('data.sync') %}
       <li><a href="{{ url_for('data_sync') }}"><strong>数据同步</strong><span>备份与恢复学习档案</span></a></li>

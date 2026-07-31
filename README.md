@@ -4,13 +4,14 @@
 
 - **业务数据**：**PostgreSQL** 为权威库；本机可有同构 `data.json`（CLI / 双写快照）
 - **账号与权限**：仅存 PostgreSQL（或测试用内存库）；**不写入 JSON 备份**
+- **拍照判卷 API 设置**：存 `app_settings` 表；**不写入业务 JSON 备份**
 - **交互**：命令行（CLI）与网页（Flask）；Web 需登录
 - **Web 数据同步**：浏览器下载/上传 JSON 备份（不依赖服务器上的 `data.json` 路径）
 
 ## 环境要求
 
 - Python 3.8+
-- Web：`flask`、`psycopg[binary]`；测试：`pytest`
+- Web：`flask`、`psycopg[binary]`、`httpx`；测试：`pytest`
 - 生产 / 联调：PostgreSQL 实例，并设置 `DATABASE_URL`
 
 ## 安装
@@ -115,13 +116,30 @@ CLI **不登录**，直接读写本机路径上的 JSON。菜单 **11** 可在�
 
 ## 网页功能
 
-未登录打开首页可了解产品并登录或教师注册（需通行 Key）。登录后按权限显示导航：学生、记作业、知识缺漏、学习情况、学习总结、用户与权限、数据同步。学习总结页含正确率趋势（窗口 n、方向、逐次变化与示意柱图）；旧链接 `/trend` 会 302 到 `/summary`。家长看不到录入与用户管理入口。
+未登录打开首页可了解产品并登录或教师注册（需通行 Key）。登录后按权限显示导航：学生、记作业、拍照判卷、知识缺漏、学习情况、学习总结、用户与权限、拍照判卷设置、数据同步。学习总结页含正确率趋势（窗口 n、方向、逐次变化与示意柱图）；旧链接 `/trend` 会 302 到 `/summary`。家长看不到录入与用户管理入口。
+
+### 拍照判卷（红笔计数）
+
+面向教师：上传**已用红笔批改**的试卷照片 → 调用管理员配置的视觉 API 统计勾/叉 → 预览正确率 → **「填入记作业」** 预填表单 → 教师核对后点保存才入库。
+
+| 项 | 说明 |
+|----|------|
+| 入口 | `/photo-grade`（需 `homework.write`） |
+| 设置 | `/settings/photo-grade`（需 `users.manage`）：`api_base_url` / `api_model` / `api_key` |
+| Key 展示 | 脱敏；提交时 Key 留空则**保留**已有 Key |
+| 环境变量回退 | `PHOTO_GRADE_API_BASE_URL` / `PHOTO_GRADE_API_MODEL` / `PHOTO_GRADE_API_KEY`（库无值时使用） |
+| 预填字段 | `accuracy`、表现备注中的「拍照判卷：对 x / 错 y / 共 z」及 notes；**不预填**学号与知识点 |
+| 前提 | 卷面需有清晰红笔勾/叉；本轮不做「无红笔自动判题」 |
+| 隐私 | 图片发往第三方视觉 API，仅用于当次识别，系统不存图 |
+| 备份 | API 设置与 Key **不在**业务 JSON 备份中 |
+
+流程：识别结果页点「填入记作业」→ 会话一次性草稿 `photo_grade_draft` → 记作业页回显并提示「来自拍照判卷，请核对后保存」→ 选学号/知识点后保存。
 
 ## 数据说明
 
-- JSON 键：`students` / `homeworks` / `defects` / `knowledge_points`（不含账号）
+- JSON 键：`students` / `homeworks` / `defects` / `knowledge_points`（不含账号、不含 `app_settings`）
 - 作业记录字段含 `module_name`（知识点/模块名，与缺漏侧一致）；旧数据无该字段时按空字符串兼容
-- PostgreSQL 另含 `users`（含可选 `email` / `display_name`）/ `user_permissions` / `parent_students`
+- PostgreSQL 另含 `users`（含可选 `email` / `display_name`）/ `user_permissions` / `parent_students` / `app_settings`
 - 启动 Web 时若库业务表为空且 JSON 有数据，会自动导入一次
 
 ## 运行测试

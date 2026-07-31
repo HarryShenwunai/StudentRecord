@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}拍照判卷 · 学生作业与知识缺漏管理系统{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>拍照判卷</h1>
+  <p class="lead">上传<strong>已用红笔批改</strong>的试卷照片，统计勾/叉并预览正确率。结果可填入「记作业」表单，须教师核对后手动保存。</p>
+</section>
+
+{% if not config_ready %}
+<section class="panel">
+  <p class="flash flash-error">尚未配置视觉 API。{% if can_manage_settings %}请到 <a href="{{ url_for('photo_grade_settings') }}">拍照判卷设置</a> 填写。{% else %}请联系管理员配置。{% endif %}</p>
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>上传试卷</h2>
+  <form method="post" action="{{ url_for('photo_grade') }}" enctype="multipart/form-data" class="form-grid">
+    <label class="span-2">
+      <span>试卷图片 <em>*</em></span>
+      <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" required>
+      <span class="hint">支持 JPEG / PNG / WebP / GIF，上限 5 MB。请确保红笔勾叉清晰可见。图片仅用于本次识别，不会存档。</span>
+    </label>
+    <div class="form-actions span-2">
+      <button type="submit" class="btn btn-primary" {% if not config_ready %}disabled{% endif %}>开始识别</button>
+    </div>
+  </form>
+</section>
+
+{% if result %}
+<section class="panel" aria-label="识别结果">
+  <h2>识别结果</h2>
+  <p class="lead">请核对下列计数后再填入记作业；本功能不自动入库。</p>
+  <ul class="plain-list photo-grade-result">
+    <li>对：<strong>{{ result.correct }}</strong></li>
+    <li>错：<strong>{{ result.wrong }}</strong></li>
+    <li>共：<strong>{{ result.total }}</strong></li>
+    <li>正确率：<strong>{{ result.accuracy_str() }}</strong>（{{ "%.2f"|format(result.accuracy) }}）</li>
+    {% if result.notes %}
+    <li>备注：{{ result.notes }}</li>
+    {% endif %}
+  </ul>
+  <form method="post" action="{{ url_for('photo_grade_to_homework') }}" class="form-actions">
+    <input type="hidden" name="correct" value="{{ result.correct }}">
+    <input type="hidden" name="wrong" value="{{ result.wrong }}">
+    <input type="hidden" name="total" value="{{ result.total }}">
+    <input type="hidden" name="accuracy" value="{{ result.accuracy }}">
+    <input type="hidden" name="notes" value="{{ result.notes }}">
+    <button type="submit" class="btn btn-primary">填入记作业</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

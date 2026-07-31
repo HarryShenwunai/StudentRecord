@@ -66,3 +66,9 @@ CREATE TABLE IF NOT EXISTS parent_students (
     student_id TEXT NOT NULL,
     PRIMARY KEY (user_id, student_id)
 );
+
+-- App-level config (e.g. photo-grade API). Not part of business JSON backup.
+CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL DEFAULT ''
+);

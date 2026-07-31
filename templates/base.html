@@ -23,6 +23,7 @@
           {% endif %}
           {% if has_perm('homework.write') %}
           <a href="{{ url_for('homework') }}" {% if request.endpoint in ('homework', 'homework_edit') %}class="active"{% endif %}>记作业</a>
+          <a href="{{ url_for('photo_grade') }}" {% if request.endpoint in ('photo_grade', 'photo_grade_to_homework') %}class="active"{% endif %}>拍照判卷</a>
           {% endif %}
           {% if has_perm('defects.write') or has_perm('knowledge.write') %}
           <a href="{{ url_for('defects') }}" {% if request.endpoint in ('defects', 'defect_edit') %}class="active"{% endif %}>知识缺漏</a>
@@ -46,6 +47,7 @@
         <div class="nav-group" aria-label="管理">
           {% if has_perm('users.manage') %}
           <a href="{{ url_for('users') }}" {% if request.endpoint in ('users', 'user_edit') %}class="active"{% endif %}>用户与权限</a>
+          <a href="{{ url_for('photo_grade_settings') }}" {% if request.endpoint == 'photo_grade_settings' %}class="active"{% endif %}>拍照判卷设置</a>
           {% endif %}
           {% if has_perm('data.sync') %}
           <a href="{{ url_for('data_sync') }}" {% if request.endpoint == 'data_sync' %}class="active"{% endif %}>数据同步</a>

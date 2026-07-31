@@ -5,12 +5,19 @@ from __future__ import annotations
 from models import AppData
 from services.homework_service import add_homework
 from services.student_service import add_student
-from utils import parse_accuracy
+from utils import accuracy_from_counts, parse_accuracy
 
 
 def test_parse_accuracy_decimal():
     ok, value, err = parse_accuracy("0.8")
     assert ok and value == 0.8 and err == ""
+
+
+def test_accuracy_from_counts():
+    assert accuracy_from_counts(8, 2) == 0.8
+    assert accuracy_from_counts(0, 0) == 0.0
+    assert accuracy_from_counts(1, 2) == round(1 / 3, 4)
+    assert accuracy_from_counts(3, 1) == 0.75
 
 
 def test_parse_accuracy_fraction_half():

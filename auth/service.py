@@ -388,7 +388,12 @@ class AuthService:
             return False
         if user.role == "parent" and code in PARENT_FORBIDDEN:
             return False
-        return code in user.permissions
+        if code in user.permissions:
+            return True
+        # Unsanitized legacy rows: trend.read still grants summary.read.
+        if code == "summary.read" and "trend.read" in user.permissions:
+            return True
+        return False
 
     def parent_allowed_student_ids(self, user: Optional[UserRecord]) -> Optional[List[str]]:
         """Return linked student ids for parents; None means no scope limit."""

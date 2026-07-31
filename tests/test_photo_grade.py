@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import time
 from typing import Any, Dict
 
 import pytest
@@ -283,6 +284,62 @@ def test_photo_grade_web_multi_upload_mocked(client, monkeypatch):
     assert html.count('action="/photo-grade/to-homework"') == 3
     assert "汇总" in html
     assert "分张" in html
+
+
+def test_photo_grade_wall_budget_skips_remaining(client, monkeypatch):
+    """Slow first image exhausts wall budget; later images skipped with timeout msg."""
+    client.post(
+        "/settings/photo-grade",
+        data={
+            "api_base_url": "https://api.example.com/v1",
+            "api_model": "vision-model",
+            "api_key": "web-key",
+        },
+        follow_redirects=True,
+    )
+    monkeypatch.setattr(photo_grade_service, "PHOTO_GRADE_WALL_SECONDS", 0.05)
+    calls = []
+
+    def _slow_grade(backend, raw, content_type="", filename="", **kwargs):
+        calls.append(filename)
+        time.sleep(0.08)
+        return True, "ok", PhotoGradeResult(
+            correct=2, wrong=0, total=2, accuracy=1.0, notes="慢调用"
+        )
+
+    monkeypatch.setattr(photo_grade_service, "grade_image", _slow_grade)
+    t0 = time.monotonic()
+    resp = client.post(
+        "/photo-grade",
+        data={
+            "image": [
+                (io.BytesIO(TINY_PNG), "slow.png"),
+                (io.BytesIO(TINY_PNG), "skip1.png"),
+                (io.BytesIO(TINY_PNG), "skip2.png"),
+            ]
+        },
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    elapsed = time.monotonic() - t0
+    assert resp.status_code == 200
+    assert calls == ["slow.png"]
+    html = resp.data.decode("utf-8")
+    assert "部分图片识别完成" in html
+    assert "slow.png" in html
+    assert "skip1.png" in html
+    assert "skip2.png" in html
+    assert photo_grade_service.PHOTO_GRADE_TIMEOUT_MSG in html
+    # Should finish well under a real worker timeout (not wait on skipped images).
+    assert elapsed < 2.0
+
+
+def test_style_css_not_empty(client):
+    resp = client.get("/static/style.css")
+    assert resp.status_code == 200
+    assert len(resp.data) > 1000
+    # Authenticated requests must not force no-store on static assets.
+    assert "no-store" not in (resp.headers.get("Cache-Control") or "")
 
 
 def test_photo_grade_web_rejects_oversize(client, monkeypatch):

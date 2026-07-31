@@ -104,6 +104,19 @@ def test_parent_permissions_sanitized():
     assert "history.read" in perms
 
 
+def test_trend_read_aliases_to_summary_read():
+    perms = sanitize_permissions("teacher", ["trend.read", "history.read"])
+    assert "trend.read" not in perms
+    assert "summary.read" in perms
+    assert "history.read" in perms
+    # Dedup when both legacy and current are present.
+    both = sanitize_permissions("parent", ["trend.read", "summary.read"])
+    assert both.count("summary.read") == 1
+    assert "trend.read" not in defaults_for_role("teacher")
+    assert "trend.read" not in defaults_for_role("parent")
+    assert "summary.read" in defaults_for_role("teacher")
+
+
 def test_teacher_defaults_exclude_students_edit():
     teacher_perms = defaults_for_role("teacher")
     assert "students.write" in teacher_perms

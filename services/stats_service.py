@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from models import AppData, DefectModule, HomeWorkRecord, Student, progress_label
 from services.defect_service import filter_defects
 from services.homework_service import filter_homeworks
-from services.student_service import find_student_by_id, search_students_by_name
+from services.student_service import resolve_students_by_name_or_id
 from utils import is_non_empty
 
 # Minimum peers with homework before cohort bands are shown.
@@ -328,8 +328,8 @@ def grade_cohort_compare(
 
 
 def resolve_students_by_name(data: AppData, name: str) -> List[Student]:
-    """Find students matching a name query."""
-    return search_students_by_name(data, name)
+    """Find students matching a name query (or exact id)."""
+    return resolve_students_by_name_or_id(data, name)
 
 
 def build_student_history(
@@ -447,15 +447,10 @@ def summary_by_name(
     knowledge_point: Optional[str] = None,
     n: int = 3,
 ) -> Tuple[bool, str, List[Dict[str, Any]]]:
-    """Resolve students by name and return summaries. Supports filters."""
+    """Resolve students by name/id and return summaries. Supports filters."""
     if not is_non_empty(name):
         return False, "姓名不能为空", []
     students = resolve_students_by_name(data, name)
-    if not students:
-        # also allow exact id lookup
-        by_id = find_student_by_id(data, name.strip())
-        if by_id is not None:
-            students = [by_id]
     if not students:
         return False, "未找到学生：{0}".format(name.strip()), []
     summaries = [

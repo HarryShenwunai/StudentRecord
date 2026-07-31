@@ -169,7 +169,7 @@ GitHub 仓库根目录是 `software/`，应用在子目录 `student_homework_sys
    - `TEACHER_ACCESS_SECRET`：建议设置，用于教师通行 Key（未设则从 `FLASK_SECRET_KEY` 派生）
    - `DATABASE_URL`：一般由插件自动提供
 4. 部署后打开公网 URL；首次管理员 `admin` / `Admin123!`，请立即改密；在「用户与权限」查看教师通行 Key。
-5. 根目录启动命令：`cd student_homework_system && gunicorn 'web_app:create_app()' --bind 0.0.0.0:$PORT`
+5. 根目录启动命令（与 `Procfile` 一致）：`gunicorn 'web_app:create_app()' --chdir student_homework_system --bind 0.0.0.0:$PORT --workers 1 --threads 2 --worker-class gthread --timeout 180`
 
 本地在子目录内用 gunicorn：
 
@@ -177,7 +177,7 @@ GitHub 仓库根目录是 `software/`，应用在子目录 `student_homework_sys
 cd student_homework_system
 $env:DATABASE_URL = "memory://"
 $env:PORT = "5000"
-gunicorn 'web_app:create_app()' --bind 0.0.0.0:$env:PORT
+gunicorn 'web_app:create_app()' --bind 0.0.0.0:$env:PORT --workers 1 --threads 2 --worker-class gthread --timeout 180
 ```
 
 ## 目录结构

@@ -176,6 +176,18 @@ def search_students_by_name(data: AppData, name: str) -> List[Student]:
     return [s for s in data.students if needle in s.name.lower()]
 
 
+def resolve_students_by_name_or_id(data: AppData, query: str) -> List[Student]:
+    """Resolve students by name search, falling back to exact student id."""
+    if not is_non_empty(query):
+        return []
+    text = query.strip()
+    found = list(search_students_by_name(data, text))
+    by_id = find_student_by_id(data, text)
+    if by_id is not None and by_id not in found:
+        found.append(by_id)
+    return found
+
+
 def list_students(data: AppData) -> List[Student]:
     """Return all students."""
     return list(data.students)

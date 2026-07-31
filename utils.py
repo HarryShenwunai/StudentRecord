@@ -104,6 +104,18 @@ def parse_accuracy(raw) -> Tuple[bool, Optional[float], str]:
     return True, round(value, 6), ""
 
 
+def accuracy_from_counts(correct: int, wrong: int, *, decimals: int = 4) -> float:
+    """Accuracy in [0, 1] from correct/wrong counts (``correct / (correct+wrong)``).
+
+    Returns ``0.0`` when total is zero. Does not parse decimal/fraction strings;
+    use ``parse_accuracy`` for those.
+    """
+    total = int(correct) + int(wrong)
+    if total <= 0:
+        return 0.0
+    return round(int(correct) / total, decimals)
+
+
 def parse_freq(raw: str) -> Tuple[bool, Optional[int], str]:
     """Parse frequency as non-negative int. Returns (ok, value, error)."""
     ok, value, err = parse_int(raw)

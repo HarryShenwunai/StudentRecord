@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from datetime import date
 from io import BytesIO
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -89,7 +90,8 @@ ENDPOINT_PERMS: Dict[str, str] = {
     "defect_edit": "defects.write",
     "defect_delete": "defects.write",
     "history": "history.read",
-    # summary / trend: either summary.read or trend.read (checked in before_request + view)
+    "summary": "summary.read",
+    "trend": "summary.read",  # compatibility redirect; same perm as summary
     "summary_export": "summary.export",
     "attention": "summary.read",
     "users": "users.manage",
@@ -179,6 +181,18 @@ def create_app(
     def inject_globals() -> Dict[str, Any]:
         user = getattr(g, "current_user", None)
         perms: Set[str] = set(user.permissions) if user else set()
+
+        def has_perm(code: str) -> bool:
+            return bool(auth and user and auth.user_has_perm(user, code))
+
+        nav_record = (
+            has_perm("students.read")
+            or has_perm("homework.write")
+            or has_perm("defects.write")
+            or has_perm("knowledge.write")
+        )
+        nav_view = has_perm("history.read") or has_perm("summary.read")
+        nav_manage = has_perm("users.manage") or has_perm("data.sync")
         return {
             "progress_label": progress_label,
             "PROGRESS_DISPLAY": PROGRESS_DISPLAY,
@@ -189,7 +203,11 @@ def create_app(
             "role_labels": ROLE_LABELS,
             "auth_enabled": app.config["AUTH_ENABLED"],
             "db_error": app.config.get("DB_ERROR"),
-            "has_perm": lambda code: bool(auth and user and auth.user_has_perm(user, code)),
+            "has_perm": has_perm,
+            "nav_record": nav_record,
+            "nav_view": nav_view,
+            "nav_manage": nav_manage,
+            "can_summary": has_perm("summary.read"),
             "greeting_name": greeting_name(user) if user else "",
             "truncate_analysis": photo_grade_service.truncate_analysis,
         }
@@ -242,17 +260,6 @@ def create_app(
             return redirect(url_for("index"))
         return None
 
-    def require_any_perm(*codes: str) -> Optional[Response]:
-        user = current_user()
-        svc = app.config["AUTH_SERVICE"]
-        if svc is None or user is None:
-            flash("权限不足：需要 {0}".format(" 或 ".join(codes)), "error")
-            return redirect(url_for("index"))
-        if any(svc.user_has_perm(user, code) for code in codes):
-            return None
-        flash("权限不足：需要 {0}".format(" 或 ".join(codes)), "error")
-        return redirect(url_for("index"))
-
     def parse_optional_date_filters() -> Tuple[bool, Optional[str], Optional[str], str]:
         date_from_raw = (request.values.get("date_from") or "").strip()
         date_to_raw = (request.values.get("date_to") or "").strip()
@@ -269,6 +276,19 @@ def create_app(
                 return False, None, None, err
             date_to = parsed
         return True, date_from, date_to, ""
+
+    def resolve_scoped_students(
+        name: str,
+    ) -> Tuple[bool, str, List[Any]]:
+        """Resolve students by name/id within the current user's parent scope."""
+        query = (name or "").strip()
+        if not query:
+            return False, "姓名不能为空", []
+        found = student_service.resolve_students_by_name_or_id(get_data(), query)
+        found = filter_students_for_user(found)
+        if not found:
+            return False, "未找到学生：{0}".format(query), []
+        return True, "", found
 
     @app.before_request
     def load_user_and_guard() -> Optional[Response]:
@@ -347,14 +367,6 @@ def create_app(
                 return None
             flash("权限不足", "error")
             return redirect(url_for("index"))
-        # Unified learning summary: summary.read OR trend.read
-        if ep in ("summary", "trend"):
-            if not (
-                svc.user_has_perm(g.current_user, "summary.read")
-                or svc.user_has_perm(g.current_user, "trend.read")
-            ):
-                flash("权限不足", "error")
-                return redirect(url_for("index"))
         return None
 
     @app.route("/health")
@@ -466,6 +478,9 @@ def create_app(
     @app.after_request
     def no_store_for_authenticated(response: Response) -> Response:
         """Avoid bfcache of authenticated shells after logout."""
+        # Leave Flask static assets alone (avoids odd Cache-Control on CSS/JS).
+        if request.endpoint == "static":
+            return response
         if getattr(g, "current_user", None) is not None:
             response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
             response.headers["Pragma"] = "no-cache"
@@ -867,7 +882,20 @@ def create_app(
                     "error",
                 )
             else:
+                t0 = time.monotonic()
+                wall = photo_grade_service.PHOTO_GRADE_WALL_SECONDS
+                http_timeout = photo_grade_service.PHOTO_GRADE_HTTP_TIMEOUT
                 for upload in uploads:
+                    if time.monotonic() - t0 >= wall:
+                        results.append(
+                            {
+                                "filename": upload.filename or "未命名",
+                                "ok": False,
+                                "error": photo_grade_service.PHOTO_GRADE_TIMEOUT_MSG,
+                                "result": None,
+                            }
+                        )
+                        continue
                     raw = upload.read(photo_grade_service.MAX_IMAGE_BYTES + 1)
                     ok, msg, graded = photo_grade_service.grade_image(
                         backend_obj,
@@ -876,6 +904,7 @@ def create_app(
                         filename=upload.filename or "",
                         mode=selected_mode,
                         school_grade=selected_school_grade,
+                        timeout=http_timeout,
                     )
                     results.append(
                         {
@@ -1256,31 +1285,24 @@ def create_app(
 
         if request.method == "POST" or name:
             searched = True
-            if not name:
-                flash("姓名不能为空", "error")
+            ok_dates, date_from, date_to, err = parse_optional_date_filters()
+            if not ok_dates:
+                flash(err, "error")
             else:
-                ok_dates, date_from, date_to, err = parse_optional_date_filters()
-                if not ok_dates:
-                    flash(err, "error")
+                ok_stu, msg_stu, students_found = resolve_scoped_students(name)
+                if not ok_stu:
+                    flash(msg_stu, "error")
                 else:
-                    students_found = student_service.search_students_by_name(data, name)
-                    by_id = student_service.find_student_by_id(data, name)
-                    if by_id is not None and by_id not in students_found:
-                        students_found.append(by_id)
-                    students_found = filter_students_for_user(students_found)
-                    if not students_found:
-                        flash("未找到学生：{0}".format(name), "error")
-                    else:
-                        for student in students_found:
-                            results.append(
-                                stats_service.build_student_history(
-                                    data,
-                                    student,
-                                    date_from=date_from,
-                                    date_to=date_to,
-                                    knowledge_point=knowledge,
-                                )
+                    for student in students_found:
+                        results.append(
+                            stats_service.build_student_history(
+                                data,
+                                student,
+                                date_from=date_from,
+                                date_to=date_to,
+                                knowledge_point=knowledge,
                             )
+                        )
 
         return render_template(
             "history.html",
@@ -1296,7 +1318,7 @@ def create_app(
 
     @app.route("/summary", methods=["GET", "POST"])
     def summary():
-        denied = require_any_perm("summary.read", "trend.read")
+        denied = require_perm("summary.read")
         if denied:
             return denied
         data = get_data()
@@ -1314,34 +1336,25 @@ def create_app(
 
         if request.method == "POST" or name:
             searched = True
-            if not name:
-                flash("姓名不能为空", "error")
+            ok_dates, date_from, date_to, err = parse_optional_date_filters()
+            if not ok_dates:
+                flash(err, "error")
             else:
-                ok_dates, date_from, date_to, err = parse_optional_date_filters()
-                if not ok_dates:
-                    flash(err, "error")
+                ok_stu, msg_stu, students_found = resolve_scoped_students(name)
+                if not ok_stu:
+                    flash(msg_stu, "error")
                 else:
-                    ok, msg, summaries = stats_service.summary_by_name(
-                        data,
-                        name,
-                        date_from=date_from,
-                        date_to=date_to,
-                        knowledge_point=knowledge,
-                        n=n,
-                    )
-                    if not ok:
-                        flash(msg, "error")
-                        summaries = []
-                    else:
-                        scope = parent_scope_ids()
-                        if scope is not None:
-                            summaries = [
-                                s
-                                for s in summaries
-                                if s.get("student") and s["student"].id in scope
-                            ]
-                            if not summaries:
-                                flash("未找到学生：{0}".format(name), "error")
+                    summaries = [
+                        stats_service.learning_summary(
+                            data,
+                            student,
+                            date_from=date_from,
+                            date_to=date_to,
+                            knowledge_point=knowledge,
+                            n=n,
+                        )
+                        for student in students_found
+                    ]
 
         summaries_json = json.dumps(
             [_summary_chart_payload(s) for s in summaries],
@@ -1382,25 +1395,27 @@ def create_app(
             flash(err, "error")
             return redirect(url_for("summary", name=name))
 
-        ok, msg, summaries = stats_service.summary_by_name(
-            data,
-            name,
-            date_from=date_from,
-            date_to=date_to,
-            knowledge_point=knowledge,
-        )
-        if not ok:
-            flash(msg, "error")
+        ok_stu, msg_stu, students_found = resolve_scoped_students(name)
+        if not ok_stu:
+            # Preserve privileged-export wording when the name exists outside parent scope.
+            if parent_scope_ids() is not None:
+                unscoped = student_service.resolve_students_by_name_or_id(data, name)
+                if unscoped:
+                    flash("无权导出该学生", "error")
+                    return redirect(url_for("summary", name=name))
+            flash(msg_stu, "error")
             return redirect(url_for("summary", name=name))
 
-        scope = parent_scope_ids()
-        if scope is not None:
-            summaries = [
-                s for s in summaries if s.get("student") and s["student"].id in scope
-            ]
-            if not summaries:
-                flash("无权导出该学生", "error")
-                return redirect(url_for("summary", name=name))
+        summaries = [
+            stats_service.learning_summary(
+                data,
+                student,
+                date_from=date_from,
+                date_to=date_to,
+                knowledge_point=knowledge,
+            )
+            for student in students_found
+        ]
 
         if fmt == "csv":
             content = export_service.render_summary_csv(summaries)
@@ -1486,7 +1501,7 @@ def create_app(
     @app.route("/trend", methods=["GET", "POST"])
     def trend():
         """Deprecated: redirect to unified learning summary (preserves query args)."""
-        denied = require_any_perm("summary.read", "trend.read")
+        denied = require_perm("summary.read")
         if denied:
             return denied
         args: Dict[str, str] = {}

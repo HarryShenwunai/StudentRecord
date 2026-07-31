@@ -8,10 +8,6 @@
 </head>
 <body class="{% block body_class %}{% endblock %}">
   {% if auth_enabled and current_user %}
-  {% set nav_record = has_perm('students.read') or has_perm('homework.write') or has_perm('defects.write') or has_perm('knowledge.write') %}
-  {% set nav_view = has_perm('history.read') or has_perm('summary.read') or has_perm('trend.read') %}
-  {% set can_summary = has_perm('summary.read') or has_perm('trend.read') %}
-  {% set nav_manage = has_perm('users.manage') or has_perm('data.sync') %}
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="{{ url_for('index') }}">学生作业与知识缺漏</a>

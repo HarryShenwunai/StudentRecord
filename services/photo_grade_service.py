@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from db.base import StoreBackend
 from services import settings_service
+from utils import accuracy_from_counts
 
 ALLOWED_MIME = {
     "image/jpeg": "jpeg",
@@ -31,6 +32,11 @@ EXT_MIME = {
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGES = 10
 ANALYSIS_MAX_CHARS = 800
+# Wall-clock budget for one /photo-grade request (leave headroom for Gunicorn).
+PHOTO_GRADE_WALL_SECONDS = 90.0
+# Per-image HTTP timeout; keep below wall and worker timeout.
+PHOTO_GRADE_HTTP_TIMEOUT = 45.0
+PHOTO_GRADE_TIMEOUT_MSG = "处理超时，请减少张数或稍后重试"
 
 VALID_MODES = ("accuracy", "wrong_analysis", "wrong_hints")
 
@@ -271,14 +277,14 @@ def parse_grade_payload(
     if total == 0:
         accuracy = 0.0
     elif acc_raw is None or acc_raw == "":
-        accuracy = correct / total
+        accuracy = accuracy_from_counts(correct, wrong)
     else:
         try:
             accuracy = float(acc_raw)
         except (TypeError, ValueError):
-            accuracy = correct / total
+            accuracy = accuracy_from_counts(correct, wrong)
         if accuracy < 0 or accuracy > 1:
-            accuracy = correct / total
+            accuracy = accuracy_from_counts(correct, wrong)
 
     notes = str(payload.get("notes") or "").strip()
     analysis = truncate_analysis(str(payload.get("analysis") or ""))
@@ -309,7 +315,7 @@ def aggregate_results(
     correct = sum(int(r.correct) for r in items)
     wrong = sum(int(r.wrong) for r in items)
     total = correct + wrong
-    accuracy = round(correct / total, 4) if total > 0 else 0.0
+    accuracy = accuracy_from_counts(correct, wrong)
 
     note_bits: List[str] = []
     for r in items:
@@ -371,7 +377,7 @@ def grade_image(
     mode: str = "accuracy",
     school_grade: str = "",
     client: Any = None,
-    timeout: float = 60.0,
+    timeout: float = PHOTO_GRADE_HTTP_TIMEOUT,
 ) -> Tuple[bool, str, Optional[PhotoGradeResult]]:
     """
     Validate image, call configured vision API, parse red-pen counts.

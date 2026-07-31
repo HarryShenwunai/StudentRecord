@@ -22,11 +22,7 @@
 </section>
 
 <section class="home-cards" aria-label="功能入口">
-  {% set show_record = has_perm('students.read') or has_perm('homework.write') or has_perm('defects.write') or has_perm('knowledge.write') %}
-  {% set show_view = has_perm('history.read') or has_perm('summary.read') or has_perm('trend.read') %}
-  {% set show_manage = has_perm('users.manage') or has_perm('data.sync') %}
-
-  {% if show_record %}
+  {% if nav_record %}
   <div class="home-card-group">
     <h2 class="home-cards-title">记录</h2>
     <ul class="home-card-list">
@@ -44,14 +40,14 @@
   </div>
   {% endif %}
 
-  {% if show_view %}
+  {% if nav_view %}
   <div class="home-card-group">
     <h2 class="home-cards-title">查看</h2>
     <ul class="home-card-list">
       {% if has_perm('history.read') %}
       <li><a href="{{ url_for('history') }}"><strong>学习情况</strong><span>查询历史记录</span></a></li>
       {% endif %}
-      {% if has_perm('summary.read') or has_perm('trend.read') %}
+      {% if can_summary %}
       <li><a href="{{ url_for('summary') }}"><strong>学习总结</strong><span>汇总表现、正确率与趋势</span></a></li>
       {% endif %}
       {% if show_attention %}
@@ -61,7 +57,7 @@
   </div>
   {% endif %}
 
-  {% if show_manage %}
+  {% if nav_manage %}
   <div class="home-card-group">
     <h2 class="home-cards-title">管理</h2>
     <ul class="home-card-list">

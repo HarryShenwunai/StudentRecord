@@ -3,8 +3,8 @@
 {% block content %}
 <section class="page-head">
   <h1>拍照判卷</h1>
-  <p class="lead lead-with-help">
-    上传红笔批改的试卷，统计勾/叉并预览结果。
+  <div class="lead lead-with-help">
+    <p class="lead-text">上传红笔批改的试卷，统计勾/叉并预览结果。</p>
     <details class="help-tip">
       <summary aria-label="使用说明">?</summary>
       <div class="help-tip-body">
@@ -12,7 +12,7 @@
         <p>「填入记作业」仅预填表单，须教师核对后手动保存，不会自动入库。图片仅用于本次识别并发送至已配置的视觉 API，系统不会存档。</p>
       </div>
     </details>
-  </p>
+  </div>
 </section>
 
 {% if not config_ready %}
@@ -93,8 +93,8 @@
     </div>
     {% endif %}
   </div>
-  <p class="lead lead-with-help">
-    请核对后再填入记作业。
+  <div class="lead lead-with-help">
+    <p class="lead-text">请核对后再填入记作业。</p>
     <details class="help-tip">
       <summary aria-label="结果说明">?</summary>
       <div class="help-tip-body">
@@ -103,12 +103,12 @@
         <p>本功能不自动入库；填入后须教师核对并手动保存。</p>
       </div>
     </details>
-  </p>
+  </div>
 
   <div id="photo-grade-per" class="photo-grade-view" data-view-panel="per">
     {% for item in results %}
     <article class="photo-grade-item">
-      <h3>{{ item.filename }}</h3>
+      <h3 class="photo-grade-filename">{{ item.filename }}</h3>
       {% if item.ok and item.result %}
       <ul class="plain-list photo-grade-result">
         <li>对：<strong>{{ item.result.correct }}</strong></li>
@@ -116,10 +116,30 @@
         <li>共：<strong>{{ item.result.total }}</strong></li>
         <li>正确率：<strong>{{ item.result.accuracy_str() }}</strong>（{{ "%.2f"|format(item.result.accuracy) }}）</li>
         {% if item.result.notes %}
-        <li>备注：{{ item.result.notes }}</li>
+        {% set notes_text = item.result.notes %}
+        <li class="photo-grade-analysis">
+          {% if notes_text|length > 160 %}
+          <details class="photo-grade-expand">
+            <summary>备注：<span class="expand-closed">展开全文</span><span class="expand-open">收起</span></summary>
+            <div class="photo-grade-expand-body">{{ notes_text }}</div>
+          </details>
+          {% else %}
+          备注：{{ notes_text }}
+          {% endif %}
+        </li>
         {% endif %}
         {% if item.result.analysis %}
-        <li class="photo-grade-analysis">分析：{{ item.result.analysis }}</li>
+        {% set analysis_text = item.result.analysis %}
+        <li class="photo-grade-analysis">
+          {% if analysis_text|length > 160 %}
+          <details class="photo-grade-expand">
+            <summary>分析：<span class="expand-closed">展开全文</span><span class="expand-open">收起</span></summary>
+            <div class="photo-grade-expand-body">{{ analysis_text }}</div>
+          </details>
+          {% else %}
+          分析：{{ analysis_text }}
+          {% endif %}
+        </li>
         {% endif %}
       </ul>
       <form method="post" action="{{ url_for('photo_grade_to_homework') }}" class="form-actions">
@@ -127,8 +147,8 @@
         <input type="hidden" name="wrong" value="{{ item.result.wrong }}">
         <input type="hidden" name="total" value="{{ item.result.total }}">
         <input type="hidden" name="accuracy" value="{{ item.result.accuracy }}">
-        <input type="hidden" name="notes" value="{{ item.result.notes }}">
-        <input type="hidden" name="analysis" value="{{ item.result.analysis }}">
+        <input type="hidden" name="notes" value="{{ truncate_analysis(item.result.notes) }}">
+        <input type="hidden" name="analysis" value="{{ truncate_analysis(item.result.analysis) }}">
         <input type="hidden" name="mode" value="{{ item.result.mode }}">
         <button type="submit" class="btn btn-primary">填入记作业</button>
       </form>
@@ -142,17 +162,37 @@
   {% if aggregate %}
   <div id="photo-grade-agg" class="photo-grade-view is-hidden" data-view-panel="agg" hidden>
     <article class="photo-grade-item">
-      <h3>汇总（仅成功项）</h3>
+      <h3 class="photo-grade-filename">汇总（仅成功项）</h3>
       <ul class="plain-list photo-grade-result">
         <li>对：<strong>{{ aggregate.correct }}</strong></li>
         <li>错：<strong>{{ aggregate.wrong }}</strong></li>
         <li>共：<strong>{{ aggregate.total }}</strong></li>
         <li>正确率：<strong>{{ aggregate.accuracy_str() }}</strong>（{{ "%.2f"|format(aggregate.accuracy) }}）</li>
         {% if aggregate.notes %}
-        <li>备注：{{ aggregate.notes }}</li>
+        {% set notes_text = aggregate.notes %}
+        <li class="photo-grade-analysis">
+          {% if notes_text|length > 160 %}
+          <details class="photo-grade-expand">
+            <summary>备注：<span class="expand-closed">展开全文</span><span class="expand-open">收起</span></summary>
+            <div class="photo-grade-expand-body">{{ notes_text }}</div>
+          </details>
+          {% else %}
+          备注：{{ notes_text }}
+          {% endif %}
+        </li>
         {% endif %}
         {% if aggregate.analysis %}
-        <li class="photo-grade-analysis">分析：{{ aggregate.analysis }}</li>
+        {% set analysis_text = aggregate.analysis %}
+        <li class="photo-grade-analysis">
+          {% if analysis_text|length > 160 %}
+          <details class="photo-grade-expand">
+            <summary>分析：<span class="expand-closed">展开全文</span><span class="expand-open">收起</span></summary>
+            <div class="photo-grade-expand-body">{{ analysis_text }}</div>
+          </details>
+          {% else %}
+          分析：{{ analysis_text }}
+          {% endif %}
+        </li>
         {% endif %}
       </ul>
       <form method="post" action="{{ url_for('photo_grade_to_homework') }}" class="form-actions">
@@ -160,8 +200,8 @@
         <input type="hidden" name="wrong" value="{{ aggregate.wrong }}">
         <input type="hidden" name="total" value="{{ aggregate.total }}">
         <input type="hidden" name="accuracy" value="{{ aggregate.accuracy }}">
-        <input type="hidden" name="notes" value="{{ aggregate.notes }}">
-        <input type="hidden" name="analysis" value="{{ aggregate.analysis }}">
+        <input type="hidden" name="notes" value="{{ truncate_analysis(aggregate.notes) }}">
+        <input type="hidden" name="analysis" value="{{ truncate_analysis(aggregate.analysis) }}">
         <input type="hidden" name="mode" value="{{ aggregate.mode }}">
         <button type="submit" class="btn btn-primary">汇总填入记作业</button>
       </form>

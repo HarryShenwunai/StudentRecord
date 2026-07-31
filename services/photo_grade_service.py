@@ -130,6 +130,16 @@ def truncate_analysis(text: str, limit: int = ANALYSIS_MAX_CHARS) -> str:
     return raw[: limit - 1] + "…"
 
 
+def format_vision_api_error(status_code: int, body: str) -> str:
+    """Map common vision API HTTP errors to teacher-readable Chinese."""
+    detail = (body or "").strip()
+    lowered = detail.lower()
+    if "image_url" in lowered or "expected text" in lowered:
+        return "当前模型或接口不支持图片，请在设置中改用视觉模型"
+    clipped = detail[:300] if detail else "无详情"
+    return "视觉 API 返回错误 {0}：{1}".format(status_code, clipped)
+
+
 def build_prompt(mode: str, school_grade: str = "") -> str:
     """Return the vision prompt for a normalized mode."""
     _, mode_n, _ = normalize_mode(mode)
@@ -430,12 +440,7 @@ def grade_image(
                 pass
 
     if resp.status_code >= 400:
-        detail = (resp.text or "")[:300]
-        return (
-            False,
-            "视觉 API 返回错误 {0}：{1}".format(resp.status_code, detail or "无详情"),
-            None,
-        )
+        return False, format_vision_api_error(resp.status_code, resp.text or ""), None
 
     try:
         body = resp.json()

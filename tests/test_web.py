@@ -38,7 +38,7 @@ def test_index_ok(client):
     resp = client.get("/")
     assert resp.status_code == 200
     assert "你好".encode("utf-8") in resp.data
-    assert "悦学 Joy".encode("utf-8") in resp.data
+    assert "乐学 Joy".encode("utf-8") in resp.data
     assert "教师工作台".encode("utf-8") not in resp.data
 
 
@@ -666,7 +666,7 @@ def test_unified_page_titles_and_footer(client):
         html = resp.data.decode("utf-8")
         assert title_bit in html
         assert h1 in html
-        assert "悦学 Joy · 学习档案安全保存" in html
+        assert "乐学 Joy · 学习档案安全保存" in html
         assert "本地保存" not in html
         assert 'aria-live="polite"' in html
         assert "style.css?v=" in html
@@ -720,14 +720,18 @@ def test_brand_svg_crest_replaces_seal_character(client, tmp_path):
     home = client.get("/")
     assert home.status_code == 200
     home_html = home.data.decode("utf-8")
-    assert "悦学 Joy" in home_html
-    # 墨盾 SVG logo inside the seal container; the old 「悦」 glyph is gone.
+    assert "乐学 Joy" in home_html
+    # 墨盾 SVG crest inside the seal container; no glyph-in-span seal remains.
     assert "brand-seal" in home_html
     assert '<svg class="brand-crest"' in home_html
     assert "brand-crest-shield" in home_html
+    assert "brand-crest-frame" in home_html
+    assert "brand-crest-j" in home_html
     assert "brand-crest-book" in home_html
-    assert "brand-crest-dot" in home_html
+    assert "brand-crest-spark" in home_html
+    assert "brand-crest-dot" not in home_html
     assert '>悦</span>' not in home_html
+    assert '>乐</span>' not in home_html
     # LXGW WenKai webfont dropped in favor of the modern system sans stack.
     assert "lxgw-wenkai" not in home_html
     assert "domain-students" in home_html
@@ -739,13 +743,13 @@ def test_brand_svg_crest_replaces_seal_character(client, tmp_path):
         landing = c.get("/")
         assert landing.status_code == 200
         landing_html = landing.data.decode("utf-8")
-        assert "悦学 Joy" in landing_html
+        assert "乐学 Joy" in landing_html
         assert '<svg class="brand-crest"' in landing_html
         assert "lxgw-wenkai" not in landing_html
         login = c.get("/login")
         assert login.status_code == 200
         login_html = login.data.decode("utf-8")
-        assert "悦学 Joy" in login_html
+        assert "乐学 Joy" in login_html
         assert "lxgw-wenkai" not in login_html
 
 
@@ -759,10 +763,13 @@ def test_style_css_uses_modern_display_font(client):
     )
     assert "LXGW" not in display_line
     assert "PingFang SC" in display_line or "Microsoft YaHei" in display_line
-    # SVG crest fills: shield paper-white, book indigo, dot vermillion.
+    # SVG crest: paper-white shield, indigo frame/J/book, vermillion spark.
     assert ".brand-crest-shield" in css
+    assert ".brand-crest-frame" in css
+    assert ".brand-crest-j" in css
     assert ".brand-crest-book" in css
-    assert ".brand-crest-dot" in css
+    assert ".brand-crest-spark" in css
+    assert ".brand-crest-dot" not in css
 
 
 def test_accuracy_percent_on_homework_list(client):

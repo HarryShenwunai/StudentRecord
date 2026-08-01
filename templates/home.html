@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}你好，{{ greeting }} · 学生作业与知识缺漏{% endblock %}
+{% block title %}你好，{{ greeting }} · 悦学 Joy{% endblock %}
 {% block content %}
 <section class="home-greeting" aria-label="问候">
   <h1>你好，{{ greeting }}</h1>
@@ -27,14 +27,14 @@
     <h2 class="home-cards-title">记录</h2>
     <ul class="home-card-list">
       {% if has_perm('students.read') %}
-      <li><a href="{{ url_for('students') }}"><strong>学生</strong><span>查看与维护学生名单</span></a></li>
+      <li><a class="domain-students" href="{{ url_for('students') }}"><strong>学生</strong><span>查看与维护学生名单</span></a></li>
       {% endif %}
       {% if has_perm('homework.write') %}
-      <li><a href="{{ url_for('homework') }}"><strong>记作业</strong><span>录入作业与正确率</span></a></li>
-      <li><a href="{{ url_for('photo_grade') }}"><strong>拍照判卷</strong><span>红笔卷面计数预览</span></a></li>
+      <li><a class="domain-homework" href="{{ url_for('homework') }}"><strong>记作业</strong><span>录入作业与正确率</span></a></li>
+      <li><a class="domain-homework" href="{{ url_for('photo_grade') }}"><strong>拍照判卷</strong><span>红笔卷面计数预览</span></a></li>
       {% endif %}
       {% if has_perm('defects.write') or has_perm('knowledge.write') %}
-      <li><a href="{{ url_for('defects') }}"><strong>知识缺漏</strong><span>记录缺漏与知识点</span></a></li>
+      <li><a class="domain-defects" href="{{ url_for('defects') }}"><strong>知识缺漏</strong><span>记录缺漏与知识点</span></a></li>
       {% endif %}
     </ul>
   </div>
@@ -45,13 +45,13 @@
     <h2 class="home-cards-title">查看</h2>
     <ul class="home-card-list">
       {% if has_perm('history.read') %}
-      <li><a href="{{ url_for('history') }}"><strong>学习情况</strong><span>查询历史记录</span></a></li>
+      <li><a class="domain-summary" href="{{ url_for('history') }}"><strong>学习情况</strong><span>查询历史记录</span></a></li>
       {% endif %}
       {% if can_summary %}
-      <li><a href="{{ url_for('summary') }}"><strong>学习总结</strong><span>汇总表现、正确率与趋势</span></a></li>
+      <li><a class="domain-summary" href="{{ url_for('summary') }}"><strong>学习总结</strong><span>汇总表现、正确率与趋势</span></a></li>
       {% endif %}
       {% if show_attention %}
-      <li><a href="{{ url_for('attention') }}"><strong>年级关注</strong><span>需优先干预（{{ attention_preview_count }} 人）</span></a></li>
+      <li><a class="domain-summary" href="{{ url_for('attention') }}"><strong>年级关注</strong><span>需优先干预（{{ attention_preview_count }} 人）</span></a></li>
       {% endif %}
     </ul>
   </div>
@@ -62,11 +62,11 @@
     <h2 class="home-cards-title">管理</h2>
     <ul class="home-card-list">
       {% if has_perm('users.manage') %}
-      <li><a href="{{ url_for('users') }}"><strong>用户与权限</strong><span>管理教师与家长账号</span></a></li>
-      <li><a href="{{ url_for('photo_grade_settings') }}"><strong>拍照判卷设置</strong><span>配置视觉 API</span></a></li>
+      <li><a class="domain-admin" href="{{ url_for('users') }}"><strong>用户与权限</strong><span>管理教师与家长账号</span></a></li>
+      <li><a class="domain-admin" href="{{ url_for('photo_grade_settings') }}"><strong>拍照判卷设置</strong><span>配置视觉 API</span></a></li>
       {% endif %}
       {% if has_perm('data.sync') %}
-      <li><a href="{{ url_for('data_sync') }}"><strong>数据同步</strong><span>备份与恢复学习档案</span></a></li>
+      <li><a class="domain-admin" href="{{ url_for('data_sync') }}"><strong>数据同步</strong><span>备份与恢复学习档案</span></a></li>
       {% endif %}
     </ul>
   </div>

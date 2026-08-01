@@ -3,17 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}学生作业与知识缺漏{% endblock %}</title>
+  <title>{% block title %}悦学 Joy{% endblock %}</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ static_version }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
   {% if auth_enabled and current_user %}
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="{{ url_for('index') }}">学生作业与知识缺漏</a>
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="brand-seal" aria-hidden="true">悦</span>
+        <span class="brand-text">
+          <span class="brand-name">悦学<span class="brand-joy">Joy</span></span>
+          <span class="brand-sub">作业与知识缺漏</span>
+        </span>
+      </a>
       <nav class="nav" aria-label="主导航">
         {% if nav_record %}
-        <div class="nav-group" aria-label="记录">
+        <div class="nav-group nav-group-record" aria-label="记录">
           {% if has_perm('students.read') %}
           <a href="{{ url_for('students') }}" {% if request.endpoint == 'students' or request.endpoint == 'students_import' %}class="active"{% endif %}>学生</a>
           {% endif %}
@@ -27,7 +35,7 @@
         </div>
         {% endif %}
         {% if nav_view %}
-        <div class="nav-group" aria-label="查看">
+        <div class="nav-group nav-group-view" aria-label="查看">
           {% if has_perm('history.read') %}
           <a href="{{ url_for('history') }}" {% if request.endpoint == 'history' %}class="active"{% endif %}>学习情况</a>
           {% endif %}
@@ -40,7 +48,7 @@
         </div>
         {% endif %}
         {% if nav_manage %}
-        <div class="nav-group" aria-label="管理">
+        <div class="nav-group nav-group-manage" aria-label="管理">
           {% if has_perm('users.manage') %}
           <a href="{{ url_for('users') }}" {% if request.endpoint in ('users', 'user_edit') %}class="active"{% endif %}>用户与权限</a>
           <a href="{{ url_for('photo_grade_settings') }}" {% if request.endpoint == 'photo_grade_settings' %}class="active"{% endif %}>拍照判卷设置</a>
@@ -64,7 +72,13 @@
   {% elif auth_enabled and request.endpoint == 'index' %}
   <header class="site-header site-header-light" aria-label="站点顶栏">
     <div class="wrap header-inner">
-      <a class="brand" href="{{ url_for('index') }}">学生作业与知识缺漏</a>
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="brand-seal" aria-hidden="true">悦</span>
+        <span class="brand-text">
+          <span class="brand-name">悦学<span class="brand-joy">Joy</span></span>
+          <span class="brand-sub">作业与知识缺漏</span>
+        </span>
+      </a>
       <div class="landing-auth-links">
         <a href="{{ url_for('login') }}">登录</a>
         <a class="btn btn-primary btn-sm" href="{{ url_for('register') }}">注册</a>
@@ -89,7 +103,7 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>学生作业与知识缺漏 · 账号安全登录</p>
+      <p>悦学 Joy · 学习档案安全保存</p>
     </div>
   </footer>
 </body>

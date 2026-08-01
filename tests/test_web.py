@@ -38,7 +38,7 @@ def test_index_ok(client):
     resp = client.get("/")
     assert resp.status_code == 200
     assert "你好".encode("utf-8") in resp.data
-    assert "学生作业与知识缺漏".encode("utf-8") in resp.data
+    assert "悦学 Joy".encode("utf-8") in resp.data
     assert "教师工作台".encode("utf-8") not in resp.data
 
 
@@ -666,7 +666,7 @@ def test_unified_page_titles_and_footer(client):
         html = resp.data.decode("utf-8")
         assert title_bit in html
         assert h1 in html
-        assert "学生作业与知识缺漏 · 账号安全登录" in html
+        assert "悦学 Joy · 学习档案安全保存" in html
         assert "本地保存" not in html
         assert 'aria-live="polite"' in html
         assert "style.css?v=" in html
@@ -693,6 +693,13 @@ def test_style_css_design_tokens_and_form_types(client):
         "--border:",
         "--panel-bg:",
         "--accent-soft:",
+        "#34558b",
+        "--domain-students:",
+        "--domain-homework:",
+        "--domain-defects:",
+        "--domain-summary:",
+        "--domain-admin:",
+        "--vermillion:",
         'input[type="password"]',
         'input[type="email"]',
         'input[type="number"]',
@@ -702,8 +709,33 @@ def test_style_css_design_tokens_and_form_types(client):
         "prefers-reduced-motion",
         ".form-grid-spaced",
         ".form-actions-end",
+        "@keyframes rise",
+        "brand-seal",
     ):
         assert token in css
+
+
+def test_brand_yuexue_joy_and_webfont(client, tmp_path):
+    home = client.get("/")
+    assert home.status_code == 200
+    home_html = home.data.decode("utf-8")
+    assert "悦学 Joy" in home_html
+    assert "brand-seal" in home_html
+    assert "lxgw-wenkai-screen-webfont" in home_html
+    assert "domain-students" in home_html
+
+    data_file = str(tmp_path / "landing_brand.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        landing = c.get("/")
+        assert landing.status_code == 200
+        landing_html = landing.data.decode("utf-8")
+        assert "悦学 Joy" in landing_html
+        assert "lxgw-wenkai-screen-webfont" in landing_html
+        login = c.get("/login")
+        assert login.status_code == 200
+        assert "悦学 Joy" in login.data.decode("utf-8")
 
 
 def test_accuracy_percent_on_homework_list(client):
@@ -767,4 +799,4 @@ def test_summary_shows_percent_not_raw_float(client):
     assert "50%" in html or "60%" in html or "80%" in html
     assert "0.5000" not in html
     assert "+0.0500" not in html
-    assert "#2f5d50" in html
+    assert "#34558b" in html

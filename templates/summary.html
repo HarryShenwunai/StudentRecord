@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}学习总结 · 学生作业与知识缺漏管理系统{% endblock %}
+{% block title %}学习总结 · 悦学 Joy{% endblock %}
 {% block content %}
 <section class="page-head">
   <h1>学习总结</h1>
@@ -271,8 +271,8 @@
               datasets: [{
                 label: "正确率",
                 data: series.map(function (p) { return p.accuracy; }),
-                borderColor: "#2f5d50",
-                backgroundColor: "rgba(47,93,80,0.15)",
+                borderColor: "#34558b",
+                backgroundColor: "rgba(52,85,139,0.15)",
                 tension: 0.25,
                 fill: true
               }]
@@ -297,7 +297,7 @@
               datasets: [{
                 label: "正确率",
                 data: [s.average_accuracy, c.cohort_avg_accuracy],
-                backgroundColor: ["#2f5d50", "#6b9b8a"]
+                backgroundColor: ["#34558b", "#5a5e66"]
               }]
             },
             options: {
@@ -325,7 +325,7 @@
                   dist["Improving"] || 0,
                   dist["Mastered"] || 0
                 ],
-                backgroundColor: ["#adb5bd", "#f4a261", "#2a9d8f"]
+                backgroundColor: ["#5a5e66", "#c4842d", "#2f6b4f"]
               }]
             },
             options: { responsive: true }

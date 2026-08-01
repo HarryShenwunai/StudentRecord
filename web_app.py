@@ -65,7 +65,13 @@ from services import (
 )
 from services.photo_grade_service import PhotoGradeResult
 from storage import DEFAULT_DATA_FILE, ensure_data_file, load_data
-from utils import parse_date, parse_freq, today_str
+from utils import (
+    format_accuracy_delta_pct,
+    format_accuracy_pct,
+    parse_date,
+    parse_freq,
+    today_str,
+)
 
 
 def _setup_console_encoding() -> None:
@@ -143,6 +149,12 @@ def create_app(
     app = Flask(__name__)
     app.secret_key = os.environ.get("FLASK_SECRET_KEY", "student-homework-local-dev")
 
+    style_path = os.path.join(app.static_folder or "", "style.css")
+    try:
+        app.config["STATIC_VERSION"] = str(int(os.path.getmtime(style_path)))
+    except OSError:
+        app.config["STATIC_VERSION"] = "0"
+
     path = data_path or os.environ.get("DATA_FILE") or DEFAULT_DATA_FILE
     app.config["DATA_PATH"] = path
     ensure_data_file(path)
@@ -210,6 +222,9 @@ def create_app(
             "can_summary": has_perm("summary.read"),
             "greeting_name": greeting_name(user) if user else "",
             "truncate_analysis": photo_grade_service.truncate_analysis,
+            "format_accuracy_pct": format_accuracy_pct,
+            "format_accuracy_delta_pct": format_accuracy_delta_pct,
+            "static_version": app.config.get("STATIC_VERSION", "0"),
         }
 
     def get_data() -> AppData:
@@ -256,7 +271,7 @@ def create_app(
         user = current_user()
         svc = app.config["AUTH_SERVICE"]
         if svc is None or user is None or not svc.user_has_perm(user, code):
-            flash("权限不足：需要 {0}".format(code), "error")
+            flash("权限不足", "error")
             return redirect(url_for("index"))
         return None
 
@@ -623,7 +638,7 @@ def create_app(
                 if target is None or not student_service.can_mutate_student(
                     user.role, user.id, target
                 ):
-                    flash("仅创建者或管理员可编辑该学生", "error")
+                    flash("仅创建者或管理员可删除该学生", "error")
                     return redirect(url_for("students"))
                 ok, msg = student_service.delete_student(data, stu_id)
                 if ok:
@@ -921,6 +936,9 @@ def create_app(
                 ]
                 aggregate = photo_grade_service.aggregate_results(ok_results)
                 ok_count = len(ok_results)
+                # Single success: hide redundant 分张/汇总 toggle.
+                if ok_count < 2:
+                    aggregate = None
                 if ok_count == len(results):
                     flash("识别完成，请核对后可填入记作业", "ok")
                 elif ok_count > 0:

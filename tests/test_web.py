@@ -423,7 +423,7 @@ def test_student_owner_teacher_can_edit_other_cannot(tmp_path):
             data={"action": "delete", "stu_id": "SO1"},
             follow_redirects=True,
         )
-        assert "仅创建者或管理员可编辑该学生".encode("utf-8") in del_denied.data
+        assert "仅创建者或管理员可删除该学生".encode("utf-8") in del_denied.data
         still = c.get("/students")
         assert "甲创建生".encode("utf-8") in still.data
         c.get("/logout")
@@ -649,3 +649,122 @@ def test_sync_requires_permission(tmp_path):
         denied = c.get('/sync', follow_redirects=True)
         assert denied.status_code == 200
         assert '下载备份到本机'.encode('utf-8') not in denied.data
+        assert "权限不足".encode("utf-8") in denied.data
+        assert b"data.sync" not in denied.data
+
+
+def test_unified_page_titles_and_footer(client):
+    pages = {
+        "/students": ("学生", "<h1>学生</h1>"),
+        "/homework": ("记作业", "<h1>记作业</h1>"),
+        "/history": ("学习情况", "<h1>学习情况</h1>"),
+        "/attention": ("年级关注", "<h1>年级关注</h1>"),
+    }
+    for path, (title_bit, h1) in pages.items():
+        resp = client.get(path)
+        assert resp.status_code == 200
+        html = resp.data.decode("utf-8")
+        assert title_bit in html
+        assert h1 in html
+        assert "学生作业与知识缺漏 · 账号安全登录" in html
+        assert "本地保存" not in html
+        assert 'aria-live="polite"' in html
+        assert "style.css?v=" in html
+
+
+def test_static_version_matches_css_mtime(client):
+    app = client.application
+    version = app.config.get("STATIC_VERSION")
+    assert version
+    style_path = os.path.join(app.static_folder or "", "style.css")
+    expected = str(int(os.path.getmtime(style_path)))
+    assert version == expected
+    home = client.get("/")
+    assert ("style.css?v=" + expected).encode("utf-8") in home.data
+
+
+def test_style_css_design_tokens_and_form_types(client):
+    resp = client.get("/static/style.css")
+    assert resp.status_code == 200
+    css = resp.data.decode("utf-8")
+    assert len(css) > 1000
+    for token in (
+        "--text:",
+        "--border:",
+        "--panel-bg:",
+        "--accent-soft:",
+        'input[type="password"]',
+        'input[type="email"]',
+        'input[type="number"]',
+        'input[type="url"]',
+        ":focus-visible",
+        ":disabled",
+        "prefers-reduced-motion",
+        ".form-grid-spaced",
+        ".form-actions-end",
+    ):
+        assert token in css
+
+
+def test_accuracy_percent_on_homework_list(client):
+    client.post(
+        "/students",
+        data={"action": "add", "stu_id": "S750", "name": "正确率生", "comment": ""},
+        follow_redirects=True,
+    )
+    client.post(
+        "/homework",
+        data={
+            "stu_id": "S750",
+            "date": "2026-07-15",
+            "content": "测",
+            "module_name": "测",
+            "accuracy": "0.75",
+            "performance": "",
+        },
+        follow_redirects=True,
+    )
+    page = client.get("/homework")
+    html = page.data.decode("utf-8")
+    assert ">75%<" in html or ">75%" in html
+    assert "0.7500" not in html
+
+
+def test_user_edit_password_reset_hint(client):
+    svc = client.application.config["AUTH_SERVICE"]
+    target = svc.backend.get_user_by_username(DEFAULT_ADMIN_USERNAME)
+    assert target is not None
+    resp = client.get("/users/{0}".format(target.id))
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert "填写后将立即重置该用户密码" in html
+    assert "留空则不修改" not in html
+
+
+def test_summary_shows_percent_not_raw_float(client):
+    client.post(
+        "/students",
+        data={"action": "add", "stu_id": "S751", "name": "百分比生", "comment": ""},
+        follow_redirects=True,
+    )
+    for acc, day in (("0.5", "2026-07-01"), ("0.6", "2026-07-02"), ("0.8", "2026-07-03")):
+        client.post(
+            "/homework",
+            data={
+                "stu_id": "S751",
+                "date": day,
+                "content": "测",
+                "module_name": "测",
+                "accuracy": acc,
+                "performance": "",
+            },
+            follow_redirects=True,
+        )
+    resp = client.get("/summary?name=百分比生&n=3")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert "上升" in html
+    assert "50%" in html or "60%" in html or "80%" in html
+    assert "0.5000" not in html
+    assert "+0.0500" not in html
+    assert "#2f5d50" in html

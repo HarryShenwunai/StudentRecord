@@ -116,6 +116,20 @@ def accuracy_from_counts(correct: int, wrong: int, *, decimals: int = 4) -> floa
     return round(int(correct) / total, decimals)
 
 
+def format_accuracy_pct(value: Optional[float]) -> str:
+    """Format accuracy in [0, 1] as a whole-number percent for web UI (e.g. ``75%``)."""
+    if value is None:
+        return "—"
+    return "{0}%".format(int(round(float(value) * 100)))
+
+
+def format_accuracy_delta_pct(value: Optional[float]) -> str:
+    """Format an accuracy delta as signed percentage points (e.g. ``+5%``)."""
+    if value is None:
+        return "—"
+    return "{0:+d}%".format(int(round(float(value) * 100)))
+
+
 def parse_freq(raw: str) -> Tuple[bool, Optional[int], str]:
     """Parse frequency as non-negative int. Returns (ok, value, error)."""
     ok, value, err = parse_int(raw)

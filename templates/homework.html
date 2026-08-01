@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}录入作业 · 学生作业与知识缺漏管理系统{% endblock %}
+{% block title %}记作业 · 学生作业与知识缺漏管理系统{% endblock %}
 {% block content %}
 <section class="page-head">
   <h1>记作业</h1>
@@ -68,7 +68,7 @@
     </div>
   </form>
   {% if not students %}
-  <p class="hint">尚无学生，请先到 <a href="{{ url_for('students') }}">学生管理</a> 新增。</p>
+  <p class="hint">尚无学生，请先到 <a href="{{ url_for('students') }}">学生</a> 新增。</p>
   {% endif %}
 </section>
 
@@ -92,7 +92,7 @@
           <td>{{ h.date }}</td>
           <td>{{ h.stu_id }}</td>
           <td>{{ h.module_name or "—" }}</td>
-          <td>{{ "%.2f"|format(h.accuracy) }}</td>
+          <td>{{ format_accuracy_pct(h.accuracy) }}</td>
           <td class="row-actions">
             <a class="btn btn-sm" href="{{ url_for('homework_edit', record_id=h.id) }}">编辑</a>
             <form method="post" action="{{ url_for('homework_delete', record_id=h.id) }}" class="inline-form" onsubmit="return confirm('确认删除该作业记录？');">

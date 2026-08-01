@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}学生作业与知识缺漏{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ static_version }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
   {% if auth_enabled and current_user %}
@@ -74,22 +74,22 @@
   {% endif %}
 
   <main class="wrap main {% block main_class %}{% endblock %}">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        <div class="flash-list" role="status">
+    <div class="flash-list" role="status" aria-live="polite">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
           {% for category, message in messages %}
             <p class="flash flash-{{ category }}">{{ message }}</p>
           {% endfor %}
-        </div>
-      {% endif %}
-    {% endwith %}
+        {% endif %}
+      {% endwith %}
+    </div>
 
     {% block content %}{% endblock %}
   </main>
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>学习档案本地保存 · 账号安全登录</p>
+      <p>学生作业与知识缺漏 · 账号安全登录</p>
     </div>
   </footer>
 </body>

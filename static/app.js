@@ -1,0 +1,396 @@
+/* 悦学 Joy · 共享前端交互层（无框架，服务端渲染页面通用） */
+(function () {
+  "use strict";
+
+  function ready(fn) {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", fn);
+    } else {
+      fn();
+    }
+  }
+
+  /* ——— 统一表单提交反馈：busy / 禁用重复提交 / 处理中文案 ——— */
+  var pendingEntries = [];
+
+  function restorePending() {
+    while (pendingEntries.length) {
+      var entry = pendingEntries.pop();
+      entry.buttons.forEach(function (item) {
+        item.btn.classList.remove("is-loading");
+        item.btn.removeAttribute("aria-busy");
+        item.btn.textContent = item.text;
+        item.btn.disabled = item.wasDisabled;
+      });
+      if (entry.note) {
+        entry.note.hidden = true;
+      }
+    }
+  }
+
+  function initFormLoading() {
+    document.querySelectorAll("form").forEach(function (form) {
+      if (form.hasAttribute("data-no-loading")) return;
+      form.addEventListener("submit", function (ev) {
+        if (ev.defaultPrevented) return;
+        var submitter = ev.submitter || form.querySelector('[type="submit"]');
+        if (!submitter || submitter.disabled) return;
+        var entry = { buttons: [], note: null };
+        form.querySelectorAll('[type="submit"]').forEach(function (btn) {
+          entry.buttons.push({
+            btn: btn,
+            text: btn.textContent,
+            wasDisabled: btn.disabled
+          });
+          if (btn === submitter) {
+            btn.classList.add("is-loading");
+            btn.setAttribute("aria-busy", "true");
+            if (btn.dataset.loadingText) {
+              btn.textContent = btn.dataset.loadingText;
+            }
+          }
+          btn.disabled = true;
+        });
+        if (form.dataset.loadingNote) {
+          var note = document.querySelector(form.dataset.loadingNote);
+          if (note) {
+            note.hidden = false;
+            entry.note = note;
+          }
+        }
+        pendingEntries.push(entry);
+      });
+    });
+
+    window.addEventListener("pageshow", function (ev) {
+      if (ev.persisted) {
+        restorePending();
+      }
+    });
+  }
+
+  /* ——— 文件选择预览：缩略图或文件名列表 ——— */
+  function formatSize(bytes) {
+    if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + " MB";
+    if (bytes >= 1024) return Math.round(bytes / 1024) + " KB";
+    return bytes + " B";
+  }
+
+  function initFilePreview() {
+    document
+      .querySelectorAll('input[type="file"][data-file-preview]')
+      .forEach(function (input) {
+        var mode = input.dataset.filePreview;
+        var unit = input.dataset.filePreviewUnit || "个文件";
+        var box = document.createElement("div");
+        box.className = "file-preview";
+        box.setAttribute("aria-live", "polite");
+        box.hidden = true;
+        // 部分输入框包在 <label> 里，点击预览区不应再次触发文件选择
+        box.addEventListener("click", function (ev) {
+          ev.preventDefault();
+        });
+        input.insertAdjacentElement("afterend", box);
+        var objectUrls = [];
+
+        input.addEventListener("change", function () {
+          objectUrls.forEach(function (url) {
+            URL.revokeObjectURL(url);
+          });
+          objectUrls = [];
+          box.innerHTML = "";
+          var files = Array.prototype.slice.call(input.files || []);
+          if (!files.length) {
+            box.hidden = true;
+            return;
+          }
+          var count = document.createElement("p");
+          count.className = "file-preview-count";
+          count.textContent = "已选 " + files.length + " " + unit;
+          box.appendChild(count);
+          var list = document.createElement("ul");
+          list.className = "file-preview-list";
+          files.forEach(function (file) {
+            var item = document.createElement("li");
+            item.className = "file-preview-item";
+            if (mode === "thumbs" && /^image\//.test(file.type)) {
+              var img = document.createElement("img");
+              img.className = "file-preview-thumb";
+              img.alt = "";
+              var url = URL.createObjectURL(file);
+              objectUrls.push(url);
+              img.src = url;
+              item.appendChild(img);
+            }
+            var name = document.createElement("span");
+            name.className = "file-preview-name";
+            name.textContent = file.name;
+            var size = document.createElement("span");
+            size.className = "file-preview-size";
+            size.textContent = formatSize(file.size);
+            item.appendChild(name);
+            item.appendChild(size);
+            list.appendChild(item);
+          });
+          box.appendChild(list);
+          box.hidden = false;
+        });
+      });
+  }
+
+  /* ——— 拍照判卷：分张 / 汇总标签切换（保持 aria 语义） ——— */
+  function initPhotoGradeTabs() {
+    var root = document.getElementById("photo-grade-results");
+    if (!root) return;
+    var tabs = Array.prototype.slice.call(root.querySelectorAll(".photo-grade-tab"));
+    var per = document.getElementById("photo-grade-per");
+    var agg = document.getElementById("photo-grade-agg");
+    if (!tabs.length || !per || !agg) return;
+
+    function animate(panel) {
+      panel.classList.remove("view-enter");
+      void panel.offsetWidth;
+      panel.classList.add("view-enter");
+    }
+
+    function showView(name, focusTab) {
+      var showPer = name !== "agg";
+      per.classList.toggle("is-hidden", !showPer);
+      if (showPer) {
+        per.removeAttribute("hidden");
+      } else {
+        per.setAttribute("hidden", "");
+      }
+      agg.classList.toggle("is-hidden", showPer);
+      if (showPer) {
+        agg.setAttribute("hidden", "");
+      } else {
+        agg.removeAttribute("hidden");
+      }
+      animate(showPer ? per : agg);
+      tabs.forEach(function (tab) {
+        var active = tab.getAttribute("data-view") === name;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-selected", active ? "true" : "false");
+        tab.setAttribute("tabindex", active ? "0" : "-1");
+        if (active && focusTab) {
+          tab.focus();
+        }
+      });
+    }
+
+    tabs.forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        showView(tab.getAttribute("data-view") || "per", false);
+      });
+      tab.addEventListener("keydown", function (ev) {
+        var key = ev.key;
+        var idx = tabs.indexOf(tab);
+        if (idx < 0) return;
+        var next = -1;
+        if (key === "ArrowRight" || key === "ArrowDown") {
+          next = (idx + 1) % tabs.length;
+        } else if (key === "ArrowLeft" || key === "ArrowUp") {
+          next = (idx - 1 + tabs.length) % tabs.length;
+        } else if (key === "Home") {
+          next = 0;
+        } else if (key === "End") {
+          next = tabs.length - 1;
+        } else {
+          return;
+        }
+        ev.preventDefault();
+        showView(tabs[next].getAttribute("data-view") || "per", true);
+      });
+    });
+  }
+
+  /* ——— 用户表单：角色联动家长绑定与权限默认值 ——— */
+  function initRoleForms() {
+    document.querySelectorAll("[data-role-select]").forEach(function (select) {
+      var form = select.form || document;
+      var bind = select.dataset.parentBind
+        ? document.querySelector(select.dataset.parentBind)
+        : null;
+      var defaults = null;
+      if (select.dataset.permDefaults) {
+        var defaultsEl = document.querySelector(select.dataset.permDefaults);
+        if (defaultsEl) {
+          try {
+            defaults = JSON.parse(defaultsEl.textContent || "{}");
+          } catch (e) {
+            defaults = null;
+          }
+        }
+      }
+
+      function applyRole() {
+        var role = select.value;
+        if (bind) {
+          bind.style.display = role === "parent" ? "block" : "none";
+        }
+        if (defaults) {
+          var set = {};
+          (defaults[role] || []).forEach(function (code) {
+            set[code] = true;
+          });
+          form.querySelectorAll(".perm-box").forEach(function (box) {
+            if (box.disabled) return;
+            box.checked = !!set[box.value];
+          });
+        }
+      }
+
+      select.addEventListener("change", applyRole);
+      applyRole();
+    });
+  }
+
+  /* ——— 教师通行 Key 倒计时与自动刷新 ——— */
+  function initTeacherKey() {
+    var wrap = document.querySelector("[data-teacher-key]");
+    if (!wrap) return;
+    var url = wrap.dataset.url;
+    var codeEl = wrap.querySelector("[data-key-code]");
+    var secEl = wrap.querySelector("[data-key-seconds]");
+    if (!url || !codeEl || !secEl) return;
+    var remaining = parseInt(secEl.textContent, 10) || 60;
+
+    function applyPayload(data) {
+      if (!data || !data.code) return;
+      codeEl.textContent = data.code;
+      remaining = parseInt(data.seconds_remaining, 10) || 60;
+      secEl.textContent = String(remaining);
+    }
+
+    function tick() {
+      remaining -= 1;
+      if (remaining <= 0) {
+        fetch(url, { credentials: "same-origin" })
+          .then(function (r) {
+            return r.ok ? r.json() : null;
+          })
+          .then(applyPayload)
+          .catch(function () {
+            remaining = 1;
+          });
+      } else {
+        secEl.textContent = String(remaining);
+      }
+    }
+
+    setInterval(tick, 1000);
+  }
+
+  /* ——— 学习总结图表（页面已加载 Chart.js 时启用） ——— */
+  function initSummaryCharts() {
+    var el = document.getElementById("summary-chart-data");
+    if (!el || typeof Chart === "undefined") return;
+    var payloads;
+    try {
+      payloads = JSON.parse(el.textContent || "[]");
+    } catch (e) {
+      return;
+    }
+    var pctTick = function (v) {
+      return v * 100 + "%";
+    };
+    payloads.forEach(function (s, i) {
+      var series = s.accuracy_series || [];
+      if (series.length) {
+        var lineCtx = document.getElementById("chart-line-" + i);
+        if (lineCtx) {
+          new Chart(lineCtx, {
+            type: "line",
+            data: {
+              labels: series.map(function (p) {
+                return p.date || "#" + (p.id || "");
+              }),
+              datasets: [
+                {
+                  label: "正确率",
+                  data: series.map(function (p) {
+                    return p.accuracy;
+                  }),
+                  borderColor: "#34558b",
+                  backgroundColor: "rgba(52,85,139,0.15)",
+                  tension: 0.25,
+                  fill: true
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              scales: {
+                y: { min: 0, max: 1, ticks: { callback: pctTick } }
+              }
+            }
+          });
+        }
+      }
+      var c = s.cohort || {};
+      if (
+        c.cohort_status === "ok" &&
+        s.average_accuracy != null &&
+        c.cohort_avg_accuracy != null
+      ) {
+        var barCtx = document.getElementById("chart-bar-" + i);
+        if (barCtx) {
+          new Chart(barCtx, {
+            type: "bar",
+            data: {
+              labels: ["该生均值", "年级均值"],
+              datasets: [
+                {
+                  label: "正确率",
+                  data: [s.average_accuracy, c.cohort_avg_accuracy],
+                  backgroundColor: ["#34558b", "#5a5e66"]
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              scales: {
+                y: { min: 0, max: 1, ticks: { callback: pctTick } }
+              },
+              plugins: { legend: { display: false } }
+            }
+          });
+        }
+      }
+      var dist = s.progress_distribution || {};
+      var defectCount = s.defect_count || 0;
+      if (defectCount > 0) {
+        var doughCtx = document.getElementById("chart-doughnut-" + i);
+        if (doughCtx) {
+          new Chart(doughCtx, {
+            type: "doughnut",
+            data: {
+              labels: ["未开始", "改进中", "已掌握"],
+              datasets: [
+                {
+                  data: [
+                    dist["Not started"] || 0,
+                    dist["Improving"] || 0,
+                    dist["Mastered"] || 0
+                  ],
+                  backgroundColor: ["#5a5e66", "#c4842d", "#2f6b4f"]
+                }
+              ]
+            },
+            options: { responsive: true }
+          });
+        }
+      }
+    });
+  }
+
+  ready(function () {
+    initFormLoading();
+    initFilePreview();
+    initPhotoGradeTabs();
+    initRoleForms();
+    initTeacherKey();
+    initSummaryCharts();
+  });
+})();

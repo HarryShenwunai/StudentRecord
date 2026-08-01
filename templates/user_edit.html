@@ -9,10 +9,11 @@
 <section class="panel">
   <h2>基本信息与权限</h2>
   <form method="post" class="form-grid">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="save">
     <label class="field">
       <span>角色</span>
-      <select name="role" id="edit-role">
+      <select name="role" id="edit-role" data-role-select data-parent-bind="#parent-bind-edit">
         {% for r in roles %}
         <option value="{{ r }}" {% if r == target.role %}selected{% endif %}>{{ role_labels[r] }}</option>
         {% endfor %}
@@ -64,7 +65,7 @@
     </div>
 
     <div class="span-2 actions">
-      <button type="submit" class="btn btn-primary">保存</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="正在保存…">保存</button>
       <a class="btn" href="{{ url_for('users') }}">取消</a>
     </div>
   </form>
@@ -74,6 +75,7 @@
   <h2>重置密码</h2>
   <p class="hint">填写后将立即重置该用户密码。</p>
   <form method="post" class="form-grid">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="save">
     <input type="hidden" name="role" value="{{ target.role }}">
     <input type="hidden" name="is_active" value="{{ '1' if target.is_active else '0' }}">
@@ -92,7 +94,7 @@
       <input type="password" name="confirm_password" minlength="8" autocomplete="new-password" required>
     </label>
     <div class="span-2 actions">
-      <button type="submit" class="btn btn-primary">重置密码</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="正在重置…">重置密码</button>
     </div>
   </form>
 </section>
@@ -102,6 +104,7 @@
   <h2>危险操作</h2>
   <p class="hint">删除账号不可恢复。不能删除最后一位有效管理员。</p>
   <form method="post" onsubmit="return confirm('确认删除用户 {{ target.username }}？此操作不可恢复。');">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="delete">
     <button type="submit" class="btn btn-danger">删除账号</button>
   </form>
@@ -111,16 +114,4 @@
   <p class="hint">不能删除当前登录账号。如需修改自己的密码，请前往 <a href="{{ url_for('account') }}">我的账号</a>。</p>
 </section>
 {% endif %}
-
-<script>
-(function () {
-  var roleSelect = document.getElementById("edit-role");
-  var parentBind = document.getElementById("parent-bind-edit");
-  function sync() {
-    parentBind.style.display = roleSelect.value === "parent" ? "block" : "none";
-  }
-  roleSelect.addEventListener("change", sync);
-  sync();
-})();
-</script>
 {% endblock %}

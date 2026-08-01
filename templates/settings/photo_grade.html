@@ -16,6 +16,7 @@
 
 <section class="panel">
   <form method="post" class="form-grid" autocomplete="off">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <div class="form-field span-2">
       <div class="field-label-row">
         <label for="pg-api-base">API Base URL <em>*</em></label>
@@ -82,7 +83,7 @@
       >
     </div>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary">保存设置</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="正在保存…">保存设置</button>
       <a class="btn" href="{{ url_for('photo_grade') }}">前往拍照判卷</a>
     </div>
   </form>

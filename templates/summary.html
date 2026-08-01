@@ -29,7 +29,7 @@
       <input type="number" name="n" min="2" max="20" value="{{ n }}" placeholder="默认 3">
     </label>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary">生成总结</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="正在生成…">生成总结</button>
       {% if name and can_export %}
       <a class="btn" href="{{ url_for('summary_export', name=name, knowledge=knowledge, date_from=date_from, date_to=date_to, fmt='txt') }}">导出 TXT</a>
       <a class="btn" href="{{ url_for('summary_export', name=name, knowledge=knowledge, date_from=date_from, date_to=date_to, fmt='csv') }}">导出 CSV</a>
@@ -252,89 +252,7 @@
   {% endfor %}
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script id="summary-chart-data" type="application/json">{{ summaries_json|safe }}</script>
-  <script>
-  (function () {
-    var el = document.getElementById("summary-chart-data");
-    if (!el || typeof Chart === "undefined") return;
-    var payloads;
-    try { payloads = JSON.parse(el.textContent || "[]"); } catch (e) { return; }
-    payloads.forEach(function (s, i) {
-      var series = s.accuracy_series || [];
-      if (series.length) {
-        var lineCtx = document.getElementById("chart-line-" + i);
-        if (lineCtx) {
-          new Chart(lineCtx, {
-            type: "line",
-            data: {
-              labels: series.map(function (p) { return p.date || ("#" + (p.id || "")); }),
-              datasets: [{
-                label: "正确率",
-                data: series.map(function (p) { return p.accuracy; }),
-                borderColor: "#34558b",
-                backgroundColor: "rgba(52,85,139,0.15)",
-                tension: 0.25,
-                fill: true
-              }]
-            },
-            options: {
-              responsive: true,
-              scales: {
-                y: { min: 0, max: 1, ticks: { callback: function (v) { return (v * 100) + "%"; } } }
-              }
-            }
-          });
-        }
-      }
-      var c = s.cohort || {};
-      if (c.cohort_status === "ok" && s.average_accuracy != null && c.cohort_avg_accuracy != null) {
-        var barCtx = document.getElementById("chart-bar-" + i);
-        if (barCtx) {
-          new Chart(barCtx, {
-            type: "bar",
-            data: {
-              labels: ["该生均值", "年级均值"],
-              datasets: [{
-                label: "正确率",
-                data: [s.average_accuracy, c.cohort_avg_accuracy],
-                backgroundColor: ["#34558b", "#5a5e66"]
-              }]
-            },
-            options: {
-              responsive: true,
-              scales: {
-                y: { min: 0, max: 1, ticks: { callback: function (v) { return (v * 100) + "%"; } } }
-              },
-              plugins: { legend: { display: false } }
-            }
-          });
-        }
-      }
-      var dist = s.progress_distribution || {};
-      var defectCount = s.defect_count || 0;
-      if (defectCount > 0) {
-        var doughCtx = document.getElementById("chart-doughnut-" + i);
-        if (doughCtx) {
-          new Chart(doughCtx, {
-            type: "doughnut",
-            data: {
-              labels: ["未开始", "改进中", "已掌握"],
-              datasets: [{
-                data: [
-                  dist["Not started"] || 0,
-                  dist["Improving"] || 0,
-                  dist["Mastered"] || 0
-                ],
-                backgroundColor: ["#5a5e66", "#c4842d", "#2f6b4f"]
-              }]
-            },
-            options: { responsive: true }
-          });
-        }
-      }
-    });
-  })();
-  </script>
+  <script id="summary-chart-data" type="application/json">{{ summaries_chart|tojson }}</script>
 {% elif searched %}
   <p class="empty">无总结结果。</p>
 {% endif %}

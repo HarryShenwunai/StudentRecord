@@ -397,3 +397,164 @@ def test_health_ok_without_database(tmp_path):
     resp = client.get("/health")
     assert resp.status_code == 200
     assert resp.get_json()["status"] == "ok"
+
+
+def _csrf_from(html: str) -> str:
+    import re
+
+    match = re.search(r'name="_csrf_token" value="([^"]+)"', html)
+    assert match, "csrf token hidden input missing"
+    return match.group(1)
+
+
+def _csrf_app(tmp_path, name="csrf.json"):
+    data_file = str(tmp_path / name)
+    app = create_app(data_path=data_file, database_url="memory://")
+    # Keep TESTING False so the before_request CSRF guard stays active.
+    app.config["CSRF_ENABLED"] = True
+    return app
+
+
+def test_csrf_login_rejected_without_token(tmp_path):
+    app = _csrf_app(tmp_path)
+    with app.test_client() as c:
+        page = c.get("/login")
+        assert page.status_code == 200
+        token = _csrf_from(page.data.decode("utf-8"))
+
+        bad = c.post(
+            "/login",
+            data={"username": DEFAULT_ADMIN_USERNAME, "password": DEFAULT_ADMIN_PASSWORD},
+            follow_redirects=True,
+        )
+        assert bad.status_code == 200
+        assert "安全校验失败，请刷新页面后重试".encode("utf-8") in bad.data
+        # Still logged out: landing page, no greeting.
+        assert "教师注册".encode("utf-8") in bad.data
+        assert "你好".encode("utf-8") not in bad.data
+
+        good = c.post(
+            "/login",
+            data={
+                "username": DEFAULT_ADMIN_USERNAME,
+                "password": DEFAULT_ADMIN_PASSWORD,
+                "_csrf_token": token,
+            },
+            follow_redirects=True,
+        )
+        assert good.status_code == 200
+        assert "你好".encode("utf-8") in good.data
+
+
+def test_csrf_login_accepts_header_token(tmp_path):
+    app = _csrf_app(tmp_path, "csrf_header.json")
+    with app.test_client() as c:
+        token = _csrf_from(c.get("/login").data.decode("utf-8"))
+        resp = c.post(
+            "/login",
+            data={"username": DEFAULT_ADMIN_USERNAME, "password": DEFAULT_ADMIN_PASSWORD},
+            headers={"X-CSRF-Token": token},
+            follow_redirects=True,
+        )
+        assert resp.status_code == 200
+        assert "你好".encode("utf-8") in resp.data
+
+
+def test_csrf_protects_mutating_routes_when_authenticated(tmp_path):
+    app = _csrf_app(tmp_path, "csrf_students.json")
+    with app.test_client() as c:
+        token = _csrf_from(c.get("/login").data.decode("utf-8"))
+        c.post(
+            "/login",
+            data={
+                "username": DEFAULT_ADMIN_USERNAME,
+                "password": DEFAULT_ADMIN_PASSWORD,
+                "_csrf_token": token,
+            },
+            follow_redirects=True,
+        )
+        blocked = c.post(
+            "/students",
+            data={"action": "add", "stu_id": "CSRF1", "name": "幻影生", "comment": ""},
+            follow_redirects=True,
+        )
+        assert "安全校验失败，请刷新页面后重试".encode("utf-8") in blocked.data
+        listed = c.get("/students")
+        assert "幻影生".encode("utf-8") not in listed.data
+        # Login calls session.clear(), so re-read the fresh post-login token.
+        fresh = _csrf_from(listed.data.decode("utf-8"))
+
+        allowed = c.post(
+            "/students",
+            data={
+                "action": "add",
+                "stu_id": "CSRF1",
+                "name": "幻影生",
+                "comment": "",
+                "_csrf_token": fresh,
+            },
+            follow_redirects=True,
+        )
+        assert "已新增学生".encode("utf-8") in allowed.data
+
+
+def test_csrf_logout_requires_token(tmp_path):
+    app = _csrf_app(tmp_path, "csrf_logout.json")
+    with app.test_client() as c:
+        token = _csrf_from(c.get("/login").data.decode("utf-8"))
+        c.post(
+            "/login",
+            data={
+                "username": DEFAULT_ADMIN_USERNAME,
+                "password": DEFAULT_ADMIN_PASSWORD,
+                "_csrf_token": token,
+            },
+            follow_redirects=True,
+        )
+        blocked = c.post("/logout", follow_redirects=True)
+        assert "安全校验失败，请刷新页面后重试".encode("utf-8") in blocked.data
+        home = c.get("/")
+        assert "你好".encode("utf-8") in home.data
+        # Login calls session.clear(); the logout form carries a fresh token.
+        fresh = _csrf_from(home.data.decode("utf-8"))
+
+        done = c.post("/logout", data={"_csrf_token": fresh}, follow_redirects=True)
+        assert "已登出".encode("utf-8") in done.data
+
+
+def test_csrf_skipped_under_testing_config(client):
+    # TESTING apps bypass the guard so view tests can drive POSTs directly.
+    _login(client)
+    resp = client.post(
+        "/students",
+        data={"action": "add", "stu_id": "NOC1", "name": "免检生", "comment": ""},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "已新增学生".encode("utf-8") in resp.data
+
+
+def test_secret_key_ephemeral_when_env_missing(tmp_path, monkeypatch):
+    monkeypatch.delenv("FLASK_SECRET_KEY", raising=False)
+    app1 = create_app(data_path=str(tmp_path / "k1.json"), database_url="memory://")
+    app2 = create_app(data_path=str(tmp_path / "k2.json"), database_url="memory://")
+    assert app1.secret_key and app2.secret_key
+    # No shared hardcoded fallback; each boot gets its own random key.
+    assert app1.secret_key != "student-homework-local-dev"
+    assert app1.secret_key != app2.secret_key
+
+
+def test_secret_key_from_env(tmp_path, monkeypatch):
+    monkeypatch.setenv("FLASK_SECRET_KEY", "fixed-test-secret")
+    app = create_app(data_path=str(tmp_path / "k3.json"), database_url="memory://")
+    assert app.secret_key == "fixed-test-secret"
+
+
+def test_seed_admin_password_env_override(backend, monkeypatch):
+    monkeypatch.setenv("SEED_ADMIN_PASSWORD", "SeedPass99")
+    svc = AuthService(backend)
+    svc.ensure_seed_admin()
+    ok, _, user = svc.authenticate(DEFAULT_ADMIN_USERNAME, "SeedPass99")
+    assert ok and user is not None
+    ok_default, _, _ = svc.authenticate(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD)
+    assert not ok_default

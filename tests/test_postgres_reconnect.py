@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from typing import Any, List, Optional
 from unittest.mock import MagicMock
 
@@ -73,6 +74,7 @@ def _make_backend(
     backend = object.__new__(PostgresBackend)
     backend._psycopg = _FakePsycopg()
     backend._url = "postgresql://fake/db"
+    backend._lock = threading.RLock()
     backend._conn = initial if initial is not None else _FakeConn()
     connect_calls: List[dict] = []
     backend._connect_calls = connect_calls  # type: ignore[attr-defined]

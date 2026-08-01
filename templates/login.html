@@ -9,6 +9,7 @@
     <h1 class="login-title">登录</h1>
     <p class="login-lead">使用邮箱或用户名与密码登录。教师自助注册时才需要管理员提供的通行 Key。</p>
     <form method="post" class="login-form" autocomplete="on">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
       <label class="field">
         <span>邮箱或用户名</span>
@@ -21,7 +22,7 @@
         <input type="password" name="password" required minlength="8" maxlength="128"
                autocomplete="current-password" placeholder="至少 8 位，含字母和数字">
       </label>
-      <button type="submit" class="btn btn-primary login-submit">登录</button>
+      <button type="submit" class="btn btn-primary login-submit" data-loading-text="正在登录…">登录</button>
     </form>
     <p class="auth-switch">教师注册？<a href="{{ url_for('register') }}">用邮箱注册</a>（需要通行 Key）</p>
   </div>

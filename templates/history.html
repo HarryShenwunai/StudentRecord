@@ -61,6 +61,7 @@
             <td class="row-actions">
               <a class="btn btn-sm" href="{{ url_for('homework_edit', record_id=h.id) }}">编辑</a>
               <form method="post" action="{{ url_for('homework_delete', record_id=h.id) }}" class="inline-form" onsubmit="return confirm('确认删除该作业记录？');">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="next" value="{{ request.full_path }}">
                 <button type="submit" class="btn btn-sm btn-danger">删除</button>
               </form>
@@ -101,6 +102,7 @@
             <td class="row-actions">
               <a class="btn btn-sm" href="{{ url_for('defect_edit', record_id=d.id) }}">编辑</a>
               <form method="post" action="{{ url_for('defect_delete', record_id=d.id) }}" class="inline-form" onsubmit="return confirm('确认删除该缺漏记录？');">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="next" value="{{ request.full_path }}">
                 <button type="submit" class="btn btn-sm btn-danger">删除</button>
               </form>

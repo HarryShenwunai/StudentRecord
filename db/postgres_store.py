@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import os
+import threading
 from typing import Any, Callable, List, Optional, Sequence, TypeVar
 
 from db.base import UserRecord
@@ -23,16 +24,29 @@ _T = TypeVar("_T")
 
 
 def _db_op(method: Callable[..., _T]) -> Callable[..., _T]:
-    """Ensure a live connection; retry once on OperationalError."""
+    """Ensure a live connection; retry once on OperationalError.
+
+    Holds the backend lock for the whole operation: the single shared
+    connection (and its transaction) must never be used concurrently by
+    the gthread worker threads. Non-operational failures roll back so a
+    half-finished multi-statement write cannot poison later commits.
+    """
 
     @functools.wraps(method)
     def wrapper(self: "PostgresBackend", *args: Any, **kwargs: Any) -> _T:
-        self._ensure_conn()
-        try:
-            return method(self, *args, **kwargs)
-        except self._psycopg.OperationalError:
-            self._ensure_conn(force=True)
-            return method(self, *args, **kwargs)
+        with self._lock:
+            self._ensure_conn()
+            try:
+                return method(self, *args, **kwargs)
+            except self._psycopg.OperationalError:
+                self._ensure_conn(force=True)
+                return method(self, *args, **kwargs)
+            except Exception:
+                try:
+                    self._conn.rollback()
+                except Exception:
+                    pass
+                raise
 
     return wrapper
 
@@ -49,6 +63,9 @@ class PostgresBackend:
             ) from exc
         self._psycopg = psycopg
         self._url = database_url
+        # Guards the shared connection across gthread threads (RLock because
+        # public methods call each other, e.g. create_user → get_user_by_id).
+        self._lock = threading.RLock()
         # Short connect timeout so Railway boot fails fast into degraded mode
         # instead of hanging past the healthcheck window.
         self._conn = self._connect()

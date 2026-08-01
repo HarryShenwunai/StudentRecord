@@ -24,7 +24,8 @@
 
 <section class="panel">
   <h2>上传试卷</h2>
-  <form method="post" action="{{ url_for('photo_grade') }}" enctype="multipart/form-data" class="form-grid">
+  <form method="post" action="{{ url_for('photo_grade') }}" enctype="multipart/form-data" class="form-grid" data-loading-note="#pg-loading-note">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <div class="form-field">
       <div class="field-label-row">
         <label for="pg-mode">功能</label>
@@ -73,15 +74,16 @@
           </div>
         </details>
       </div>
-      <input id="pg-images" type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" multiple required>
+      <input id="pg-images" type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" multiple required data-file-preview="thumbs" data-file-preview-unit="张">
       <span class="hint">可多选；红笔勾叉需清晰。</span>
     </div>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary" {% if not config_ready %}disabled aria-describedby="pg-disabled-hint"{% endif %}>开始识别</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="正在识别，请稍候…" {% if not config_ready %}disabled aria-describedby="pg-disabled-hint"{% endif %}>开始识别</button>
       {% if not config_ready %}
       <span id="pg-disabled-hint" class="hint">请先完成视觉 API 配置后再识别。</span>
       {% endif %}
     </div>
+    <p class="form-loading-note span-2" id="pg-loading-note" role="status" hidden>正在逐张识别，多张图片可能需要 1–2 分钟，请保持页面打开。</p>
   </form>
 </section>
 
@@ -145,6 +147,7 @@
         {% endif %}
       </ul>
       <form method="post" action="{{ url_for('photo_grade_to_homework') }}" class="form-actions">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="correct" value="{{ item.result.correct }}">
         <input type="hidden" name="wrong" value="{{ item.result.wrong }}">
         <input type="hidden" name="total" value="{{ item.result.total }}">
@@ -152,7 +155,7 @@
         <input type="hidden" name="notes" value="{{ item.result.notes }}">
         <input type="hidden" name="analysis" value="{{ item.result.analysis }}">
         <input type="hidden" name="mode" value="{{ item.result.mode }}">
-        <button type="submit" class="btn btn-primary">填入记作业</button>
+        <button type="submit" class="btn btn-primary" data-loading-text="正在填入…">填入记作业</button>
       </form>
       {% else %}
       <p class="flash flash-error">{{ item.error or "识别失败" }}</p>
@@ -198,6 +201,7 @@
         {% endif %}
       </ul>
       <form method="post" action="{{ url_for('photo_grade_to_homework') }}" class="form-actions">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="correct" value="{{ aggregate.correct }}">
         <input type="hidden" name="wrong" value="{{ aggregate.wrong }}">
         <input type="hidden" name="total" value="{{ aggregate.total }}">
@@ -205,73 +209,11 @@
         <input type="hidden" name="notes" value="{{ aggregate.notes }}">
         <input type="hidden" name="analysis" value="{{ aggregate.analysis }}">
         <input type="hidden" name="mode" value="{{ aggregate.mode }}">
-        <button type="submit" class="btn btn-primary">汇总填入记作业</button>
+        <button type="submit" class="btn btn-primary" data-loading-text="正在填入…">汇总填入记作业</button>
       </form>
     </article>
   </div>
   {% endif %}
 </section>
-{% if aggregate %}
-<script>
-(function () {
-  var root = document.getElementById("photo-grade-results");
-  if (!root) return;
-  var tabs = Array.prototype.slice.call(root.querySelectorAll(".photo-grade-tab"));
-  var per = document.getElementById("photo-grade-per");
-  var agg = document.getElementById("photo-grade-agg");
-  if (!tabs.length || !per || !agg) return;
-
-  function showView(name, focusTab) {
-    var showPer = name !== "agg";
-    per.classList.toggle("is-hidden", !showPer);
-    if (showPer) {
-      per.removeAttribute("hidden");
-    } else {
-      per.setAttribute("hidden", "");
-    }
-    agg.classList.toggle("is-hidden", showPer);
-    if (showPer) {
-      agg.setAttribute("hidden", "");
-    } else {
-      agg.removeAttribute("hidden");
-    }
-    tabs.forEach(function (tab) {
-      var active = tab.getAttribute("data-view") === name;
-      tab.classList.toggle("is-active", active);
-      tab.setAttribute("aria-selected", active ? "true" : "false");
-      tab.setAttribute("tabindex", active ? "0" : "-1");
-      if (active && focusTab) {
-        tab.focus();
-      }
-    });
-  }
-
-  tabs.forEach(function (tab) {
-    tab.addEventListener("click", function () {
-      showView(tab.getAttribute("data-view") || "per", false);
-    });
-    tab.addEventListener("keydown", function (ev) {
-      var key = ev.key;
-      var idx = tabs.indexOf(tab);
-      if (idx < 0) return;
-      var next = -1;
-      if (key === "ArrowRight" || key === "ArrowDown") {
-        next = (idx + 1) % tabs.length;
-      } else if (key === "ArrowLeft" || key === "ArrowUp") {
-        next = (idx - 1 + tabs.length) % tabs.length;
-      } else if (key === "Home") {
-        next = 0;
-      } else if (key === "End") {
-        next = tabs.length - 1;
-      } else {
-        return;
-      }
-      ev.preventDefault();
-      showView(tabs[next].getAttribute("data-view") || "per", true);
-    });
-  });
-})();
-</script>
-{% endif %}
 {% endif %}
 {% endblock %}

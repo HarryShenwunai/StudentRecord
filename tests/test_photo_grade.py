@@ -290,7 +290,27 @@ def test_photo_grade_web_multi_upload_mocked(client, monkeypatch):
     assert 'aria-labelledby="photo-grade-tab-per"' in html
     assert 'aria-labelledby="photo-grade-tab-agg"' in html
     assert 'tabindex="0"' in html
-    assert "ArrowRight" in html or "keydown" in html
+    # Tab keyboard navigation moved from inline <script> to shared app.js.
+    assert "ArrowRight" not in html
+    js = client.get("/static/app.js")
+    assert js.status_code == 200
+    js_body = js.data.decode("utf-8")
+    assert "photo-grade-tab" in js_body
+    assert "ArrowRight" in js_body and "keydown" in js_body
+
+
+def test_photo_grade_form_loading_preview_and_csrf_hooks(client):
+    resp = client.get("/photo-grade")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    # Upload form carries the shared-JS hooks: file thumbs preview,
+    # busy-state button copy, long-operation note, and CSRF hidden input.
+    assert 'data-file-preview="thumbs"' in html
+    assert 'data-file-preview-unit="张"' in html
+    assert 'data-loading-text="正在识别，请稍候…"' in html
+    assert 'data-loading-note="#pg-loading-note"' in html
+    assert 'id="pg-loading-note"' in html
+    assert 'name="_csrf_token"' in html
 
 
 def test_photo_grade_wall_budget_skips_remaining(client, monkeypatch):

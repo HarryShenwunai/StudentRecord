@@ -8,16 +8,17 @@
 
 <section class="panel">
   <form method="post" enctype="multipart/form-data" class="form-grid">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <label class="span-2">
       <span>粘贴导入内容</span>
       <textarea name="import_text" rows="10" placeholder="S001,Alice,备注,三年级,2015-03-01,女&#10;S002,Bob">{{ import_text }}</textarea>
     </label>
     <label class="span-2">
       <span>或上传文件</span>
-      <input type="file" name="import_file" accept=".csv,.txt,text/csv,text/plain">
+      <input type="file" name="import_file" accept=".csv,.txt,text/csv,text/plain" data-file-preview="names">
     </label>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary">开始导入</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="正在导入…">开始导入</button>
       <a class="btn" href="{{ url_for('students') }}">返回学生</a>
     </div>
   </form>

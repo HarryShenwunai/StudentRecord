@@ -312,7 +312,7 @@ def test_greeting_name_fallback(auth):
 def test_web_login_and_students(client):
     resp = _login(client)
     assert resp.status_code == 200
-    assert "悦学 Joy".encode("utf-8") in resp.data
+    assert "乐学 Joy".encode("utf-8") in resp.data
     assert "你好".encode("utf-8") in resp.data
     resp = client.post(
         "/students",

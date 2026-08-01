@@ -1,4 +1,4 @@
-/* 悦学 Joy · 墨白多元 */
+/* 乐学 Joy · 墨白多元 */
 :root {
   /* 纸白 / 墨黑 / 灰阶 */
   --bg: #faf9f5;
@@ -185,30 +185,43 @@ a:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.85rem;
-  height: 1.85rem;
+  width: 2rem;
+  height: 2rem;
   flex-shrink: 0;
-  background: var(--ink);
+  background: #141212;
   color: #fffefa;
   border-radius: 4px;
 }
 
 .brand-crest {
   display: block;
-  width: 1.2rem;
-  height: 1.2rem;
+  width: 1.3rem;
+  height: 1.3rem;
 }
 
 .brand-crest-shield {
   fill: #fffefa;
 }
 
+.brand-crest-frame {
+  fill: none;
+  stroke: var(--indigo);
+  stroke-width: 0.7;
+}
+
+.brand-crest-j {
+  fill: none;
+  stroke: var(--indigo);
+  stroke-width: 1.9;
+  stroke-linecap: square;
+}
+
 .brand-crest-book {
   fill: var(--indigo);
 }
 
-.brand-crest-dot {
-  fill: var(--vermillion);
+.brand-crest-spark {
+  fill: #c0392b;
 }
 
 .brand-text {

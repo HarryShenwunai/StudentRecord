@@ -10,6 +10,7 @@
 <section class="panel">
   <h2>新增学生</h2>
   <form method="post" class="form-grid" novalidate>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="add">
     <label>
       <span>学号 <em>*</em></span>
@@ -46,7 +47,7 @@
       <input type="text" name="comment" placeholder="可空" value="{{ form_values.get('comment', '') }}">
     </label>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary">新增学生</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="正在保存…">新增学生</button>
     </div>
   </form>
 </section>
@@ -56,6 +57,7 @@
 <section class="panel">
   <h2>编辑学生（学号不可改）</h2>
   <form method="post" class="form-grid" novalidate>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="edit">
     <input type="hidden" name="stu_id" value="{{ edit_values.stu_id }}">
     <label>
@@ -93,7 +95,7 @@
       <input type="text" name="comment" placeholder="可空" value="{{ edit_values.get('comment', '') }}">
     </label>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary">保存修改</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="正在保存…">保存修改</button>
       <a class="btn" href="{{ url_for('students', q=keyword or none) }}">取消</a>
     </div>
   </form>
@@ -143,6 +145,7 @@
             {% if s.id in editable_ids %}
             <a class="btn btn-sm" href="{{ url_for('students', q=keyword or none, edit=s.id) }}">编辑</a>
             <form method="post" class="inline-form" onsubmit="return confirm('确认删除学生 {{ s.name }}？将同时删除其作业与缺漏记录。');">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="action" value="delete">
               <input type="hidden" name="stu_id" value="{{ s.id }}">
               <button type="submit" class="btn btn-sm btn-danger">删除</button>

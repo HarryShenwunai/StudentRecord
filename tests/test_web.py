@@ -670,6 +670,7 @@ def test_unified_page_titles_and_footer(client):
         assert "本地保存" not in html
         assert 'aria-live="polite"' in html
         assert "style.css?v=" in html
+        assert "app.js?v=" in html
 
 
 def test_static_version_matches_css_mtime(client):
@@ -715,13 +716,20 @@ def test_style_css_design_tokens_and_form_types(client):
         assert token in css
 
 
-def test_brand_yuexue_joy_and_webfont(client, tmp_path):
+def test_brand_svg_crest_replaces_seal_character(client, tmp_path):
     home = client.get("/")
     assert home.status_code == 200
     home_html = home.data.decode("utf-8")
     assert "悦学 Joy" in home_html
+    # 墨盾 SVG logo inside the seal container; the old 「悦」 glyph is gone.
     assert "brand-seal" in home_html
-    assert "lxgw-wenkai-screen-webfont" in home_html
+    assert '<svg class="brand-crest"' in home_html
+    assert "brand-crest-shield" in home_html
+    assert "brand-crest-book" in home_html
+    assert "brand-crest-dot" in home_html
+    assert '>悦</span>' not in home_html
+    # LXGW WenKai webfont dropped in favor of the modern system sans stack.
+    assert "lxgw-wenkai" not in home_html
     assert "domain-students" in home_html
 
     data_file = str(tmp_path / "landing_brand.json")
@@ -732,10 +740,29 @@ def test_brand_yuexue_joy_and_webfont(client, tmp_path):
         assert landing.status_code == 200
         landing_html = landing.data.decode("utf-8")
         assert "悦学 Joy" in landing_html
-        assert "lxgw-wenkai-screen-webfont" in landing_html
+        assert '<svg class="brand-crest"' in landing_html
+        assert "lxgw-wenkai" not in landing_html
         login = c.get("/login")
         assert login.status_code == 200
-        assert "悦学 Joy" in login.data.decode("utf-8")
+        login_html = login.data.decode("utf-8")
+        assert "悦学 Joy" in login_html
+        assert "lxgw-wenkai" not in login_html
+
+
+def test_style_css_uses_modern_display_font(client):
+    resp = client.get("/static/style.css")
+    assert resp.status_code == 200
+    css = resp.data.decode("utf-8")
+    assert "--font-display:" in css
+    display_line = next(
+        line for line in css.splitlines() if line.strip().startswith("--font-display:")
+    )
+    assert "LXGW" not in display_line
+    assert "PingFang SC" in display_line or "Microsoft YaHei" in display_line
+    # SVG crest fills: shield paper-white, book indigo, dot vermillion.
+    assert ".brand-crest-shield" in css
+    assert ".brand-crest-book" in css
+    assert ".brand-crest-dot" in css
 
 
 def test_accuracy_percent_on_homework_list(client):
@@ -799,4 +826,155 @@ def test_summary_shows_percent_not_raw_float(client):
     assert "50%" in html or "60%" in html or "80%" in html
     assert "0.5000" not in html
     assert "+0.0500" not in html
-    assert "#34558b" in html
+    # Chart config (incl. #34558b series color) lives in shared app.js now.
+    assert 'id="summary-chart-data"' in html
+    js = client.get("/static/app.js")
+    assert js.status_code == 200
+    assert "#34558b" in js.data.decode("utf-8")
+
+
+def test_shared_app_js_served_and_included(client, tmp_path):
+    version = client.application.config["STATIC_VERSION"]
+    js = client.get("/static/app.js")
+    assert js.status_code == 200
+    body = js.data.decode("utf-8")
+    for marker in (
+        "initFormLoading",
+        "initFilePreview",
+        "initPhotoGradeTabs",
+        "initSummaryCharts",
+        "loadingText",
+        "aria-busy",
+    ):
+        assert marker in body
+
+    home = client.get("/")
+    assert ('app.js?v={0}'.format(version)).encode("utf-8") in home.data
+    assert b"defer" in home.data
+
+    data_file = str(tmp_path / "landing_appjs.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        landing = c.get("/")
+        assert landing.status_code == 200
+        assert "app.js?v=".encode("utf-8") in landing.data
+
+
+def test_summary_chart_data_json_xss_safe(client):
+    import json
+    import re
+
+    payload = '</script><script>alert(document.cookie)</script>'
+    client.post(
+        "/students",
+        data={"action": "add", "stu_id": "XSS1", "name": "注入生", "comment": ""},
+        follow_redirects=True,
+    )
+    client.post(
+        "/homework",
+        data={
+            "stu_id": "XSS1",
+            "date": "2026-07-20",
+            "content": payload,
+            "module_name": "注入模块",
+            "accuracy": "0.6",
+            "performance": "",
+        },
+        follow_redirects=True,
+    )
+    resp = client.get("/summary?name=注入生")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    # Raw payload must not survive anywhere: Jinja escapes HTML output and
+    # tojson escapes <, >, & inside the JSON script blob.
+    assert payload not in html
+    match = re.search(
+        r'<script id="summary-chart-data" type="application/json">(.*?)</script>',
+        html,
+        re.S,
+    )
+    assert match, "summary chart data script tag missing"
+    blob = match.group(1)
+    assert "<" not in blob and "</" not in blob
+    data = json.loads(blob)
+    assert data[0]["accuracy_series"][0]["content"] == payload
+
+
+def test_parent_home_stats_scoped_to_linked_students(client):
+    import re
+
+    for stu_id, name in (("PA1", "绑定生"), ("PB2", "别家娃")):
+        client.post(
+            "/students",
+            data={"action": "add", "stu_id": stu_id, "name": name, "comment": ""},
+            follow_redirects=True,
+        )
+        client.post(
+            "/homework",
+            data={
+                "stu_id": stu_id,
+                "date": "2026-07-21",
+                "content": "测",
+                "module_name": "模块{0}".format(stu_id),
+                "accuracy": "0.8",
+                "performance": "",
+            },
+            follow_redirects=True,
+        )
+    client.post(
+        "/defects",
+        data={
+            "action": "add_defect",
+            "stu_id": "PB2",
+            "module_name": "模块PB2",
+            "reason": "概念不清",
+            "freq": "1",
+            "suggestion": "",
+            "progress": "Not started",
+        },
+        follow_redirects=True,
+    )
+
+    # Admin still sees global counts: 2 students, 2 homeworks, 1 defect.
+    admin_home = client.get("/")
+    admin_nums = re.findall(
+        r'<span class="stat-num">(\d+)</span>', admin_home.data.decode("utf-8")
+    )
+    assert admin_nums == ["2", "2", "1"]
+
+    svc = client.application.config["AUTH_SERVICE"]
+    ok, _, msg = svc.create_user(
+        "parent_stats", "Parent123", "parent", linked_student_ids=["PA1"]
+    )
+    assert ok, msg
+    client.get("/logout")
+    login = client.post(
+        "/login",
+        data={"username": "parent_stats", "password": "Parent123"},
+        follow_redirects=True,
+    )
+    assert login.status_code == 200
+    home = client.get("/")
+    assert home.status_code == 200
+    nums = re.findall(
+        r'<span class="stat-num">(\d+)</span>', home.data.decode("utf-8")
+    )
+    # Parent must never see global totals: only linked student's data.
+    assert nums == ["1", "1", "0"]
+
+
+def test_csrf_token_rendered_in_mutating_forms(client, tmp_path):
+    for path in ("/", "/students", "/homework", "/defects", "/account", "/sync"):
+        resp = client.get(path)
+        assert resp.status_code == 200
+        assert 'name="_csrf_token"'.encode("utf-8") in resp.data, path
+
+    data_file = str(tmp_path / "csrf_render.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        for path in ("/login", "/register"):
+            resp = c.get(path)
+            assert resp.status_code == 200
+            assert 'name="_csrf_token"'.encode("utf-8") in resp.data, path

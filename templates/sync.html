@@ -16,12 +16,13 @@
   </div>
   <form method="post" enctype="multipart/form-data" class="actions sync-actions"
         onsubmit="return confirm('将用上传的 JSON 整表替换数据库业务数据（账号不受影响）？');">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="upload">
     <label>
       选择备份文件
-      <input type="file" name="backup" accept=".json,application/json" required>
+      <input type="file" name="backup" accept=".json,application/json" required data-file-preview="names">
     </label>
-    <button class="btn" type="submit">从本机选择文件并导入</button>
+    <button class="btn" type="submit" data-loading-text="正在导入…">从本机选择文件并导入</button>
   </form>
 </section>
 {% endblock %}

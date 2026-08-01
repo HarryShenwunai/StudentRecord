@@ -12,6 +12,7 @@
 
 <section class="panel">
   <form method="post" class="form-grid" novalidate>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <label>
       <span>学号</span>
       <input type="text" value="{{ form_values.stu_id }}" disabled>
@@ -50,7 +51,7 @@
       <input type="text" name="performance" placeholder="可空" value="{{ form_values.performance }}">
     </label>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary">保存修改</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="正在保存…">保存修改</button>
       <a class="btn" href="{{ url_for('homework') }}">取消</a>
     </div>
   </form>

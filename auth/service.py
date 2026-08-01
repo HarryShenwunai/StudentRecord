@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import os
 import re
 import uuid
 from typing import List, Optional, Sequence, Tuple
@@ -27,6 +29,10 @@ from utils import now_str
 
 DEFAULT_ADMIN_USERNAME = "admin"
 DEFAULT_ADMIN_PASSWORD = "Admin123!"
+# Env var that overrides the built-in seed-admin password on first boot.
+SEED_ADMIN_PASSWORD_ENV = "SEED_ADMIN_PASSWORD"
+
+_logger = logging.getLogger(__name__)
 
 _LOCAL_PART_RE = re.compile(r"[^A-Za-z0-9_]+")
 
@@ -65,18 +71,34 @@ class AuthService:
         self.backend = backend
 
     def ensure_seed_admin(self) -> Optional[UserRecord]:
-        """Create default admin if no users exist."""
+        """Create default admin if no users exist.
+
+        Initial password comes from ``SEED_ADMIN_PASSWORD`` when set;
+        otherwise the built-in default is used and a warning is logged
+        urging an immediate password change.
+        """
         if self.backend.count_users() > 0:
             return None
+        password = (os.environ.get(SEED_ADMIN_PASSWORD_ENV) or "").strip()
+        using_default = not password
+        if using_default:
+            password = DEFAULT_ADMIN_PASSWORD
         ok, user, err = self.create_user(
             DEFAULT_ADMIN_USERNAME,
-            DEFAULT_ADMIN_PASSWORD,
+            password,
             "admin",
             permissions=defaults_for_role("admin"),
             linked_student_ids=[],
         )
         if not ok or user is None:
             raise RuntimeError(err or "无法创建默认管理员")
+        if using_default:
+            _logger.warning(
+                "已用内置默认密码创建种子管理员 %s；请立即登录修改密码，"
+                "或在首次启动前通过 %s 环境变量指定初始密码。",
+                DEFAULT_ADMIN_USERNAME,
+                SEED_ADMIN_PASSWORD_ENV,
+            )
         return user
 
     def _unique_username_from_email(self, email: str) -> str:

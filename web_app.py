@@ -5,9 +5,11 @@ PostgreSQL（或 memory://）为权威库；业务变更后双写导出同构 da
 
 from __future__ import annotations
 
-import json
+import logging
 import os
+import secrets
 import sys
+import threading
 import time
 from datetime import date
 from io import BytesIO
@@ -113,6 +115,19 @@ ENDPOINT_PERMS: Dict[str, str] = {
 # Max size for browser-uploaded business backup JSON (5 MiB).
 MAX_BACKUP_UPLOAD_BYTES = 5 * 1024 * 1024
 
+_logger = logging.getLogger(__name__)
+
+# Serializes full-dataset persistence (DB rewrite + JSON snapshot) so
+# concurrent gthread requests cannot interleave a save.
+_autosave_lock = threading.RLock()
+
+
+def _env_flag(name: str, default: bool) -> bool:
+    raw = (os.environ.get(name) or "").strip().lower()
+    if not raw:
+        return default
+    return raw not in ("0", "false", "no", "off")
+
 
 def _summary_chart_payload(summary: Dict[str, Any]) -> Dict[str, Any]:
     """JSON-safe subset of learning_summary for Chart.js on the summary page."""
@@ -147,7 +162,19 @@ def create_app(
     测试请传入 ``memory://``。未配置库时 Web 仅显示配置提示页。
     """
     app = Flask(__name__)
-    app.secret_key = os.environ.get("FLASK_SECRET_KEY", "student-homework-local-dev")
+    secret_key = (os.environ.get("FLASK_SECRET_KEY") or "").strip()
+    if not secret_key:
+        # No shared hardcoded fallback: generate an ephemeral key so sessions
+        # work for this run but are invalidated on restart.
+        secret_key = secrets.token_hex(32)
+        _logger.warning(
+            "FLASK_SECRET_KEY 未设置，已生成临时密钥；重启后所有登录会话将失效。"
+            "生产环境请设置固定的 FLASK_SECRET_KEY。"
+        )
+    app.secret_key = secret_key
+    # CSRF protection for all mutating POSTs; disable only via env for
+    # special tooling (tests use app.config["TESTING"] instead).
+    app.config["CSRF_ENABLED"] = _env_flag("CSRF_ENABLED", True)
 
     style_path = os.path.join(app.static_folder or "", "style.css")
     try:
@@ -189,6 +216,14 @@ def create_app(
     def _teardown(_exc: Optional[BaseException]) -> None:
         return None
 
+    def csrf_token() -> str:
+        """Per-session CSRF token, created lazily on first render."""
+        token = session.get("_csrf_token")
+        if not token:
+            token = secrets.token_urlsafe(32)
+            session["_csrf_token"] = token
+        return token
+
     @app.context_processor
     def inject_globals() -> Dict[str, Any]:
         user = getattr(g, "current_user", None)
@@ -225,6 +260,7 @@ def create_app(
             "format_accuracy_pct": format_accuracy_pct,
             "format_accuracy_delta_pct": format_accuracy_delta_pct,
             "static_version": app.config.get("STATIC_VERSION", "0"),
+            "csrf_token": csrf_token,
         }
 
     def get_data() -> AppData:
@@ -240,17 +276,18 @@ def create_app(
         data = get_data()
         backend_obj = app.config["DB_BACKEND"]
         json_path = app.config["DATA_PATH"]
-        try:
-            if backend_obj is not None:
-                ok, msg = dual_write(backend_obj, data, json_path)
-                if not ok:
-                    flash(msg, "error")
-            else:
-                from storage import save_data
+        with _autosave_lock:
+            try:
+                if backend_obj is not None:
+                    ok, msg = dual_write(backend_obj, data, json_path)
+                    if not ok:
+                        flash(msg, "error")
+                else:
+                    from storage import save_data
 
-                save_data(data, json_path)
-        except OSError as exc:
-            flash("自动保存失败：{0}".format(exc), "error")
+                    save_data(data, json_path)
+            except OSError as exc:
+                flash("自动保存失败：{0}".format(exc), "error")
 
     def current_user() -> Optional[UserRecord]:
         return getattr(g, "current_user", None)
@@ -383,6 +420,32 @@ def create_app(
             flash("权限不足", "error")
             return redirect(url_for("index"))
         return None
+
+    @app.before_request
+    def csrf_protect() -> Optional[Response]:
+        """Reject mutating POSTs without a valid per-session CSRF token.
+
+        Skipped under TESTING (unit tests drive views directly) or when
+        explicitly disabled via ``CSRF_ENABLED=0``.
+        """
+        if request.method != "POST":
+            return None
+        if app.config.get("TESTING") or not app.config.get("CSRF_ENABLED", True):
+            return None
+        expected = session.get("_csrf_token") or ""
+        supplied = (
+            request.form.get("_csrf_token")
+            or request.headers.get("X-CSRF-Token")
+            or ""
+        )
+        if expected and supplied and secrets.compare_digest(expected, supplied):
+            return None
+        _logger.warning("CSRF 校验失败：%s %s", request.method, request.path)
+        flash("安全校验失败，请刷新页面后重试", "error")
+        referrer = request.referrer or ""
+        if referrer.startswith(request.host_url):
+            return redirect(referrer)
+        return redirect(url_for("index"))
 
     @app.route("/health")
     def health():
@@ -521,13 +584,21 @@ def create_app(
             attention_preview_count = stats_service.grade_attention_list(data).get(
                 "count", 0
             )
+        scope = parent_scope_ids()
+        if scope is None:
+            homework_count = len(data.homeworks)
+            defect_count = len(data.defects)
+        else:
+            # Parents only see counts for their linked students, never global.
+            homework_count = sum(1 for h in data.homeworks if h.stu_id in scope)
+            defect_count = sum(1 for d in data.defects if d.stu_id in scope)
         return render_template(
             "home.html",
             greeting=greeting_name(user),
             role_lead=role_leads.get(user.role, ""),
             student_count=len(students),
-            homework_count=len(data.homeworks),
-            defect_count=len(data.defects),
+            homework_count=homework_count,
+            defect_count=defect_count,
             show_attention=show_attention,
             attention_preview_count=attention_preview_count,
         )
@@ -1374,10 +1445,6 @@ def create_app(
                         for student in students_found
                     ]
 
-        summaries_json = json.dumps(
-            [_summary_chart_payload(s) for s in summaries],
-            ensure_ascii=False,
-        )
         return render_template(
             "summary.html",
             name=name,
@@ -1388,7 +1455,7 @@ def create_app(
             summaries=summaries,
             searched=searched,
             can_export=get_auth().user_has_perm(current_user(), "summary.export"),
-            summaries_json=summaries_json,
+            summaries_chart=[_summary_chart_payload(s) for s in summaries],
             age_from_birth_date=student_service.age_from_birth_date,
         )
 
@@ -1762,11 +1829,14 @@ def main() -> None:
                 len(data.knowledge_points),
             )
         )
-        print(
-            "默认管理员（仅首次）：{0} / {1}".format(
-                DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD
+        if (os.environ.get("SEED_ADMIN_PASSWORD") or "").strip():
+            print("种子管理员（仅首次）：{0} / 密码来自 SEED_ADMIN_PASSWORD 环境变量".format(DEFAULT_ADMIN_USERNAME))
+        else:
+            print(
+                "默认管理员（仅首次）：{0} / {1} —— 请尽快登录修改密码".format(
+                    DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD
+                )
             )
-        )
     port = int(os.environ.get("PORT", "5000"))
     print("请在浏览器打开：http://127.0.0.1:{0}".format(port))
     app.run(host="0.0.0.0", port=port, debug=False)

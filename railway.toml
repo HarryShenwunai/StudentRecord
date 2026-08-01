@@ -2,7 +2,9 @@
 builder = "NIXPACKS"
 
 [deploy]
-startCommand = "gunicorn 'web_app:create_app()' --bind 0.0.0.0:$PORT"
+# Keep flags in sync with student_homework_system/Procfile (no --chdir here:
+# Railway treats this directory as the app root when configured so).
+startCommand = "gunicorn 'web_app:create_app()' --bind 0.0.0.0:$PORT --workers 1 --threads 2 --worker-class gthread --timeout 180"
 healthcheckPath = "/health"
 healthcheckTimeout = 300
 restartPolicyType = "ON_FAILURE"

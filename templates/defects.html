@@ -9,6 +9,7 @@
 {% if can_defect %}
 <section class="panel">
   <form method="post" class="form-grid" novalidate>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="add_defect">
     <label>
       <span>学号 <em>*</em></span>
@@ -66,7 +67,7 @@
       <input type="text" name="suggestion" placeholder="可空" value="{{ form_values.suggestion }}">
     </label>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary">保存缺漏记录</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="正在保存…">保存缺漏记录</button>
     </div>
   </form>
   {% if not students %}
@@ -98,6 +99,7 @@
           <td class="row-actions">
             <a class="btn btn-sm" href="{{ url_for('defect_edit', record_id=d.id) }}">编辑</a>
             <form method="post" action="{{ url_for('defect_delete', record_id=d.id) }}" class="inline-form" onsubmit="return confirm('确认删除该缺漏记录？');">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn btn-sm btn-danger">删除</button>
             </form>
           </td>
@@ -129,6 +131,7 @@
   </form>
 
   <form method="post" class="form-grid" novalidate>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="{{ 'edit_knowledge_point' if editing_kp else 'add_knowledge_point' }}">
     {% if editing_kp %}
     <input type="hidden" name="kp_id" value="{{ kp_form.id }}">
@@ -163,7 +166,7 @@
     </label>
     <div class="form-actions span-2">
       {% if editing_kp %}
-      <button type="submit" class="btn btn-primary">保存知识点</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="正在保存…">保存知识点</button>
       <a class="btn" href="{{ url_for('defects', kp_q=kp_keyword or none) }}">取消编辑</a>
       {% else %}
       <button type="submit" class="btn">新建知识点</button>
@@ -193,6 +196,7 @@
           <td class="row-actions">
             <a class="btn btn-sm" href="{{ url_for('defects', kp_q=kp_keyword or none, edit_kp=kp.id) }}">编辑</a>
             <form method="post" class="inline-form" onsubmit="return confirm('确认删除知识点「{{ kp.name }}」？仅当无下级且无引用时可删。');">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="action" value="delete_knowledge_point">
               <input type="hidden" name="kp_id" value="{{ kp.id }}">
               {% if kp_keyword %}

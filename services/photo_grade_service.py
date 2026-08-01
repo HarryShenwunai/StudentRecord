@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from db.base import StoreBackend
 from services import settings_service
-from utils import accuracy_from_counts
+from utils import accuracy_from_counts, format_accuracy_pct
 
 ALLOWED_MIME = {
     "image/jpeg": "jpeg",
@@ -163,6 +163,11 @@ class PhotoGradeResult:
     analysis: str = ""
     mode: str = "accuracy"
 
+    def __post_init__(self) -> None:
+        # Normalize once so page display and homework submit share the same text.
+        self.notes = truncate_analysis(str(self.notes or ""))
+        self.analysis = truncate_analysis(str(self.analysis or ""))
+
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
 
@@ -176,13 +181,20 @@ class PhotoGradeResult:
         return base
 
     def accuracy_str(self) -> str:
-        """Compact accuracy string for form prefill."""
+        """Compact accuracy string for form prefill (parseable by ``parse_accuracy``)."""
         if self.total > 0:
             return "{0}/{1}".format(self.correct, self.total)
         acc = float(self.accuracy)
         if abs(acc - round(acc, 2)) < 1e-9:
             return "{0:g}".format(round(acc, 2))
         return "{0:.4f}".format(acc).rstrip("0").rstrip(".")
+
+    def accuracy_display(self) -> str:
+        """Teacher-facing accuracy, e.g. ``3/4（75%）``."""
+        pct = format_accuracy_pct(self.accuracy)
+        if self.total > 0:
+            return "{0}/{1}（{2}）".format(self.correct, self.total, pct)
+        return pct
 
 
 def validate_image(
@@ -287,7 +299,7 @@ def parse_grade_payload(
             accuracy = accuracy_from_counts(correct, wrong)
 
     notes = str(payload.get("notes") or "").strip()
-    analysis = truncate_analysis(str(payload.get("analysis") or ""))
+    analysis = str(payload.get("analysis") or "").strip()
     _, mode_n, _ = normalize_mode(mode)
     return True, "ok", PhotoGradeResult(
         correct=correct,
@@ -334,10 +346,11 @@ def aggregate_results(
         bit = (r.analysis or "").strip()
         if bit:
             analysis_bits.append("【第{0}张】{1}".format(idx, bit))
-    analysis = truncate_analysis("\n".join(analysis_bits))
+    analysis = "\n".join(analysis_bits)
 
     mode = items[0].mode if items else "accuracy"
     _, mode_n, _ = normalize_mode(mode)
+    # PhotoGradeResult.__post_init__ truncates notes/analysis once for display==submit.
     return PhotoGradeResult(
         correct=correct,
         wrong=wrong,

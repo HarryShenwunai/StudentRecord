@@ -34,14 +34,14 @@ LEGACY_PERM_ALIASES: Dict[str, str] = {
 }
 
 PERMISSION_LABELS: Dict[str, str] = {
-    "students.read": "查看学生",
+    "students.read": "学生",
     "students.write": "新增学生",
     "students.edit": "编辑学生档案",
     "students.import": "批量导入学生",
-    "homework.write": "录入作业",
+    "homework.write": "记作业",
     "defects.write": "记录知识缺漏",
     "knowledge.write": "管理知识点目录",
-    "history.read": "查询历史",
+    "history.read": "学习情况",
     "summary.read": "学习总结",
     "summary.export": "导出总结",
     "users.manage": "用户与权限管理",

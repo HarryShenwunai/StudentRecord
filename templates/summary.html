@@ -68,7 +68,7 @@
           {% if s.average_accuracy is none %}
             暂无作业数据
           {% else %}
-            {{ "%.4f"|format(s.average_accuracy) }}（约 {{ "%.0f"|format(s.average_accuracy * 100) }}%）
+            {{ format_accuracy_pct(s.average_accuracy) }}
           {% endif %}
         </dd>
       </div>
@@ -114,7 +114,7 @@
     <p class="trend-deltas">
       逐次变化：
       {% for d in trend.deltas %}
-        <span class="{% if d > 0 %}delta-up{% elif d < 0 %}delta-down{% else %}delta-flat{% endif %}">{{ "%+.4f"|format(d) }}</span>{% if not loop.last %} → {% endif %}
+        <span class="{% if d > 0 %}delta-up{% elif d < 0 %}delta-down{% else %}delta-flat{% endif %}">{{ format_accuracy_delta_pct(d) }}</span>{% if not loop.last %} → {% endif %}
       {% endfor %}
     </p>
     {% endif %}
@@ -135,7 +135,7 @@
             <td>{{ h.date }}</td>
             <td>{{ h.module_name or "—" }}</td>
             <td>{{ h.content or "—" }}</td>
-            <td>{{ "%.4f"|format(h.accuracy) }}</td>
+            <td>{{ format_accuracy_pct(h.accuracy) }}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -160,7 +160,7 @@
           <tr>
             <td>{{ m.module_name }}</td>
             <td>{{ m.count }}</td>
-            <td>{{ "%.4f"|format(m.average_accuracy) }}</td>
+            <td>{{ format_accuracy_pct(m.average_accuracy) }}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -193,14 +193,14 @@
         <dt>年级平均正确率</dt>
         <dd>
           {% if c.cohort_avg_accuracy is none %}—
-          {% else %}{{ "%.4f"|format(c.cohort_avg_accuracy) }}（约 {{ "%.0f"|format(c.cohort_avg_accuracy * 100) }}%）{% endif %}
+          {% else %}{{ format_accuracy_pct(c.cohort_avg_accuracy) }}{% endif %}
         </dd>
       </div>
       <div>
         <dt>相对均值差</dt>
         <dd>
           {% if c.vs_cohort_delta is none %}—
-          {% else %}{{ "%+.4f"|format(c.vs_cohort_delta) }}{% endif %}
+          {% else %}{{ format_accuracy_delta_pct(c.vs_cohort_delta) }}{% endif %}
         </dd>
       </div>
       <div>
@@ -271,8 +271,8 @@
               datasets: [{
                 label: "正确率",
                 data: series.map(function (p) { return p.accuracy; }),
-                borderColor: "#2a6f97",
-                backgroundColor: "rgba(42,111,151,0.15)",
+                borderColor: "#2f5d50",
+                backgroundColor: "rgba(47,93,80,0.15)",
                 tension: 0.25,
                 fill: true
               }]
@@ -297,7 +297,7 @@
               datasets: [{
                 label: "正确率",
                 data: [s.average_accuracy, c.cohort_avg_accuracy],
-                backgroundColor: ["#2a6f97", "#8ecae6"]
+                backgroundColor: ["#2f5d50", "#6b9b8a"]
               }]
             },
             options: {

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}查询历史 · 学生作业与知识缺漏管理系统{% endblock %}
+{% block title %}学习情况 · 学生作业与知识缺漏管理系统{% endblock %}
 {% block content %}
 <section class="page-head">
   <h1>学习情况</h1>
@@ -55,7 +55,7 @@
             <td>{{ h.date }}</td>
             <td>{{ h.module_name or "—" }}</td>
             <td>{{ h.content or "—" }}</td>
-            <td>{{ "%.2f"|format(h.accuracy) }}</td>
+            <td>{{ format_accuracy_pct(h.accuracy) }}</td>
             <td>{{ h.performance or "无" }}</td>
             {% if can_homework_write %}
             <td class="row-actions">

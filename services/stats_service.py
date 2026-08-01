@@ -9,7 +9,7 @@ from models import AppData, DefectModule, HomeWorkRecord, Student, progress_labe
 from services.defect_service import filter_defects
 from services.homework_service import filter_homeworks
 from services.student_service import resolve_students_by_name_or_id
-from utils import is_non_empty
+from utils import format_accuracy_delta_pct, format_accuracy_pct, is_non_empty
 
 # Minimum peers with homework before cohort bands are shown.
 COHORT_MIN_SAMPLE = 3
@@ -542,18 +542,26 @@ def homework_accuracy_trend(
         # tiny changes treated as stable
         if abs(change) < 1e-9:
             direction = "stable"
-            label = "最近 {0} 次正确率持平（{1:.4f} → {2:.4f}）".format(
-                len(window), first, last
+            label = "最近 {0} 次正确率持平（{1} → {2}）".format(
+                len(window),
+                format_accuracy_pct(first),
+                format_accuracy_pct(last),
             )
         elif change > 0:
             direction = "improving"
-            label = "最近 {0} 次正确率上升（{1:.4f} → {2:.4f}，Δ={3:+.4f}）".format(
-                len(window), first, last, change
+            label = "最近 {0} 次正确率上升（{1} → {2}，Δ={3}）".format(
+                len(window),
+                format_accuracy_pct(first),
+                format_accuracy_pct(last),
+                format_accuracy_delta_pct(change),
             )
         else:
             direction = "declining"
-            label = "最近 {0} 次正确率下降（{1:.4f} → {2:.4f}，Δ={3:+.4f}）".format(
-                len(window), first, last, change
+            label = "最近 {0} 次正确率下降（{1} → {2}，Δ={3}）".format(
+                len(window),
+                format_accuracy_pct(first),
+                format_accuracy_pct(last),
+                format_accuracy_delta_pct(change),
             )
 
     return {

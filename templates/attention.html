@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}年级关注名单 · 学生作业与知识缺漏管理系统{% endblock %}
+{% block title %}年级关注 · 学生作业与知识缺漏管理系统{% endblock %}
 {% block content %}
 <section class="page-head">
-  <h1>年级关注名单</h1>
+  <h1>年级关注</h1>
   <p class="lead">按年级筛选需优先干预的学生（学号、姓名与关注标签）。家长不可见本页。</p>
 </section>
 
@@ -44,7 +44,7 @@
           <td>{{ row.grade }}</td>
           <td>
             {% if row.average_accuracy is none %}—
-            {% else %}{{ "%.4f"|format(row.average_accuracy) }}{% endif %}
+            {% else %}{{ format_accuracy_pct(row.average_accuracy) }}{% endif %}
           </td>
           <td>{{ row.top_weak_module or "—" }}</td>
           <td>

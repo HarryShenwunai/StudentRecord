@@ -70,7 +70,7 @@
     </div>
   </form>
   {% if not students %}
-  <p class="hint">尚无学生，请先到 <a href="{{ url_for('students') }}">学生管理</a> 新增。</p>
+  <p class="hint">尚无学生，请先到 <a href="{{ url_for('students') }}">学生</a> 新增。</p>
   {% endif %}
 </section>
 
@@ -115,12 +115,12 @@
   <h2>知识点 / 模块目录</h2>
   <p class="hint">支持父子层级。命名示例：父层「小学(加减)」，子层「加减(G1)」「加减(G2)」。搜索同时匹配名称与父层。有下级或被作业/缺漏引用的项不可删除。</p>
 
-  <form method="get" class="form-grid" style="margin-bottom: 1rem;">
+  <form method="get" class="form-grid form-grid-spaced">
     <label>
       <span>搜索目录</span>
       <input type="text" name="kp_q" placeholder="关键字，如：加减" value="{{ kp_keyword }}">
     </label>
-    <div class="form-actions" style="align-self: end;">
+    <div class="form-actions form-actions-end">
       <button type="submit" class="btn">搜索</button>
       {% if kp_keyword %}
       <a class="btn" href="{{ url_for('defects') }}">清除</a>

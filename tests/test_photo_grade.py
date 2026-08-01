@@ -284,6 +284,13 @@ def test_photo_grade_web_multi_upload_mocked(client, monkeypatch):
     assert html.count('action="/photo-grade/to-homework"') == 3
     assert "汇总" in html
     assert "分张" in html
+    assert 'id="photo-grade-tab-per"' in html
+    assert 'id="photo-grade-tab-agg"' in html
+    assert 'role="tabpanel"' in html
+    assert 'aria-labelledby="photo-grade-tab-per"' in html
+    assert 'aria-labelledby="photo-grade-tab-agg"' in html
+    assert 'tabindex="0"' in html
+    assert "ArrowRight" in html or "keydown" in html
 
 
 def test_photo_grade_wall_budget_skips_remaining(client, monkeypatch):
@@ -385,8 +392,9 @@ def test_photo_grade_web_rejects_oversize(client, monkeypatch):
     assert "ok.png" in html
     assert "too-big.png" in html
     assert "过大" in html
-    # 1 success → per-image + aggregate
-    assert html.count('action="/photo-grade/to-homework"') == 2
+    # 1 success → per-image only (no aggregate toggle)
+    assert html.count('action="/photo-grade/to-homework"') == 1
+    assert 'role="tablist"' not in html
 
 
 def test_photo_grade_web_rejects_too_many_files(client, monkeypatch):
@@ -842,3 +850,118 @@ def test_parent_cannot_access_photo_grade(client):
     assert resp.status_code in (302, 303)
     location = resp.headers.get("Location") or ""
     assert location.endswith("/") or location.endswith("/index") or "/login" in location
+
+
+def test_single_success_hides_aggregate_tabs(client, monkeypatch):
+    client.post(
+        "/settings/photo-grade",
+        data={
+            "api_base_url": "https://api.example.com/v1",
+            "api_model": "vision-model",
+            "api_key": "web-key",
+        },
+        follow_redirects=True,
+    )
+
+    def _fake_grade(backend, raw, content_type="", filename="", **kwargs):
+        return True, "ok", PhotoGradeResult(
+            correct=3, wrong=1, total=4, accuracy=0.75, notes="测"
+        )
+
+    monkeypatch.setattr(photo_grade_service, "grade_image", _fake_grade)
+    resp = client.post(
+        "/photo-grade",
+        data={"image": (io.BytesIO(TINY_PNG), "paper.png")},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert "3/4（75%）" in html
+    assert html.count('action="/photo-grade/to-homework"') == 1
+    assert 'role="tablist"' not in html
+    assert "汇总填入记作业" not in html
+
+
+def test_notes_analysis_display_matches_submit(client, monkeypatch):
+    client.post(
+        "/settings/photo-grade",
+        data={
+            "api_base_url": "https://api.example.com/v1",
+            "api_model": "vision-model",
+            "api_key": "web-key",
+        },
+        follow_redirects=True,
+    )
+    long_notes = "备注内容ABCDEF" * 100
+    long_analysis = "分析内容XYZ" * 120
+    assert len(long_notes) > photo_grade_service.ANALYSIS_MAX_CHARS
+    assert len(long_analysis) > photo_grade_service.ANALYSIS_MAX_CHARS
+
+    def _fake_grade(backend, raw, content_type="", filename="", **kwargs):
+        return True, "ok", PhotoGradeResult(
+            correct=1,
+            wrong=1,
+            total=2,
+            accuracy=0.5,
+            notes=long_notes,
+            analysis=long_analysis,
+            mode="wrong_analysis",
+        )
+
+    monkeypatch.setattr(photo_grade_service, "grade_image", _fake_grade)
+    resp = client.post(
+        "/photo-grade",
+        data={
+            "mode": "wrong_analysis",
+            "image": (io.BytesIO(TINY_PNG), "paper.png"),
+        },
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    result = PhotoGradeResult(
+        correct=1,
+        wrong=1,
+        total=2,
+        accuracy=0.5,
+        notes=long_notes,
+        analysis=long_analysis,
+        mode="wrong_analysis",
+    )
+    assert result.notes in html
+    assert result.analysis in html
+    assert 'name="notes" value="{0}"'.format(result.notes) in html
+    assert 'name="analysis" value="{0}"'.format(result.analysis) in html
+    assert len(result.notes) <= photo_grade_service.ANALYSIS_MAX_CHARS
+    assert len(result.analysis) <= photo_grade_service.ANALYSIS_MAX_CHARS
+
+
+def test_disabled_start_button_has_hint(client):
+    page = client.get("/photo-grade")
+    assert page.status_code == 200
+    html = page.data.decode("utf-8")
+    assert "disabled" in html
+    assert "请先完成视觉 API 配置后再识别" in html
+    assert 'id="pg-disabled-hint"' in html
+
+
+def test_photo_grade_result_truncates_notes_in_service():
+    long_notes = "N" * (photo_grade_service.ANALYSIS_MAX_CHARS + 50)
+    ok, msg, result = photo_grade_service.parse_grade_payload(
+        {
+            "correct": 1,
+            "wrong": 0,
+            "total": 1,
+            "accuracy": 1,
+            "notes": long_notes,
+            "analysis": "A" * (photo_grade_service.ANALYSIS_MAX_CHARS + 20),
+        }
+    )
+    assert ok, msg
+    assert result is not None
+    assert len(result.notes) <= photo_grade_service.ANALYSIS_MAX_CHARS
+    assert len(result.analysis) <= photo_grade_service.ANALYSIS_MAX_CHARS
+    assert result.notes.endswith("…")
+    assert result.analysis.endswith("…")

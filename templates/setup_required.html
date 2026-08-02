@@ -5,8 +5,19 @@
 {% block content %}
 <section class="auth-shell auth-shell-wide">
   <div class="login-card">
-    <p class="login-brand">乐学 Joy</p>
-    <h1 class="login-title">{% if db_error %}数据库连接失败{% else %}未配置数据库{% endif %}</h1>
+    <div class="login-brand-row">
+      <span class="brand-seal" aria-hidden="true">
+        <svg class="brand-crest" viewBox="0 0 32 32" focusable="false">
+          <path class="brand-crest-shield" d="M7 6.6h18v8.6c0 5.4-3.9 8.9-9 10.4-5.1-1.5-9-5-9-10.4V6.6Z"/>
+          <path class="brand-crest-frame" d="M8.5 8.1h15v6.7c0 4.6-3.3 7.5-7.5 9-4.2-1.5-7.5-4.4-7.5-9V8.1Z"/>
+          <path class="brand-crest-j" d="M13.1 10.1h6M17.4 10.1v4.4c0 1.8-1.2 2.8-2.9 2.8-1.5 0-2.6-.8-3-2.1"/>
+          <path class="brand-crest-book" d="M10 18.6c2-.9 4-.9 6 .1v3.5c-2-1-4-1-6-.1Zm12 0c-2-.9-4-.9-6 .1v3.5c2-1 4-1 6-.1Z"/>
+          <circle class="brand-crest-spark" cx="11.1" cy="15.4" r="1.15"/>
+        </svg>
+      </span>
+      <p class="login-brand">乐学 <span class="brand-joy">Joy</span></p>
+    </div>
+    <h1 class="login-title rule-double">{% if db_error %}数据库连接失败{% else %}未配置数据库{% endif %}</h1>
     {% if db_error %}
     <pre class="code-block db-error-block">{{ db_error }}</pre>
     {% else %}

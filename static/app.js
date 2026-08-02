@@ -303,110 +303,6 @@
     setInterval(tick, 1000);
   }
 
-  /* ——— 首页概览数字跳动 ——— */
-  function initCountUp() {
-    var nodes = document.querySelectorAll("[data-count-to]");
-    if (!nodes.length) return;
-    var reduceMotion =
-      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var DURATION = 700;
-
-    function easeOutCubic(t) {
-      return 1 - Math.pow(1 - t, 3);
-    }
-
-    function animate(el, target) {
-      if (reduceMotion || target === 0) {
-        el.textContent = String(target);
-        return;
-      }
-      var start = null;
-      function frame(ts) {
-        if (start === null) start = ts;
-        var t = Math.min(1, (ts - start) / DURATION);
-        var value = Math.round(target * easeOutCubic(t));
-        el.textContent = String(value);
-        if (t < 1) {
-          requestAnimationFrame(frame);
-        } else {
-          el.textContent = String(target);
-        }
-      }
-      el.textContent = "0";
-      requestAnimationFrame(frame);
-    }
-
-    function run(el) {
-      if (el.getAttribute("data-count-done") === "1") return;
-      el.setAttribute("data-count-done", "1");
-      var raw = el.getAttribute("data-count-to");
-      var target = parseInt(raw, 10);
-      if (isNaN(target)) {
-        el.textContent = raw || "0";
-        return;
-      }
-      animate(el, target);
-    }
-
-    if (!("IntersectionObserver" in window)) {
-      Array.prototype.forEach.call(nodes, run);
-      return;
-    }
-
-    var observer = new IntersectionObserver(
-      function (entries) {
-        entries.forEach(function (entry) {
-          if (!entry.isIntersecting) return;
-          run(entry.target);
-          observer.unobserve(entry.target);
-        });
-      },
-      { threshold: 0.35 }
-    );
-
-    Array.prototype.forEach.call(nodes, function (el) {
-      observer.observe(el);
-    });
-  }
-
-  /* ——— Landing 克制墨晕（fine pointer only；非青绿跟随） ——— */
-  function initLandingGlow() {
-    var hero = document.querySelector("[data-landing-glow]");
-    if (!hero) return;
-    var reduceMotion =
-      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) return;
-    var finePointer =
-      window.matchMedia && window.matchMedia("(pointer: fine)").matches;
-    if (!finePointer) return;
-
-    var root = document.body;
-    root.classList.add("is-glow-follow");
-    var pending = false;
-    var nextX = 0;
-    var nextY = 0;
-
-    function apply() {
-      pending = false;
-      /* Low-amplitude ink wash drift (±3) — not teal pointer chase */
-      root.style.setProperty("--glow-x", String(nextX));
-      root.style.setProperty("--glow-y", String(nextY));
-    }
-
-    function onMove(e) {
-      var w = window.innerWidth || 1;
-      var h = window.innerHeight || 1;
-      nextX = ((e.clientX / w) * 2 - 1) * 3;
-      nextY = ((e.clientY / h) * 2 - 1) * 3;
-      if (!pending) {
-        pending = true;
-        requestAnimationFrame(apply);
-      }
-    }
-
-    window.addEventListener("pointermove", onMove, { passive: true });
-  }
-
   /* ——— 学习总结图表（页面已加载 Chart.js 时启用） ——— */
   function initSummaryCharts() {
     var el = document.getElementById("summary-chart-data");
@@ -689,17 +585,6 @@
       });
     });
 
-    nav.querySelectorAll("[data-md-menu-open]").forEach(function (btn) {
-      btn.addEventListener("click", function (ev) {
-        if (isMobile()) return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        var id = btn.getAttribute("data-md-menu-open");
-        var target = nav.querySelector('[data-md-menu-id="' + id + '"]');
-        if (target) openMenu(target);
-      });
-    });
-
     document.addEventListener("click", function (ev) {
       if (isMobile()) return;
       if (!nav.contains(ev.target)) closeAll();
@@ -718,78 +603,14 @@
     syncMobile();
   }
 
-  /* ——— Pedagogy book cover + bay slider ——— */
-  function initBookHero() {
-    var hero = document.querySelector("[data-book-hero]");
-    if (!hero) return;
-    var cover = hero.querySelector("[data-book-cover]");
-    if (!cover) return;
-    var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-    function setOpen(open) {
-      if (reduceMotion.matches) {
-        hero.classList.add("is-open");
-        cover.setAttribute("aria-expanded", "true");
-        return;
-      }
-      hero.classList.toggle("is-open", open);
-      cover.setAttribute("aria-expanded", open ? "true" : "false");
-    }
-
-    if (reduceMotion.matches) {
-      setOpen(true);
-    }
-
-    cover.addEventListener("click", function () {
-      if (reduceMotion.matches) return;
-      setOpen(!hero.classList.contains("is-open"));
-    });
-
-    cover.addEventListener("keydown", function (ev) {
-      if (ev.key === "Enter" || ev.key === " ") {
-        ev.preventDefault();
-        if (reduceMotion.matches) return;
-        setOpen(!hero.classList.contains("is-open"));
-      }
-    });
-  }
-
-  function initBaySlider() {
-    var slider = document.querySelector("[data-bay-slider]");
-    if (!slider) return;
-    var prev = document.querySelector("[data-bay-prev]");
-    var next = document.querySelector("[data-bay-next]");
-
-    function slideBy(dir) {
-      var slide = slider.querySelector(".bay-slide");
-      var amount = slide ? slide.getBoundingClientRect().width + 16 : slider.clientWidth * 0.85;
-      slider.scrollBy({ left: dir * amount, behavior: "smooth" });
-    }
-
-    if (prev) {
-      prev.addEventListener("click", function () {
-        slideBy(-1);
-      });
-    }
-    if (next) {
-      next.addEventListener("click", function () {
-        slideBy(1);
-      });
-    }
-  }
-
   ready(function () {
     initFormLoading();
     initFilePreview();
     initPhotoGradeTabs();
     initRoleForms();
     initTeacherKey();
-    initCountUp();
-    initLandingGlow();
     initSummaryCharts();
     initMobileNav();
     initNavMenus();
-    initBookHero();
-    initBaySlider();
   });
 })();

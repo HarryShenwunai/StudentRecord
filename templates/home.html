@@ -1,81 +1,61 @@
 {% extends "base.html" %}
 {% block title %}你好，{{ greeting }} · 乐学 Joy{% endblock %}
 {% block content %}
-<section class="home-orient fluent-card fluent-card-hero" aria-label="概览">
+<section class="home-orient" aria-label="概览">
   <div class="home-greeting">
-    <h1 class="rule-double annotate-rule">你好，{{ greeting }}</h1>
-    <p>{{ role_lead }}</p>
-  </div>
-  <div class="stats-row" aria-label="数据概览">
-    <div class="stat">
-      <span class="stat-num" data-count-to="{{ student_count }}">{{ student_count }}</span>
-      <span class="stat-label">学生</span>
-    </div>
-    <div class="stat">
-      <span class="stat-num" data-count-to="{{ homework_count }}">{{ homework_count }}</span>
-      <span class="stat-label">作业记录</span>
-    </div>
-    <div class="stat">
-      <span class="stat-num" data-count-to="{{ defect_count }}">{{ defect_count }}</span>
-      <span class="stat-label">知识缺漏</span>
-    </div>
+    <h1>你好，{{ greeting }}</h1>
+    <p class="home-caption">{{ role_lead }}</p>
   </div>
 </section>
 
-<section class="home-cards" aria-label="功能入口">
+<section class="home-links" aria-label="功能入口">
   {% if nav_record %}
-  <div class="home-card-group fluent-stack">
-    <h2 class="home-cards-title">记录</h2>
-    <div class="fluent-stack-face fluent-card">
-      <ul class="home-entry-list">
-        {% if has_perm('students.read') %}
-        <li><a class="home-entry domain-students" href="{{ url_for('students') }}"><strong>学生</strong><span>查看与维护学生名单</span></a></li>
-        {% endif %}
-        {% if has_perm('homework.write') %}
-        <li><a class="home-entry domain-homework" href="{{ url_for('homework') }}"><strong>记作业</strong><span>录入作业与正确率</span></a></li>
-        <li><a class="home-entry domain-homework" href="{{ url_for('photo_grade') }}"><strong>拍照判卷</strong><span>红笔卷面计数预览</span></a></li>
-        {% endif %}
-        {% if has_perm('defects.write') or has_perm('knowledge.write') %}
-        <li><a class="home-entry domain-defects" href="{{ url_for('defects') }}"><strong>知识缺漏</strong><span>记录缺漏与知识点</span></a></li>
-        {% endif %}
-      </ul>
-    </div>
+  <div class="home-link-group">
+    <h2 class="home-links-title">记录</h2>
+    <ul class="home-entry-list">
+      {% if has_perm('students.read') %}
+      <li><a class="home-entry" href="{{ url_for('students') }}"><strong>学生</strong><span>查看与维护学生名单</span></a></li>
+      {% endif %}
+      {% if has_perm('homework.write') %}
+      <li><a class="home-entry" href="{{ url_for('homework') }}"><strong>记作业</strong><span>录入作业与正确率</span></a></li>
+      <li><a class="home-entry" href="{{ url_for('photo_grade') }}"><strong>拍照判卷</strong><span>红笔卷面计数预览</span></a></li>
+      {% endif %}
+      {% if has_perm('defects.write') or has_perm('knowledge.write') %}
+      <li><a class="home-entry" href="{{ url_for('defects') }}"><strong>知识缺漏</strong><span>记录缺漏与知识点</span></a></li>
+      {% endif %}
+    </ul>
   </div>
   {% endif %}
 
   {% if nav_view %}
-  <div class="home-card-group fluent-stack">
-    <h2 class="home-cards-title">查看</h2>
-    <div class="fluent-stack-face fluent-card">
-      <ul class="home-entry-list">
-        {% if has_perm('history.read') %}
-        <li><a class="home-entry domain-summary" href="{{ url_for('history') }}"><strong>学习情况</strong><span>查询历史记录</span></a></li>
-        {% endif %}
-        {% if can_summary %}
-        <li><a class="home-entry domain-summary" href="{{ url_for('summary') }}"><strong>学习总结</strong><span>汇总表现、正确率与趋势</span></a></li>
-        {% endif %}
-        {% if show_attention %}
-        <li><a class="home-entry domain-summary" href="{{ url_for('attention') }}"><strong>年级关注</strong><span>需优先干预（{{ attention_preview_count }} 人）</span></a></li>
-        {% endif %}
-      </ul>
-    </div>
+  <div class="home-link-group">
+    <h2 class="home-links-title">查看</h2>
+    <ul class="home-entry-list">
+      {% if has_perm('history.read') %}
+      <li><a class="home-entry" href="{{ url_for('history') }}"><strong>学习情况</strong><span>查询历史记录</span></a></li>
+      {% endif %}
+      {% if can_summary %}
+      <li><a class="home-entry" href="{{ url_for('summary') }}"><strong>学习总结</strong><span>汇总表现、正确率与趋势</span></a></li>
+      {% endif %}
+      {% if show_attention %}
+      <li><a class="home-entry" href="{{ url_for('attention') }}"><strong>年级关注</strong><span>需优先干预（{{ attention_preview_count }} 人）</span></a></li>
+      {% endif %}
+    </ul>
   </div>
   {% endif %}
 
   {% if nav_manage %}
-  <div class="home-card-group fluent-stack">
-    <h2 class="home-cards-title">管理</h2>
-    <div class="fluent-stack-face fluent-card">
-      <ul class="home-entry-list">
-        {% if has_perm('users.manage') %}
-        <li><a class="home-entry domain-admin" href="{{ url_for('users') }}"><strong>用户与权限</strong><span>管理教师与家长账号</span></a></li>
-        <li><a class="home-entry domain-admin" href="{{ url_for('photo_grade_settings') }}"><strong>拍照判卷设置</strong><span>配置视觉 API</span></a></li>
-        {% endif %}
-        {% if has_perm('data.sync') %}
-        <li><a class="home-entry domain-admin" href="{{ url_for('data_sync') }}"><strong>数据同步</strong><span>备份与恢复学习档案</span></a></li>
-        {% endif %}
-      </ul>
-    </div>
+  <div class="home-link-group">
+    <h2 class="home-links-title">管理</h2>
+    <ul class="home-entry-list">
+      {% if has_perm('users.manage') %}
+      <li><a class="home-entry" href="{{ url_for('users') }}"><strong>用户与权限</strong><span>管理教师与家长账号</span></a></li>
+      <li><a class="home-entry" href="{{ url_for('photo_grade_settings') }}"><strong>拍照判卷设置</strong><span>配置视觉 API</span></a></li>
+      {% endif %}
+      {% if has_perm('data.sync') %}
+      <li><a class="home-entry" href="{{ url_for('data_sync') }}"><strong>数据同步</strong><span>备份与恢复学习档案</span></a></li>
+      {% endif %}
+    </ul>
   </div>
   {% endif %}
 </section>

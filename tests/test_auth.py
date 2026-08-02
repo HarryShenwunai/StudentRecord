@@ -163,11 +163,16 @@ def test_web_requires_login(client):
 def test_landing_public(client):
     resp = client.get("/")
     assert resp.status_code == 200
-    assert "教师注册".encode("utf-8") in resp.data
-    assert "通行 Key".encode("utf-8") in resp.data
-    assert "教师工作台".encode("utf-8") not in resp.data
-    assert "site-header-light".encode("utf-8") in resp.data
-    assert "记作业".encode("utf-8") not in resp.data
+    html = resp.data.decode("utf-8")
+    assert "开始使用" in html
+    assert "把学习过程记清楚" in html
+    assert "教师工作台" not in html
+    assert "site-header-guest" in html
+    assert "data-mobile-nav" not in html
+    assert "record-sheet" in html
+    # Policy copy on register, not hero.
+    register = client.get("/register")
+    assert "通行 Key".encode("utf-8") in register.data
 
 
 def test_logout_post_to_landing(client):
@@ -179,10 +184,11 @@ def test_logout_post_to_landing(client):
 
     resp = client.post("/logout", follow_redirects=True)
     assert resp.status_code == 200
-    assert "已登出".encode("utf-8") in resp.data
-    assert "教师注册".encode("utf-8") in resp.data
-    assert "记作业".encode("utf-8") not in resp.data
-    assert "学习总结".encode("utf-8") not in resp.data
+    html = resp.data.decode("utf-8")
+    assert "已登出" in html
+    assert "开始使用" in html
+    assert "data-mobile-nav" not in html
+    assert "user-bar" not in html
 
     guarded = client.get("/students", follow_redirects=False)
     assert guarded.status_code in (302, 303)
@@ -195,8 +201,11 @@ def test_logout_get_compat_to_landing(client):
     assert resp.status_code in (302, 303)
     assert resp.headers.get("Location", "").endswith("/")
     landing = client.get("/")
-    assert "教师注册".encode("utf-8") in landing.data
-    assert "通行 Key".encode("utf-8") in landing.data
+    landing_html = landing.data.decode("utf-8")
+    assert "开始使用" in landing_html
+    assert "record-sheet" in landing_html
+    register = client.get("/register")
+    assert "通行 Key".encode("utf-8") in register.data
 
 
 def test_register_email_and_home_greeting(client):
@@ -430,7 +439,7 @@ def test_csrf_login_rejected_without_token(tmp_path):
         assert bad.status_code == 200
         assert "安全校验失败，请刷新页面后重试".encode("utf-8") in bad.data
         # Still logged out: landing page, no greeting.
-        assert "教师注册".encode("utf-8") in bad.data
+        assert "开始使用".encode("utf-8") in bad.data
         assert "你好".encode("utf-8") not in bad.data
 
         good = c.post(

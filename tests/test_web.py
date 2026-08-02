@@ -49,27 +49,45 @@ def test_landing_when_logged_out(tmp_path):
     with app.test_client() as c:
         resp = c.get("/")
         assert resp.status_code == 200
-        assert "教师注册".encode("utf-8") in resp.data
-        assert "通行 Key".encode("utf-8") in resp.data
-        assert "登录".encode("utf-8") in resp.data
-        assert "site-header-light".encode("utf-8") in resp.data
+        html = resp.data.decode("utf-8")
+        assert "把学习过程记清楚" in html
+        assert "开始使用" in html
+        assert "登录" in html
+        assert "site-header-guest" in html
+        assert "record-sheet" in html
+        assert "如何记" in html
+        assert "data-mobile-nav" not in html
+        # Key / parent policy lives on register, not hero.
+        register = c.get("/register")
+        assert register.status_code == 200
+        reg_html = register.data.decode("utf-8")
+        assert "通行 Key" in reg_html
+        assert "家长" in reg_html
 
 
 def test_home_card_groups_when_logged_in(client):
     resp = client.get("/")
     assert resp.status_code == 200
-    assert "记录".encode("utf-8") in resp.data
-    assert "查看".encode("utf-8") in resp.data
-    assert "管理".encode("utf-8") in resp.data
-    assert "登出".encode("utf-8") in resp.data
+    html = resp.data.decode("utf-8")
+    assert "记录" in html
+    assert "查看" in html
+    assert "管理" in html
+    assert "策略参考" in html
+    assert "登出" in html
+    assert "home-links" in html
+    assert "fluent-stack" not in html
+    assert "data-count-to" not in html
     assert "no-store" in resp.headers.get("Cache-Control", "")
 
 
 def test_logout_clears_session_and_requires_login(client):
     resp = client.post("/logout", follow_redirects=True)
     assert resp.status_code == 200
-    assert "已登出".encode("utf-8") in resp.data
-    assert "教师注册".encode("utf-8") in resp.data
+    html = resp.data.decode("utf-8")
+    assert "已登出" in html
+    assert "开始使用" in html
+    assert "data-mobile-nav" not in html
+    assert "user-bar-logout" not in html
     guarded = client.get("/students", follow_redirects=False)
     assert guarded.status_code in (302, 303)
     assert "/login" in guarded.headers.get("Location", "")
@@ -666,7 +684,7 @@ def test_unified_page_titles_and_footer(client):
         html = resp.data.decode("utf-8")
         assert title_bit in html
         assert h1 in html
-        assert "乐学 Joy · 学习档案安全保存" in html
+        assert "乐学 Joy · 作业、缺漏与进步的学习档案，安全保存在本校会话中。" in html
         assert "本地保存" not in html
         assert 'aria-live="polite"' in html
         assert "style.css?v=" in html
@@ -715,7 +733,9 @@ def test_style_css_design_tokens_and_form_types(client):
         ".form-actions-end",
         "@keyframes rise",
         "brand-seal",
-        ".annotate-rule",
+        ".record-sheet",
+        ".nav-text-link",
+        "--touch-min:",
     ):
         assert token in css
 
@@ -737,7 +757,7 @@ def test_brand_svg_ink_leap_mark(client, tmp_path):
     assert '>乐</span>' not in home_html
     # LXGW WenKai webfont dropped in favor of the modern system sans stack.
     assert "lxgw-wenkai" not in home_html
-    assert "domain-students" in home_html
+    assert "home-entry" in home_html
 
     data_file = str(tmp_path / "landing_brand.json")
     app = create_app(data_path=data_file, database_url="memory://")
@@ -747,14 +767,16 @@ def test_brand_svg_ink_leap_mark(client, tmp_path):
         assert landing.status_code == 200
         landing_html = landing.data.decode("utf-8")
         assert "乐学 Joy" in landing_html
-        assert '<svg class="brand-mark"' in landing_html
+        assert "record-sheet" in landing_html
+        assert "把学习过程记清楚" in landing_html
+        assert "brand-text-only" in landing_html
         assert "lxgw-wenkai" not in landing_html
-        assert "annotate-rule" in landing_html
         assert "Newsreader" in landing_html or "DM+Sans" in landing_html or "DM Sans" in landing_html
         login = c.get("/login")
         assert login.status_code == 200
         login_html = login.data.decode("utf-8")
         assert "乐学 Joy" in login_html
+        assert '<svg class="brand-mark"' in login_html
         assert "lxgw-wenkai" not in login_html
 
 
@@ -777,7 +799,7 @@ def test_style_css_uses_modern_display_font(client):
     assert "gold-dot-pulse" in css
     assert "brand-crest" not in css
     assert "Outfit" not in css
-    assert "墨金讲堂" in css or "Ink–Gold" in css or "Ink-Gold" in css
+    assert "Stripe sparse" in css or "cold paper" in css
 
 
 def test_accuracy_percent_on_homework_list(client):
@@ -902,18 +924,17 @@ def test_mobile_nav_shell_single_dom_and_csrf_logout(client):
     assert html.count('action="/logout"') == 1
     assert 'name="_csrf_token"' in html
 
-    # Desktop structure still present (AC6).
+    # Desktop structure still present (AC6): 3 menus + single 策略参考 link.
     assert 'class="nav"' in html or 'class="nav "' in html or 'data-md-nav' in html
     assert "user-bar" in html
     assert "nav-menu-btn" in html
     assert "data-md-menu" in html
-    assert "教学锦囊" in html or "锦囊" in html
-    assert "间隔复习" in html
-    assert "提取练习" in html
-    assert "更多" in html
+    assert "锦囊" not in html
+    assert "更多" not in html
     assert "策略参考" in html
-    assert "方法与技巧" not in html
     assert 'href="/pedagogy"' in html
+    assert "nav-text-link" in html
+    assert "方法与技巧" not in html
 
     css = client.get("/static/style.css").data.decode("utf-8")
     assert "html.js-ready" in css
@@ -922,9 +943,11 @@ def test_mobile_nav_shell_single_dom_and_csrf_logout(client):
     assert "flex-wrap: wrap" in css
     assert ".nav-menu-btn" in css
     assert ".md-menu" in css
-    assert ".fluent-stack" in css
+    assert ".fluent-stack" not in css
+    assert ".nav-text-link" in css
+    assert "--touch-min" in css
     assert "--elev-card" in css
-    assert "--mica" in css
+
 
 def test_summary_chart_data_json_xss_safe(client):
     import json
@@ -966,9 +989,7 @@ def test_summary_chart_data_json_xss_safe(client):
     assert data[0]["accuracy_series"][0]["content"] == payload
 
 
-def test_parent_home_stats_scoped_to_linked_students(client):
-    import re
-
+def test_parent_home_scoped_no_global_stats(client):
     for stu_id, name in (("PA1", "绑定生"), ("PB2", "别家娃")):
         client.post(
             "/students",
@@ -1001,14 +1022,12 @@ def test_parent_home_stats_scoped_to_linked_students(client):
         follow_redirects=True,
     )
 
-    # Admin still sees global counts: 2 students, 2 homeworks, 1 defect.
-    # Stats use data-count-to for count-up animation; accept that attribute.
-    _stat_num_re = re.compile(
-        r'<span class="stat-num"[^>]*\bdata-count-to="(\d+)"[^>]*>',
-    )
+    # Flat home: no count-up stats chrome.
     admin_home = client.get("/")
-    admin_nums = _stat_num_re.findall(admin_home.data.decode("utf-8"))
-    assert admin_nums == ["2", "2", "1"]
+    admin_html = admin_home.data.decode("utf-8")
+    assert "data-count-to" not in admin_html
+    assert "stats-row" not in admin_html
+    assert "home-links" in admin_html
 
     svc = client.application.config["AUTH_SERVICE"]
     ok, _, msg = svc.create_user(
@@ -1024,9 +1043,15 @@ def test_parent_home_stats_scoped_to_linked_students(client):
     assert login.status_code == 200
     home = client.get("/")
     assert home.status_code == 200
-    nums = _stat_num_re.findall(home.data.decode("utf-8"))
-    # Parent must never see global totals: only linked student's data.
-    assert nums == ["1", "1", "0"]
+    home_html = home.data.decode("utf-8")
+    assert "data-count-to" not in home_html
+    assert "锦囊" not in home_html
+
+    # Parent student list remains scoped to linked students.
+    students = client.get("/students")
+    students_html = students.data.decode("utf-8")
+    assert "绑定生" in students_html
+    assert "别家娃" not in students_html
 
 
 def test_csrf_token_rendered_in_mutating_forms(client, tmp_path):
@@ -1061,18 +1086,15 @@ def test_pedagogy_page_teacher_content(client):
     assert resp.status_code == 200
     html = resp.data.decode("utf-8")
     assert "策略参考" in html
-    assert "data-book-hero" in html
-    assert "data-book-cover" in html
-    assert 'tabindex="0"' in html
-    assert "aria-expanded" in html
-    assert "bay-slider" in html
-    assert "scroll-snap" not in html  # snap lives in CSS
+    assert "data-book-hero" not in html
+    assert "bay-slider" not in html
+    assert "strategy-section" in html
     assert "间隔复习" in html
     assert "提取练习" in html
-    assert '<h3 class="strategy-name">最近发展区</h3>' in html
-    assert '<h3 class="strategy-name">形成性反馈</h3>' in html
-    assert '<h3 class="strategy-name">先问后讲</h3>' not in html
-    assert '<h3 class="strategy-name">看进步</h3>' not in html
+    assert '<h2 class="strategy-name">最近发展区</h2>' in html
+    assert '<h2 class="strategy-name">形成性反馈</h2>' in html
+    assert '<h2 class="strategy-name">先问后讲</h2>' not in html
+    assert '<h2 class="strategy-name">看进步</h2>' not in html
     assert "Dunlosky" in html
     assert "主要阅读线索" in html
     assert "方法与技巧" not in html
@@ -1096,31 +1118,65 @@ def test_pedagogy_page_parent_content(client):
     html = resp.data.decode("utf-8")
     assert "间隔复习" in html
     assert "提取练习" in html
-    assert '<h3 class="strategy-name">先问后讲</h3>' in html
-    assert '<h3 class="strategy-name">看进步</h3>' in html
-    assert '<h3 class="strategy-name">最近发展区</h3>' not in html
-    assert '<h3 class="strategy-name">形成性反馈</h3>' not in html
-    # Tip menu stays lean 2+2
+    assert '<h2 class="strategy-name">先问后讲</h2>' in html
+    assert '<h2 class="strategy-name">看进步</h2>' in html
+    assert '<h2 class="strategy-name">最近发展区</h2>' not in html
+    assert '<h2 class="strategy-name">形成性反馈</h2>' not in html
+    # Tip panel removed from nav; parent tips live on pedagogy page only.
     home = client.get("/")
     home_html = home.data.decode("utf-8")
-    assert "先问后讲" in home_html
-    assert "看进步" in home_html
+    assert "锦囊" not in home_html
+    assert "先问后讲" not in home_html
 
 
 def test_pedagogy_styles_and_script_hooks(client):
     css = client.get("/static/style.css").data.decode("utf-8")
     for token in (
-        ".book-hero",
-        ".bay-slider",
-        ".bay-window",
-        ".strategy-card",
+        ".strategy-section",
         ".pros-cons",
-        "scroll-snap-type",
-        "view(inline)",
+        ".pedagogy-chapters",
         "prefers-reduced-motion",
+        ".record-sheet",
+        ":focus-visible",
+        "--touch-min",
     ):
         assert token in css, token
     js = client.get("/static/app.js").data.decode("utf-8")
-    assert "initBookHero" in js
-    assert "initBaySlider" in js
-    assert "data-bay-prev" in js or "data-bay-next" in js
+    assert "initBookHero" not in js
+    assert "initBaySlider" not in js
+    assert "initLandingGlow" not in js
+    assert "initCountUp" not in js
+    assert "initMobileNav" in js
+    assert "initNavMenus" in js
+
+
+def test_a11y_basics_focus_labels_and_motion(client, tmp_path):
+    """Smoke: focus rings, control labels, reduced-motion, rem type scale."""
+    css = client.get("/static/style.css").data.decode("utf-8")
+    assert ":focus-visible" in css
+    assert "outline: 2px solid var(--gold)" in css
+    assert "prefers-reduced-motion" in css
+    assert "--text-body:" in css
+    assert "--touch-min:" in css
+    assert "2.75rem" in css
+
+    home = client.get("/")
+    home_html = home.data.decode("utf-8")
+    assert 'aria-label="主导航"' in home_html
+    assert 'aria-haspopup="menu"' in home_html
+    assert 'aria-expanded="false"' in home_html
+    assert 'aria-live="polite"' in home_html
+
+    data_file = str(tmp_path / "a11y_landing.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        landing = c.get("/").data.decode("utf-8")
+        assert 'aria-label="产品介绍"' in landing
+        assert "landing-how-title" in landing
+        login = c.get("/login").data.decode("utf-8")
+        assert "<label" in login
+        assert 'type="password"' in login
+        register = c.get("/register").data.decode("utf-8")
+        assert "通行 Key" in register
+        assert "<label" in register

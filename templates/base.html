@@ -15,7 +15,7 @@
 <body class="{% block body_class %}{% endblock %}">
   {% if auth_enabled and current_user %}
   {# Mobile nav: one nav + user-bar DOM only (AC3/AC4). Shell wraps for drawer; no duplicated links/logout. #}
-  <header class="site-header site-header-glass" data-mobile-nav>
+  <header class="site-header" data-mobile-nav>
     <div class="wrap header-inner">
       <div class="header-brand-row">
         <a class="brand" href="{{ url_for('index') }}">
@@ -24,7 +24,6 @@
           </span>
           <span class="brand-text">
             <span class="brand-name">乐学<span class="brand-joy">Joy</span></span>
-            <span class="brand-sub">作业与知识缺漏</span>
           </span>
         </a>
         <button
@@ -103,30 +102,11 @@
             </div>
           </div>
           {% endif %}
-          <div class="md-menu md-menu-pedagogy" data-md-menu data-md-menu-id="pedagogy">
-            <button
-              type="button"
-              class="md-menu-trigger"
-              aria-expanded="false"
-              aria-haspopup="menu"
-              data-md-menu-trigger
-            >锦囊</button>
-            <div class="md-menu-panel md-menu-panel-pedagogy" role="menu" hidden data-md-menu-panel>
-              {% include "_nav_pedagogy.html" %}
-            </div>
-          </div>
-          <div class="md-menu nav-group nav-group-more" data-md-menu>
-            <button
-              type="button"
-              class="md-menu-trigger{% if request.endpoint == 'pedagogy' %} is-active{% endif %}"
-              aria-expanded="false"
-              aria-haspopup="menu"
-              data-md-menu-trigger
-            >更多</button>
-            <div class="md-menu-panel" role="menu" hidden data-md-menu-panel>
-              <a role="menuitem" href="{{ url_for('pedagogy') }}" {% if request.endpoint == 'pedagogy' %}class="active" aria-current="page"{% endif %}>策略参考</a>
-            </div>
-          </div>
+          <a
+            class="nav-text-link{% if request.endpoint == 'pedagogy' %} is-active{% endif %}"
+            href="{{ url_for('pedagogy') }}"
+            {% if request.endpoint == 'pedagogy' %}aria-current="page"{% endif %}
+          >策略参考</a>
         </nav>
         <div class="user-bar">
           <span class="user-bar-name">{{ greeting_name or current_user.username }}</span>
@@ -142,20 +122,12 @@
     <button type="button" class="nav-backdrop" id="nav-backdrop" data-mobile-nav-backdrop aria-label="关闭菜单" hidden tabindex="-1"></button>
   </header>
   {% elif auth_enabled and request.endpoint == 'index' %}
-  <header class="site-header site-header-light site-header-glass" aria-label="站点顶栏">
+  <header class="site-header site-header-guest" aria-label="站点顶栏">
     <div class="wrap header-inner">
-      <a class="brand" href="{{ url_for('index') }}">
-        <span class="brand-seal" aria-hidden="true">
-          {% include "_brand_mark.html" %}
-        </span>
-        <span class="brand-text">
-          <span class="brand-name">乐学<span class="brand-joy">Joy</span></span>
-          <span class="brand-sub">作业与知识缺漏</span>
-        </span>
-      </a>
+      <a class="brand brand-text-only" href="{{ url_for('index') }}">乐学</a>
       <div class="landing-auth-links">
         <a href="{{ url_for('login') }}">登录</a>
-        <a class="btn btn-primary btn-sm" href="{{ url_for('register') }}">注册</a>
+        <a href="{{ url_for('register') }}">注册</a>
       </div>
     </div>
   </header>
@@ -166,14 +138,7 @@
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
           {% for category, message in messages %}
-            <p class="flash flash-{{ category }}{% if category in ('ok', 'success') %} flash-stampable{% endif %}">
-              {% if category in ('ok', 'success') %}
-              <span class="flash-stamp" aria-hidden="true">
-                {% include "_brand_mark.html" %}
-              </span>
-              {% endif %}
-              <span class="flash-text">{{ message }}</span>
-            </p>
+            <p class="flash flash-{{ category }}">{{ message }}</p>
           {% endfor %}
         {% endif %}
       {% endwith %}
@@ -184,7 +149,7 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>乐学 Joy · 学习档案安全保存</p>
+      <p>乐学 Joy · 作业、缺漏与进步的学习档案，安全保存在本校会话中。</p>
     </div>
   </footer>
 </body>

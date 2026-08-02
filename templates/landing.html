@@ -3,37 +3,59 @@
 {% block body_class %}landing-body{% endblock %}
 {% block main_class %}landing-main{% endblock %}
 {% block content %}
-<section class="landing-hero" data-landing-glow aria-label="产品介绍">
-  <p class="landing-brand">
-    <span class="brand-seal" aria-hidden="true">
-      {% include "_brand_mark.html" %}
-    </span>
-    <span>乐学<span class="brand-joy"> Joy</span></span>
-  </p>
-  <h1 class="landing-headline annotate-rule">把学习过程<span class="grad-word">记清楚</span></h1>
-  <p class="landing-lead">作业与缺漏被认真记下，学习过程看得见。教师自助注册需填写管理员提供的通行 Key；家长账号由管理员开通。</p>
-  <div class="landing-cta">
-    <a class="btn btn-primary" href="{{ url_for('login') }}">开始记录</a>
-    <a class="btn btn-ghost" href="{{ url_for('register') }}">教师注册</a>
+<section class="landing-hero" aria-label="产品介绍">
+  <div class="landing-hero-copy">
+    <h1 class="landing-headline">把学习过程记清楚</h1>
+    <p class="landing-lead">作业、缺漏与进步留在同一处，方便教师与家庭一起看。</p>
+    <div class="landing-cta">
+      <a class="btn btn-primary" href="{{ url_for('register') }}">开始使用</a>
+      <a class="btn btn-ghost" href="{{ url_for('login') }}">登录</a>
+    </div>
+  </div>
+  <div class="landing-hero-visual" aria-hidden="true">
+    <div class="record-sheet" role="img" aria-label="课堂记录页示意">
+      <div class="record-sheet-head">
+        <span class="record-sheet-label">课堂记录</span>
+        <span class="record-sheet-date">2026-03-12</span>
+      </div>
+      <ul class="record-sheet-rows">
+        <li>
+          <span class="record-sheet-task">分数加减 · 练习册 P12</span>
+          <span class="record-sheet-score">正确率 86%</span>
+        </li>
+        <li>
+          <span class="record-sheet-task">应用题 · 单位换算</span>
+          <span class="record-sheet-score">正确率 70%</span>
+        </li>
+      </ul>
+      <div class="record-sheet-gap">
+        <span class="record-sheet-gap-mark"></span>
+        <span>缺漏：进位加法 · 跟进中</span>
+      </div>
+    </div>
   </div>
 </section>
 
-<section class="landing-features" aria-label="能做什么">
-  <h2 class="landing-features-title">能做什么</h2>
-  <p class="landing-features-lead">记录、跟进、看懂进展——一套把过程留在纸面上的学习档案。</p>
-  <ul class="landing-feature-list">
+<section class="landing-how" aria-labelledby="landing-how-title">
+  <h2 id="landing-how-title" class="landing-how-title">如何记</h2>
+  <p class="landing-how-lead">三步对应主导航里的真实入口。</p>
+  <ol class="landing-how-steps">
     <li>
-      <strong>讲义 · 学生</strong>
-      <span>维护学生名单，按人查看档案。</span>
+      <a href="{{ url_for('homework') }}">记作业</a>
+      <span> / </span>
+      <a href="{{ url_for('photo_grade') }}">拍照判卷</a>
+      <span>——把每次作业表现留在档案里。</span>
     </li>
     <li>
-      <strong>批注 · 作业与缺漏</strong>
-      <span>记录每次作业表现，标出知识缺漏与跟进建议。</span>
+      <a href="{{ url_for('defects') }}">知识缺漏</a>
+      <span>——记下卡点与跟进建议。</span>
     </li>
     <li>
-      <strong>讲义 · 学情查看</strong>
-      <span>汇总正确率、历史与趋势，一眼看懂进展。</span>
+      <a href="{{ url_for('history') }}">学习情况</a>
+      <span>与</span>
+      <a href="{{ url_for('summary') }}">学习总结</a>
+      <span>——对照历史与趋势，一起看进步。</span>
     </li>
-  </ul>
+  </ol>
 </section>
 {% endblock %}

@@ -1,71 +1,74 @@
-/* 乐学 Joy · 青案柔光台（Teal Soft Desk） */
+/* 乐学 Joy · 墨金讲堂（Ink–Gold Lecture Hall） */
 :root {
   /* Paper / surface / ink */
-  --bg: #f4f7fa;
-  --paper: #f4f7fa;
-  --bg-accent: #eef2f6;
-  --surface: #ffffff;
-  --ink: #0f172a;
-  --ink-soft: #334155;
-  --muted: #64748b;
-  --line: #e2e8f0;
-  --text: #0f172a;
-  --border: #e2e8f0;
-  --panel-bg: #ffffff;
+  --bg: #F7F7F5;
+  --paper: #F7F7F5;
+  --bg-accent: #EFEFEA;
+  --surface: #FFFFFF;
+  --ink: #0A0A0A;
+  --ink-soft: #3F3F3F;
+  --muted: #6B6B6B;
+  --line: #E4E4E0;
+  --text: #0A0A0A;
+  --border: #E4E4E0;
+  --panel-bg: #FFFFFF;
 
-  /* Teal primary + sky glow */
-  --teal: #0f766e;
-  --teal-hover: #0d9488;
-  --teal-soft: #ccfbf1;
-  --sky: #38bdf8;
-  --indigo: #0f766e;
-  --indigo-hover: #0d9488;
-  --indigo-soft: #ccfbf1;
-  --accent: #0f766e;
-  --accent-hover: #0d9488;
-  --accent-soft: #ccfbf1;
-  --focus-ring: rgba(15, 118, 110, 0.35);
+  /* Ink primary + restrained gold (legacy --teal* alias to ink/paper wash) */
+  --gold: #B8952C;
+  --gold-soft: #E8D9A8;
+  --gold-hover: #A38427;
+  --teal: #0A0A0A;
+  --teal-hover: #262626;
+  --teal-soft: #F0EFE9;
+  --sky: #E8D9A8;
+  --indigo: #0A0A0A;
+  --indigo-hover: #262626;
+  --indigo-soft: #F0EFE9;
+  --accent: #0A0A0A;
+  --accent-hover: #262626;
+  --accent-soft: #F0EFE9;
+  --focus-ring: rgba(184, 149, 44, 0.45);
 
   /* Semantic */
-  --ok-bg: #ecfdf5;
-  --ok-ink: #047857;
+  --ok-bg: #F4F4F0;
+  --ok-ink: #1A1A1A;
   --err-bg: #fef2f2;
   --err-ink: #b91c1c;
   --vermillion: #c23b2e;
 
   /* Logo ink × gold (墨跃) */
-  --logo-ink: #1c1917;
-  --logo-ink-soft: #57534e;
-  --logo-gold: #c5a46e;
-  --logo-gold-soft: #e8d5a3;
-  --seal-paper: #f7f4ef;
+  --logo-ink: #0A0A0A;
+  --logo-ink-soft: #3F3F3F;
+  --logo-gold: #B8952C;
+  --logo-gold-soft: #E8D9A8;
+  --seal-paper: #F7F7F5;
 
-  /* Domain accents (left bar / nav dots) */
-  --domain-students: #0f766e;
-  --domain-homework: #0369a1;
-  --domain-defects: #b45309;
-  --domain-summary: #047857;
-  --domain-admin: #475569;
+  /* Domain accents — ink scale; gold used for spines / labels */
+  --domain-students: #0A0A0A;
+  --domain-homework: #0A0A0A;
+  --domain-defects: #0A0A0A;
+  --domain-summary: #3F3F3F;
+  --domain-admin: #3F3F3F;
 
-  --font: "Outfit", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Hiragino Sans GB", sans-serif;
-  --font-display: "Outfit", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Hiragino Sans GB", sans-serif;
-  --mono: "Cascadia Mono", "Consolas", "Microsoft YaHei", monospace;
-  --radius: 12px;
-  --radius-panel: 16px;
+  --font: "DM Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Hiragino Sans GB", sans-serif;
+  --font-display: "Newsreader", "Songti SC", "Noto Serif SC", "SimSun", serif;
+  --mono: "IBM Plex Mono", "Cascadia Mono", "Consolas", "Microsoft YaHei", monospace;
+  --radius: 8px;
+  --radius-panel: 10px;
   --max: 1100px;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.06);
-  --shadow-lg: 0 4px 6px rgba(15, 23, 42, 0.04), 0 12px 32px rgba(15, 23, 42, 0.08);
+  --shadow-sm: 0 1px 2px rgba(10, 10, 10, 0.04);
+  --shadow: 0 1px 2px rgba(10, 10, 10, 0.04), 0 4px 14px rgba(10, 10, 10, 0.05);
+  --shadow-lg: 0 4px 6px rgba(10, 10, 10, 0.04), 0 12px 28px rgba(10, 10, 10, 0.07);
   --ring: 1px solid var(--line);
 
-  /* Fluent light layering (one elev tier for cards) */
-  --mica: #eef1f4;
-  --mica-tint: #e8eef2;
-  --acrylic-bg: rgba(255, 255, 255, 0.72);
-  --contour: #e2e8f0;
-  --elev-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 14px rgba(15, 23, 42, 0.07);
-  --elev-menu: 0 2px 4px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.1);
-  --fluent-radius: 12px;
+  /* Lecture-hall paper layering (selector names kept) */
+  --mica: #F7F7F5;
+  --mica-tint: #F0F0EC;
+  --acrylic-bg: rgba(247, 247, 245, 0.88);
+  --contour: #E4E4E0;
+  --elev-card: 0 1px 2px rgba(10, 10, 10, 0.04), 0 3px 12px rgba(10, 10, 10, 0.05);
+  --elev-menu: 0 2px 4px rgba(10, 10, 10, 0.05), 0 8px 20px rgba(10, 10, 10, 0.08);
+  --fluent-radius: 8px;
 }
 
 *,
@@ -85,17 +88,17 @@ body {
   color: var(--ink);
   --glow-x: 0;
   --glow-y: 0;
-  background-color: var(--mica);
+  background-color: var(--paper);
   background-image:
-    radial-gradient(ellipse 70% 50% at calc(12% + var(--glow-x) * 1%), calc(-8% + var(--glow-y) * 1%), rgba(15, 118, 110, 0.1), transparent 55%),
-    radial-gradient(ellipse 55% 42% at calc(88% + var(--glow-x) * 1%), calc(4% + var(--glow-y) * 1%), rgba(197, 164, 110, 0.08), transparent 50%),
-    linear-gradient(180deg, var(--mica-tint) 0%, var(--mica) 45%, #e4e9ee 100%);
+    radial-gradient(ellipse 65% 45% at calc(8% + var(--glow-x) * 1%), calc(-6% + var(--glow-y) * 1%), rgba(10, 10, 10, 0.05), transparent 58%),
+    radial-gradient(ellipse 50% 38% at calc(92% + var(--glow-x) * 1%), calc(6% + var(--glow-y) * 1%), rgba(184, 149, 44, 0.06), transparent 55%),
+    linear-gradient(180deg, var(--mica-tint) 0%, var(--paper) 48%, #EEEEEA 100%);
   background-attachment: fixed;
   line-height: 1.55;
 }
 
 a {
-  color: var(--teal);
+  color: var(--ink);
   text-decoration: none;
 }
 
@@ -235,7 +238,7 @@ a:hover {
   animation: seal-pop 0.5s ease both;
 }
 
-/* Header — glass shell (Fluent acrylic) */
+/* Header — ink-line paper shell */
 .site-header,
 .site-header-glass {
   position: sticky;
@@ -243,9 +246,10 @@ a:hover {
   z-index: 20;
   background: var(--acrylic-bg);
   color: var(--ink);
-  border-bottom: 1px solid var(--contour);
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom: 1px solid var(--line);
+  box-shadow: inset 0 -1px 0 rgba(184, 149, 44, 0.22);
+  backdrop-filter: blur(10px) saturate(1.05);
+  -webkit-backdrop-filter: blur(10px) saturate(1.05);
   padding-top: env(safe-area-inset-top, 0);
 }
 
@@ -285,12 +289,12 @@ a:hover {
 }
 
 .nav-menu-btn:hover {
-  background: var(--teal-soft);
-  border-color: rgba(15, 118, 110, 0.35);
+  background: var(--gold-soft);
+  border-color: rgba(184, 149, 44, 0.45);
 }
 
 .nav-menu-btn:focus-visible {
-  outline: 2px solid var(--teal);
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
 
@@ -316,7 +320,7 @@ a:hover {
   text-decoration: none;
 }
 
-/* Brand seal — rice paper + ink haze / gold glow on leap diagonal */
+/* Brand seal — paper + gold point */
 .brand-seal {
   display: inline-flex;
   align-items: center;
@@ -326,18 +330,18 @@ a:hover {
   flex-shrink: 0;
   background-color: var(--seal-paper);
   background-image:
-    radial-gradient(ellipse 85% 75% at 16% 86%, rgba(28, 25, 23, 0.14), transparent 62%),
-    radial-gradient(ellipse 75% 65% at 86% 14%, rgba(197, 164, 110, 0.32), transparent 58%);
+    radial-gradient(ellipse 80% 70% at 18% 84%, rgba(10, 10, 10, 0.08), transparent 62%),
+    radial-gradient(ellipse 70% 60% at 84% 16%, rgba(184, 149, 44, 0.18), transparent 58%);
   color: var(--logo-ink);
-  border: 1px solid #c5a46e55;
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.05), 0 4px 12px rgba(197, 164, 110, 0.14);
-  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: none;
+  transition: border-color 0.2s ease, transform 0.15s ease;
 }
 
 .brand:hover .brand-seal {
-  border-color: rgba(197, 164, 110, 0.55);
-  box-shadow: 0 2px 4px rgba(28, 25, 23, 0.07), 0 8px 18px rgba(197, 164, 110, 0.22);
+  border-color: var(--gold);
+  box-shadow: none;
 }
 
 .brand-mark {
@@ -348,7 +352,7 @@ a:hover {
 }
 
 .brand-mark-bleed {
-  fill: rgba(28, 25, 23, 0.14);
+  fill: rgba(10, 10, 10, 0.14);
 }
 
 .brand-mark-bleed-faint {
@@ -410,10 +414,10 @@ a:hover {
 .brand-joy {
   font-family: var(--font-display);
   font-weight: 600;
-  font-style: normal;
+  font-style: italic;
   letter-spacing: 0;
   margin-left: 0.15em;
-  color: var(--teal);
+  color: var(--gold);
 }
 
 .brand-sub {
@@ -481,15 +485,16 @@ a:hover {
 
 .md-menu-trigger:hover,
 .md-menu-trigger:focus-visible {
-  color: var(--teal);
-  background: var(--teal-soft);
+  color: var(--ink);
+  background: var(--gold-soft);
   outline: none;
 }
 
 .md-menu-trigger.is-active,
 .md-menu.is-open .md-menu-trigger {
-  color: var(--teal);
-  background: var(--teal-soft);
+  color: var(--ink);
+  background: var(--gold-soft);
+  box-shadow: inset 0 -2px 0 var(--gold);
 }
 
 .md-menu-panel {
@@ -528,15 +533,16 @@ a:hover {
 .md-menu-panel a:focus-visible,
 .md-menu-panel [role="menuitem"]:hover,
 .md-menu-panel [role="menuitem"]:focus-visible {
-  background: rgba(15, 118, 110, 0.08);
-  color: var(--teal);
+  background: rgba(10, 10, 10, 0.04);
+  color: var(--ink);
   outline: none;
   text-decoration: none;
+  box-shadow: inset 2px 0 0 var(--gold);
 }
 
 .md-menu-panel a.active {
-  background: var(--teal-soft);
-  color: var(--teal);
+  background: var(--gold-soft);
+  color: var(--ink);
   font-weight: 650;
 }
 
@@ -558,8 +564,8 @@ a:hover {
 
 .md-menu-foot:hover,
 .md-menu-foot:focus-visible {
-  color: var(--teal);
-  background: rgba(15, 118, 110, 0.06);
+  color: var(--ink);
+  background: var(--gold-soft);
   outline: none;
 }
 
@@ -639,19 +645,13 @@ a:hover {
   border-radius: 50%;
   flex-shrink: 0;
   margin-right: 0.2rem;
-  background: var(--domain-admin);
+  background: var(--gold);
 }
 
-.nav-group-record::before {
-  background: var(--domain-students);
-}
-
-.nav-group-view::before {
-  background: var(--domain-summary);
-}
-
+.nav-group-record::before,
+.nav-group-view::before,
 .nav-group-manage::before {
-  background: var(--domain-admin);
+  background: var(--gold);
 }
 
 .nav-group + .nav-group {
@@ -673,46 +673,42 @@ a:hover {
 
 .nav a:hover {
   color: var(--ink);
-  background: rgba(15, 23, 42, 0.04);
+  background: rgba(10, 10, 10, 0.04);
   text-decoration: none;
 }
 
 .nav a.active {
-  color: var(--teal);
+  color: var(--ink);
   font-weight: 600;
-  background: var(--teal-soft);
+  background: var(--gold-soft);
+  box-shadow: inset 0 -2px 0 var(--gold);
 }
 
-.nav-group-record a.active {
-  color: var(--domain-students);
-  background: rgba(15, 118, 110, 0.12);
-}
-
-.nav-group-view a.active {
-  color: var(--domain-summary);
-  background: rgba(4, 120, 87, 0.1);
-}
-
+.nav-group-record a.active,
+.nav-group-view a.active,
 .nav-group-manage a.active {
-  color: var(--domain-admin);
-  background: rgba(71, 85, 105, 0.1);
+  color: var(--ink);
+  background: var(--gold-soft);
 }
 
-/* Notebook double-rule signature */
-.rule-double {
+/* Gold annotate-rule signature (教师圈点) */
+.rule-double,
+.annotate-rule {
   position: relative;
   padding-bottom: 0.85rem;
 }
 
-.rule-double::after {
+.rule-double::after,
+.annotate-rule::after {
   content: "";
   position: absolute;
   left: 0;
-  bottom: 0;
-  width: min(7.5rem, 40%);
-  height: 5px;
-  border-top: 1.5px solid var(--teal);
-  border-bottom: 1.5px solid var(--teal);
+  bottom: 0.2rem;
+  width: min(8rem, 42%);
+  height: 1.5px;
+  background: var(--gold);
+  border: none;
+  transform: scaleX(0);
   transform-origin: left center;
   animation: rule-draw 0.55s ease both 0.15s;
 }
@@ -752,11 +748,13 @@ h1 {
   content: "";
   position: absolute;
   left: 0;
-  bottom: 0;
+  bottom: 0.15rem;
   width: min(5.5rem, 35%);
-  height: 5px;
-  border-top: 1.5px solid rgba(15, 118, 110, 0.55);
-  border-bottom: 1.5px solid rgba(15, 118, 110, 0.55);
+  height: 1.5px;
+  background: var(--gold);
+  border: none;
+  transform-origin: left center;
+  animation: rule-draw 0.5s ease both 0.1s;
 }
 
 .page-intro p,
@@ -788,10 +786,11 @@ h1 {
 .fluent-stack::before {
   content: "";
   position: absolute;
-  inset: 0.55rem -0.35rem -0.35rem 0.35rem;
+  inset: 0.5rem -0.3rem -0.3rem 0.3rem;
   border-radius: var(--fluent-radius);
-  border: 1px solid var(--contour);
-  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--gold);
+  background: rgba(255, 255, 255, 0.7);
   z-index: 0;
   pointer-events: none;
 }
@@ -848,17 +847,23 @@ h1 {
 }
 
 .stat-num {
+  font-family: var(--mono);
   font-size: 1.75rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   color: var(--ink);
   letter-spacing: -0.02em;
 }
 
-.stat:nth-child(1) .stat-num { color: var(--domain-students); }
-.stat:nth-child(2) .stat-num { color: var(--domain-homework); }
-.stat:nth-child(3) .stat-num { color: var(--domain-defects); }
+.stat:nth-child(1) .stat-num,
+.stat:nth-child(2) .stat-num,
+.stat:nth-child(3) .stat-num { color: var(--ink); }
+
+.home-orient .stats-row {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
 
 .stat-label {
   color: var(--muted);
@@ -892,8 +897,8 @@ h1 {
 }
 
 .link-list a:hover {
-  border-color: rgba(15, 118, 110, 0.4);
-  background: var(--teal-soft);
+  border-color: var(--ink);
+  background: var(--gold-soft);
   text-decoration: none;
   box-shadow: var(--shadow);
   transform: translateY(-1px);
@@ -962,8 +967,8 @@ input:focus,
 select:focus,
 textarea:focus {
   outline: 2px solid var(--focus-ring);
-  border-color: var(--teal);
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(184, 149, 44, 0.18);
 }
 
 .form-grid-spaced {
@@ -1007,7 +1012,7 @@ textarea:focus {
   border: var(--ring);
   background: #fff;
   color: var(--ink);
-  border-radius: 999px;
+  border-radius: 6px;
   padding: 0.55rem 1.15rem;
   font-weight: 600;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease,
@@ -1059,8 +1064,8 @@ textarea:focus {
 .btn-primary.is-loading,
 .btn-primary.is-loading:disabled,
 .btn-primary.is-loading[disabled] {
-  background: var(--teal);
-  border-color: var(--teal);
+  background: var(--ink);
+  border-color: var(--ink);
   color: #fff;
 }
 
@@ -1083,15 +1088,15 @@ textarea:focus {
 }
 
 .btn-primary {
-  background: var(--teal);
-  border-color: var(--teal);
+  background: var(--ink);
+  border-color: var(--ink);
   color: #fff;
-  box-shadow: 0 1px 2px rgba(15, 118, 110, 0.2), 0 4px 12px rgba(15, 118, 110, 0.18);
+  box-shadow: 0 1px 2px rgba(10, 10, 10, 0.12), inset 0 -2px 0 rgba(184, 149, 44, 0.55);
 }
 
 .btn-primary:hover {
-  background: var(--teal-hover);
-  border-color: var(--teal-hover);
+  background: #262626;
+  border-color: #262626;
   color: #fff;
 }
 
@@ -1115,7 +1120,7 @@ textarea:focus {
 .home-entry-list a:focus-visible,
 .link-list a:focus-visible,
 .btn-ghost:focus-visible {
-  outline: 2px solid var(--teal);
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
 
@@ -1210,9 +1215,9 @@ textarea:focus {
 }
 
 .help-tip > summary:hover {
-  border-color: var(--teal);
-  color: var(--teal);
-  background: var(--teal-soft);
+  border-color: var(--gold);
+  color: var(--ink);
+  background: var(--gold-soft);
 }
 
 .help-tip > summary:focus-visible {
@@ -1221,9 +1226,9 @@ textarea:focus {
 }
 
 .help-tip[open] > summary {
-  border-color: var(--teal);
-  color: var(--teal);
-  background: var(--teal-soft);
+  border-color: var(--gold);
+  color: var(--ink);
+  background: var(--gold-soft);
 }
 
 .help-tip-body {
@@ -1427,7 +1432,7 @@ tbody tr:hover {
   height: var(--bar-h, 0%);
   min-height: 0.25rem;
   margin-top: auto;
-  background: linear-gradient(180deg, var(--teal), var(--sky));
+  background: linear-gradient(180deg, var(--ink), var(--gold));
   border-radius: 6px 6px 0 0;
 }
 
@@ -1475,10 +1480,10 @@ tbody tr:hover {
   display: inline-block;
   margin: 0 0.35rem 0.35rem 0;
   padding: 0.15rem 0.55rem;
-  border-radius: 999px;
-  background: var(--teal-soft);
-  border: 1px solid rgba(15, 118, 110, 0.35);
-  color: var(--teal);
+  border-radius: 4px;
+  background: var(--gold-soft);
+  border: 1px solid rgba(184, 149, 44, 0.4);
+  color: var(--ink);
   font-size: 0.85rem;
 }
 
@@ -1544,9 +1549,9 @@ tbody tr:hover {
   flex-shrink: 0;
   background-color: var(--seal-paper);
   background-image:
-    radial-gradient(ellipse 85% 75% at 16% 86%, rgba(28, 25, 23, 0.12), transparent 62%),
-    radial-gradient(ellipse 75% 65% at 86% 14%, rgba(197, 164, 110, 0.28), transparent 58%);
-  border: 1px solid #c5a46e55;
+    radial-gradient(ellipse 85% 75% at 16% 86%, rgba(10, 10, 10, 0.12), transparent 62%),
+    radial-gradient(ellipse 75% 65% at 86% 14%, rgba(184, 149, 44, 0.28), transparent 58%);
+  border: 1px solid rgba(184, 149, 44, 0.35);
   border-radius: 8px;
   color: var(--logo-ink);
   animation: stamp-in 0.35s cubic-bezier(0.22, 1.2, 0.36, 1) both;
@@ -1566,8 +1571,8 @@ tbody tr:hover {
 .flash-success {
   background: var(--ok-bg);
   color: var(--ok-ink);
-  border-color: #a7f3d0;
-  border-left-color: #047857;
+  border-color: var(--line);
+  border-left-color: var(--gold);
 }
 
 .flash-error {
@@ -1583,7 +1588,7 @@ tbody tr:hover {
   padding: 1rem 0 calc(1.5rem + env(safe-area-inset-bottom, 0px));
   color: var(--muted);
   font-size: 0.85rem;
-  background: rgba(255, 255, 255, 0.45);
+  background: rgba(247, 247, 245, 0.85);
 }
 
 .site-footer p {
@@ -1620,7 +1625,8 @@ tbody tr:hover {
 
 .login-card {
   background: var(--surface);
-  border: 1px solid var(--contour);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--gold);
   border-radius: var(--fluent-radius);
   padding: 2rem 1.65rem 1.65rem;
   box-shadow: var(--elev-card);
@@ -1677,7 +1683,7 @@ tbody tr:hover {
 .login-submit {
   width: 100%;
   margin-top: 0.35rem;
-  border-radius: 999px;
+  border-radius: 6px;
 }
 
 .auth-switch {
@@ -1700,7 +1706,7 @@ tbody tr:hover {
   font-size: 1.75rem;
   font-weight: 700;
   letter-spacing: 0.2em;
-  color: var(--teal);
+  color: var(--ink);
 }
 
 .teacher-key-timer {
@@ -1719,22 +1725,21 @@ tbody tr:hover {
 }
 
 .teacher-key-ring-progress {
-  stroke: var(--teal);
+  stroke: var(--gold);
   stroke-linecap: round;
   transition: stroke-dashoffset 0.35s linear;
 }
 
-/* Landing — ink haze (lower-left) + gold glow (upper-right), same leap axis */
+/* Landing — daylight paper + restrained ink wash */
 .landing-body {
   min-height: 100vh;
-  background-color: #f7f4ef;
+  background-color: var(--paper);
   background-image:
-    radial-gradient(ellipse 55% 48% at calc(10% + var(--glow-x) * 1%), calc(88% + var(--glow-y) * 1%), rgba(28, 25, 23, 0.1), transparent 58%),
-    radial-gradient(ellipse 42% 38% at calc(88% + var(--glow-x) * 1%), calc(8% + var(--glow-y) * 1%), rgba(232, 213, 163, 0.45), transparent 55%),
-    radial-gradient(ellipse 35% 28% at 72% 22%, rgba(197, 164, 110, 0.14), transparent 60%),
-    linear-gradient(180deg, #faf8f4 0%, #f7f4ef 45%, #f1eee8 100%);
-  background-size: 120% 120%, 120% 120%, 100% 100%, auto;
-  animation: glow-drift 18s ease-in-out infinite;
+    radial-gradient(ellipse 58% 50% at calc(12% + var(--glow-x) * 0.4%), calc(82% + var(--glow-y) * 0.4%), rgba(10, 10, 10, 0.07), transparent 60%),
+    radial-gradient(ellipse 40% 34% at calc(88% + var(--glow-x) * 0.35%), calc(12% + var(--glow-y) * 0.35%), rgba(184, 149, 44, 0.08), transparent 58%),
+    linear-gradient(180deg, #FAFAF8 0%, var(--paper) 50%, #EEEEEA 100%);
+  background-size: 100% 100%, 100% 100%, auto;
+  animation: none;
 }
 
 .landing-body.is-glow-follow {
@@ -1757,17 +1762,17 @@ tbody tr:hover {
 .landing-hero::before {
   content: "";
   position: absolute;
-  inset: -10% -20% auto auto;
-  width: min(28rem, 70vw);
-  height: min(22rem, 50vw);
+  inset: -8% -18% auto auto;
+  width: min(26rem, 65vw);
+  height: min(20rem, 48vw);
   background:
-    radial-gradient(closest-side, rgba(232, 213, 163, 0.42), transparent 70%),
-    radial-gradient(closest-side, rgba(28, 25, 23, 0.08), transparent 72%);
-  filter: blur(8px);
+    radial-gradient(closest-side, rgba(10, 10, 10, 0.05), transparent 72%),
+    radial-gradient(closest-side, rgba(184, 149, 44, 0.08), transparent 70%);
+  filter: blur(12px);
   z-index: -1;
   pointer-events: none;
-  animation: glow-drift 14s ease-in-out infinite;
-  transition: transform 0.35s ease-out;
+  animation: none;
+  transition: transform 0.4s ease-out;
 }
 
 .landing-body.is-glow-follow .landing-hero::before {
@@ -1801,10 +1806,9 @@ tbody tr:hover {
 
 .landing-brand .brand-joy {
   font-size: 0.92em;
-  background: linear-gradient(105deg, var(--teal) 0%, #0ea5e9 55%, var(--sky) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  font-style: italic;
+  background: none;
+  color: var(--gold);
 }
 
 .landing-headline {
@@ -1818,10 +1822,9 @@ tbody tr:hover {
 }
 
 .landing-headline .grad-word {
-  background: linear-gradient(100deg, var(--teal), var(--sky));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  background: none;
+  color: var(--ink);
+  box-shadow: inset 0 -0.12em 0 var(--gold-soft);
 }
 
 .landing-lead {
@@ -1849,7 +1852,7 @@ tbody tr:hover {
   display: inline-block;
   padding: 0.55rem 1.15rem;
   border: 1.5px solid var(--ink);
-  border-radius: 999px;
+  border-radius: 6px;
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -1861,7 +1864,7 @@ tbody tr:hover {
 }
 
 .btn-ghost:hover {
-  background: rgba(15, 23, 42, 0.04);
+  background: rgba(10, 10, 10, 0.04);
   text-decoration: none;
 }
 
@@ -1895,11 +1898,12 @@ tbody tr:hover {
 .landing-feature-list li {
   display: grid;
   gap: 0.35rem;
-  padding: 1.1rem 1.15rem;
-  background: rgba(255, 255, 255, 0.72);
-  border: var(--ring);
-  border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-sm);
+  padding: 1.1rem 0 1.1rem 1rem;
+  background: transparent;
+  border: none;
+  border-left: 2px solid var(--gold);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .landing-feature-list strong {
@@ -1954,9 +1958,15 @@ tbody tr:hover {
   margin: 0;
   font-size: 0.82rem;
   font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-transform: none;
   color: var(--muted);
+}
+
+.home-cards-title::before {
+  content: "讲义 · ";
+  color: var(--gold);
+  font-weight: 600;
 }
 
 .home-card-list,
@@ -1975,7 +1985,7 @@ tbody tr:hover {
   gap: 0.15rem;
   padding: 0.95rem 1.1rem 0.95rem 1.15rem;
   border: var(--ring);
-  border-left: 3px solid var(--domain-admin);
+  border-left: 3px solid var(--gold);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
@@ -2032,19 +2042,19 @@ tbody tr:hover {
 }
 
 .home-card-list a.domain-students,
-.home-entry-list a.domain-students { border-left-color: var(--domain-students); }
+.home-entry-list a.domain-students { border-left-color: var(--gold); }
 .home-card-list a.domain-homework,
-.home-entry-list a.domain-homework { border-left-color: var(--domain-homework); }
+.home-entry-list a.domain-homework { border-left-color: var(--ink); }
 .home-card-list a.domain-defects,
-.home-entry-list a.domain-defects { border-left-color: var(--domain-defects); }
+.home-entry-list a.domain-defects { border-left-color: var(--gold); }
 .home-card-list a.domain-summary,
-.home-entry-list a.domain-summary { border-left-color: var(--domain-summary); }
+.home-entry-list a.domain-summary { border-left-color: var(--ink); }
 .home-card-list a.domain-admin,
-.home-entry-list a.domain-admin { border-left-color: var(--domain-admin); }
+.home-entry-list a.domain-admin { border-left-color: var(--ink-soft); }
 
 .home-card-list a:hover,
 .home-entry-list a:hover {
-  border-color: rgba(15, 118, 110, 0.35);
+  border-color: var(--ink);
   background: #ffffff;
   text-decoration: none;
   box-shadow: var(--shadow);
@@ -2066,7 +2076,7 @@ tbody tr:hover {
 .home-entry-list a.home-entry:focus-visible::after {
   opacity: 1;
   transform: translate(0, -50%);
-  color: var(--teal);
+  color: var(--gold);
 }
 
 .home-card-list a.domain-students:hover,
@@ -2132,7 +2142,7 @@ tbody tr:hover {
 }
 
 .user-bar-link {
-  color: var(--teal);
+  color: var(--ink);
   font-weight: 600;
   text-decoration: none;
   padding: 0.2rem 0.35rem;
@@ -2140,8 +2150,10 @@ tbody tr:hover {
 
 .user-bar-link:hover,
 .user-bar-link[aria-current="page"] {
-  color: var(--teal-hover);
+  color: var(--ink);
   text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-underline-offset: 3px;
 }
 
 .logout-form {
@@ -2169,11 +2181,12 @@ tbody tr:hover {
 
 /* Landing light header */
 .site-header-light {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(247, 247, 245, 0.9);
   color: var(--ink);
-  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom: 1px solid var(--line);
+  box-shadow: inset 0 -1px 0 rgba(184, 149, 44, 0.2);
+  backdrop-filter: blur(10px) saturate(1.05);
+  -webkit-backdrop-filter: blur(10px) saturate(1.05);
 }
 
 .site-header-light .brand {
@@ -2254,7 +2267,7 @@ tbody tr:hover {
 .perm-group legend {
   padding: 0 0.35rem;
   font-weight: 600;
-  color: var(--teal);
+  color: var(--ink);
 }
 
 .check-grid {
@@ -2670,7 +2683,7 @@ tbody tr:hover {
       calc(1rem + env(safe-area-inset-bottom, 0px));
     background: #ffffff;
     border-left: 1px solid var(--line);
-    box-shadow: -8px 0 28px rgba(15, 23, 42, 0.14);
+    box-shadow: -8px 0 28px rgba(10, 10, 10, 0.14);
     transform: translateX(105%);
     visibility: hidden;
     transition: transform 0.2s ease, visibility 0.2s ease;
@@ -2691,7 +2704,7 @@ tbody tr:hover {
     margin: 0;
     padding: 0;
     border: 0;
-    background: rgba(15, 23, 42, 0.4);
+    background: rgba(10, 10, 10, 0.4);
     cursor: pointer;
   }
 
@@ -2745,7 +2758,7 @@ tbody tr:hover {
 }
 
 .book-cover:focus-visible {
-  outline: 2px solid var(--teal);
+  outline: 2px solid var(--gold);
   outline-offset: 3px;
 }
 
@@ -2770,9 +2783,9 @@ tbody tr:hover {
   text-align: left;
   color: var(--seal-paper);
   background:
-    radial-gradient(ellipse 80% 55% at 18% 12%, rgba(197, 164, 110, 0.35), transparent 55%),
-    radial-gradient(ellipse 70% 60% at 88% 78%, rgba(15, 118, 110, 0.22), transparent 50%),
-    linear-gradient(155deg, #2c2825 0%, var(--logo-ink) 48%, #141210 100%);
+    radial-gradient(ellipse 80% 55% at 18% 12%, rgba(184, 149, 44, 0.28), transparent 55%),
+    radial-gradient(ellipse 70% 60% at 88% 78%, rgba(10, 10, 10, 0.35), transparent 50%),
+    linear-gradient(155deg, #1a1a1a 0%, var(--logo-ink) 48%, #0A0A0A 100%);
 }
 
 .book-cover-mark {
@@ -2783,7 +2796,7 @@ tbody tr:hover {
   height: 1.65rem;
   border-radius: 50%;
   border: 1.5px solid var(--logo-gold);
-  box-shadow: inset 0 0 0 3px rgba(197, 164, 110, 0.25);
+  box-shadow: inset 0 0 0 3px rgba(184, 149, 44, 0.25);
 }
 
 .book-cover-title {
@@ -2843,12 +2856,12 @@ tbody tr:hover {
 
 .book-intro-cue {
   font-weight: 600;
-  color: var(--teal);
+  color: var(--gold);
 }
 
 .book-hero.is-open .book-cover {
   transform: translateX(-18%);
-  box-shadow: 0 8px 28px rgba(28, 25, 23, 0.18);
+  box-shadow: 0 8px 28px rgba(10, 10, 10, 0.18);
 }
 
 .book-hero.is-open .book-cover-hint {
@@ -2902,8 +2915,8 @@ tbody tr:hover {
 
 .bay-nav-btn:hover,
 .bay-nav-btn:focus-visible {
-  border-color: var(--teal);
-  color: var(--teal);
+  border-color: var(--gold);
+  color: var(--ink);
   outline: none;
 }
 
@@ -2953,26 +2966,26 @@ tbody tr:hover {
 
 .bay-pane-ink {
   background:
-    radial-gradient(circle at 22% 30%, rgba(197, 164, 110, 0.4), transparent 42%),
-    linear-gradient(135deg, #3a342f 0%, var(--logo-ink) 55%, #1a1715 100%);
+    radial-gradient(circle at 22% 30%, rgba(184, 149, 44, 0.28), transparent 42%),
+    linear-gradient(135deg, #2a2a2a 0%, var(--logo-ink) 55%, #0A0A0A 100%);
 }
 
 .bay-pane-gold {
   background:
-    radial-gradient(circle at 70% 25%, rgba(255, 255, 255, 0.35), transparent 40%),
-    linear-gradient(145deg, #d4b57a 0%, var(--logo-gold) 45%, #9a7a45 100%);
+    radial-gradient(circle at 70% 25%, rgba(255, 255, 255, 0.3), transparent 40%),
+    linear-gradient(145deg, #E8D9A8 0%, var(--logo-gold) 45%, #8A7020 100%);
 }
 
 .bay-pane-teal {
   background:
-    radial-gradient(circle at 30% 70%, rgba(56, 189, 248, 0.25), transparent 45%),
-    linear-gradient(150deg, #0d9488 0%, var(--teal) 50%, #115e59 100%);
+    radial-gradient(circle at 30% 70%, rgba(184, 149, 44, 0.2), transparent 45%),
+    linear-gradient(150deg, #1a1a1a 0%, var(--ink) 50%, #3F3F3F 100%);
 }
 
 .bay-pane-mica {
   background:
-    radial-gradient(circle at 60% 40%, rgba(197, 164, 110, 0.28), transparent 50%),
-    linear-gradient(160deg, #f4f7fa 0%, var(--mica) 40%, #d7dee6 100%);
+    radial-gradient(circle at 60% 40%, rgba(184, 149, 44, 0.18), transparent 50%),
+    linear-gradient(160deg, #FAFAF8 0%, var(--paper) 40%, #E4E4E0 100%);
 }
 
 @supports (animation-timeline: view()) {
@@ -3053,7 +3066,7 @@ tbody tr:hover {
 }
 
 .pros-cons .pros h4 {
-  color: var(--teal);
+  color: var(--ink);
 }
 
 .pros-cons .cons h4 {

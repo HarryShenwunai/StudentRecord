@@ -369,7 +369,7 @@
     });
   }
 
-  /* ——— Landing 柔光跟随指针（fine pointer only） ——— */
+  /* ——— Landing 克制墨晕（fine pointer only；非青绿跟随） ——— */
   function initLandingGlow() {
     var hero = document.querySelector("[data-landing-glow]");
     if (!hero) return;
@@ -388,6 +388,7 @@
 
     function apply() {
       pending = false;
+      /* Low-amplitude ink wash drift (±3) — not teal pointer chase */
       root.style.setProperty("--glow-x", String(nextX));
       root.style.setProperty("--glow-y", String(nextY));
     }
@@ -395,9 +396,8 @@
     function onMove(e) {
       var w = window.innerWidth || 1;
       var h = window.innerHeight || 1;
-      /* Map pointer to ±8 range */
-      nextX = ((e.clientX / w) * 2 - 1) * 8;
-      nextY = ((e.clientY / h) * 2 - 1) * 8;
+      nextX = ((e.clientX / w) * 2 - 1) * 3;
+      nextY = ((e.clientY / h) * 2 - 1) * 3;
       if (!pending) {
         pending = true;
         requestAnimationFrame(apply);
@@ -437,8 +437,8 @@
                   data: series.map(function (p) {
                     return p.accuracy;
                   }),
-                  borderColor: "#34558b",
-                  backgroundColor: "rgba(52,85,139,0.15)",
+                  borderColor: "#0A0A0A",
+                  backgroundColor: "rgba(184,149,44,0.18)",
                   tension: 0.25,
                   fill: true
                 }
@@ -469,7 +469,7 @@
                 {
                   label: "正确率",
                   data: [s.average_accuracy, c.cohort_avg_accuracy],
-                  backgroundColor: ["#34558b", "#5a5e66"]
+                  backgroundColor: ["#0A0A0A", "#B8952C"]
                 }
               ]
             },

@@ -694,8 +694,10 @@ def test_style_css_design_tokens_and_form_types(client):
         "--border:",
         "--panel-bg:",
         "--accent-soft:",
-        "--teal:",
-        "#0f766e",
+        "--ink:",
+        "--gold:",
+        "#0A0A0A",
+        "#B8952C",
         "--domain-students:",
         "--domain-homework:",
         "--domain-defects:",
@@ -713,6 +715,7 @@ def test_style_css_design_tokens_and_form_types(client):
         ".form-actions-end",
         "@keyframes rise",
         "brand-seal",
+        ".annotate-rule",
     ):
         assert token in css
 
@@ -746,6 +749,8 @@ def test_brand_svg_ink_leap_mark(client, tmp_path):
         assert "乐学 Joy" in landing_html
         assert '<svg class="brand-mark"' in landing_html
         assert "lxgw-wenkai" not in landing_html
+        assert "annotate-rule" in landing_html
+        assert "Newsreader" in landing_html or "DM+Sans" in landing_html or "DM Sans" in landing_html
         login = c.get("/login")
         assert login.status_code == 200
         login_html = login.data.decode("utf-8")
@@ -762,7 +767,8 @@ def test_style_css_uses_modern_display_font(client):
         line for line in css.splitlines() if line.strip().startswith("--font-display:")
     )
     assert "LXGW" not in display_line
-    assert "PingFang SC" in display_line or "Microsoft YaHei" in display_line
+    assert "Newsreader" in display_line
+    assert "PingFang SC" in display_line or "Songti SC" in display_line or "Noto Serif SC" in display_line
     # Ink Leap: ink wash + gold lead; no crest leftovers.
     assert "--logo-ink:" in css
     assert "--logo-gold:" in css
@@ -770,6 +776,8 @@ def test_style_css_uses_modern_display_font(client):
     assert ".brand-mark-gold" in css
     assert "gold-dot-pulse" in css
     assert "brand-crest" not in css
+    assert "Outfit" not in css
+    assert "墨金讲堂" in css or "Ink–Gold" in css or "Ink-Gold" in css
 
 
 def test_accuracy_percent_on_homework_list(client):
@@ -833,11 +841,13 @@ def test_summary_shows_percent_not_raw_float(client):
     assert "50%" in html or "60%" in html or "80%" in html
     assert "0.5000" not in html
     assert "+0.0500" not in html
-    # Chart config (incl. #34558b series color) lives in shared app.js now.
+    # Chart config (ink/gold series color) lives in shared app.js now.
     assert 'id="summary-chart-data"' in html
     js = client.get("/static/app.js")
     assert js.status_code == 200
-    assert "#34558b" in js.data.decode("utf-8")
+    js_body = js.data.decode("utf-8")
+    assert "#0A0A0A" in js_body
+    assert "#B8952C" in js_body or "rgba(184,149,44" in js_body
 
 
 def test_shared_app_js_served_and_included(client, tmp_path):

@@ -6,13 +6,16 @@
   <title>{% block title %}乐学 Joy{% endblock %}</title>
   {# Progressive enhancement: mark JS early so mobile drawer CSS can apply before deferred app.js. #}
   <script>document.documentElement.classList.add("js-ready");</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ static_version }}">
   <script src="{{ url_for('static', filename='app.js') }}?v={{ static_version }}" defer></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
   {% if auth_enabled and current_user %}
   {# Mobile nav: one nav + user-bar DOM only (AC3/AC4). Shell wraps for drawer; no duplicated links/logout. #}
-  <header class="site-header" data-mobile-nav>
+  <header class="site-header site-header-glass" data-mobile-nav>
     <div class="wrap header-inner">
       <div class="header-brand-row">
         <a class="brand" href="{{ url_for('index') }}">
@@ -94,7 +97,7 @@
     <button type="button" class="nav-backdrop" id="nav-backdrop" data-mobile-nav-backdrop aria-label="关闭菜单" hidden tabindex="-1"></button>
   </header>
   {% elif auth_enabled and request.endpoint == 'index' %}
-  <header class="site-header site-header-light" aria-label="站点顶栏">
+  <header class="site-header site-header-light site-header-glass" aria-label="站点顶栏">
     <div class="wrap header-inner">
       <a class="brand" href="{{ url_for('index') }}">
         <span class="brand-seal" aria-hidden="true">

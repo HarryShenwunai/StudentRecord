@@ -67,10 +67,12 @@ body {
   min-height: 100vh;
   font-family: var(--font);
   color: var(--ink);
+  --glow-x: 0;
+  --glow-y: 0;
   background-color: var(--paper);
   background-image:
-    radial-gradient(ellipse 70% 50% at 12% -8%, rgba(15, 118, 110, 0.14), transparent 55%),
-    radial-gradient(ellipse 55% 42% at 88% 4%, rgba(56, 189, 248, 0.16), transparent 50%),
+    radial-gradient(ellipse 70% 50% at calc(12% + var(--glow-x) * 1%), calc(-8% + var(--glow-y) * 1%), rgba(15, 118, 110, 0.14), transparent 55%),
+    radial-gradient(ellipse 55% 42% at calc(88% + var(--glow-x) * 1%), calc(4% + var(--glow-y) * 1%), rgba(56, 189, 248, 0.16), transparent 50%),
     radial-gradient(ellipse 40% 30% at 70% 90%, rgba(15, 118, 110, 0.06), transparent 55%),
     linear-gradient(180deg, #f8fafc 0%, var(--paper) 40%, #eef4f8 100%);
   background-attachment: fixed;
@@ -145,6 +147,31 @@ a:hover {
   }
   to {
     transform: scaleX(1);
+  }
+}
+
+@keyframes spark-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.35);
+  }
+}
+
+@keyframes stamp-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.45) rotate(-12deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.92) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
   }
 }
 
@@ -322,6 +349,14 @@ a:hover {
 
 .brand-crest-spark {
   fill: var(--vermillion);
+  transform-origin: 11.1px 15.4px;
+  transform-box: fill-box;
+  transition: transform 0.2s ease;
+}
+
+.brand:hover .brand-crest-spark,
+.landing-brand:hover .brand-crest-spark {
+  animation: spark-pulse 0.7s ease;
 }
 
 .brand-text {
@@ -1237,7 +1272,62 @@ tbody tr:hover {
   box-shadow: var(--shadow-sm);
 }
 
-.flash-ok {
+.flash-stampable {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.flash-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  flex-shrink: 0;
+  background: var(--teal-soft);
+  border: 1px solid var(--teal);
+  border-radius: 8px;
+  color: var(--teal);
+  animation: stamp-in 0.35s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+.flash-stamp-crest {
+  display: block;
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.flash-stamp .brand-crest-shield {
+  fill: #ffffff;
+}
+
+.flash-stamp .brand-crest-frame,
+.flash-stamp .brand-crest-j {
+  fill: none;
+  stroke: var(--teal);
+  stroke-width: 0.7;
+}
+
+.flash-stamp .brand-crest-j {
+  stroke-width: 1.9;
+  stroke-linecap: square;
+}
+
+.flash-stamp .brand-crest-book {
+  fill: var(--teal);
+}
+
+.flash-stamp .brand-crest-spark {
+  fill: var(--vermillion);
+}
+
+.flash-text {
+  min-width: 0;
+}
+
+.flash-ok,
+.flash-success {
   background: var(--ok-bg);
   color: var(--ok-ink);
   border-color: #a7f3d0;
@@ -1364,7 +1454,7 @@ tbody tr:hover {
 .teacher-key-display {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 0.75rem 1.25rem;
   margin: 0.5rem 0 0;
 }
@@ -1377,11 +1467,36 @@ tbody tr:hover {
   color: var(--teal);
 }
 
+.teacher-key-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.teacher-key-ring {
+  display: block;
+  flex-shrink: 0;
+}
+
+.teacher-key-ring-track {
+  stroke: var(--line);
+}
+
+.teacher-key-ring-progress {
+  stroke: var(--teal);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.35s linear;
+}
+
 /* Landing */
 .landing-body {
   min-height: 100vh;
   background-size: 120% 120%, 120% 120%, 100% 100%, auto;
   animation: glow-drift 18s ease-in-out infinite;
+}
+
+.landing-body.is-glow-follow {
+  animation: none;
 }
 
 .landing-main {
@@ -1410,6 +1525,12 @@ tbody tr:hover {
   z-index: -1;
   pointer-events: none;
   animation: glow-drift 14s ease-in-out infinite;
+  transition: transform 0.35s ease-out;
+}
+
+.landing-body.is-glow-follow .landing-hero::before {
+  animation: none;
+  transform: translate(calc(var(--glow-x) * 1%), calc(var(--glow-y) * 1%));
 }
 
 .landing-brand {
@@ -1618,8 +1739,54 @@ tbody tr:hover {
   color: var(--ink);
   text-decoration: none;
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease,
-    transform 0.15s ease;
+    transform 0.15s ease, border-left-width 0.15s ease;
   box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+}
+
+.home-entry-list a.home-entry {
+  padding-right: 2.1rem;
+}
+
+.home-entry-list a.home-entry::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: currentColor;
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 0.35s ease, opacity 0.28s ease;
+}
+
+.home-entry-list a.home-entry.domain-students::before { color: var(--domain-students); }
+.home-entry-list a.home-entry.domain-homework::before { color: var(--domain-homework); }
+.home-entry-list a.home-entry.domain-defects::before { color: var(--domain-defects); }
+.home-entry-list a.home-entry.domain-summary::before { color: var(--domain-summary); }
+.home-entry-list a.home-entry.domain-admin::before { color: var(--domain-admin); }
+
+.home-entry-list a.home-entry::after {
+  content: "→";
+  position: absolute;
+  right: 0.85rem;
+  top: 50%;
+  transform: translate(4px, -50%);
+  opacity: 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease, color 0.18s ease;
+  z-index: 1;
+}
+
+.home-entry-list a.home-entry > * {
+  position: relative;
+  z-index: 1;
 }
 
 .home-card-list a.domain-students,
@@ -1640,6 +1807,24 @@ tbody tr:hover {
   text-decoration: none;
   box-shadow: var(--shadow);
   transform: translateY(-1px);
+}
+
+.home-entry-list a.home-entry:hover,
+.home-entry-list a.home-entry:focus-visible {
+  border-left-width: 5px;
+}
+
+.home-entry-list a.home-entry:hover::before,
+.home-entry-list a.home-entry:focus-visible::before {
+  opacity: 0.07;
+  transform: scaleX(1);
+}
+
+.home-entry-list a.home-entry:hover::after,
+.home-entry-list a.home-entry:focus-visible::after {
+  opacity: 1;
+  transform: translate(0, -50%);
+  color: var(--teal);
 }
 
 .home-card-list a.domain-students:hover,
@@ -2248,5 +2433,31 @@ tbody tr:hover {
   .landing-body,
   .landing-hero::before {
     animation: none !important;
+  }
+
+  .landing-body.is-glow-follow .landing-hero::before {
+    transform: none !important;
+  }
+
+  .brand:hover .brand-crest-spark,
+  .landing-brand:hover .brand-crest-spark,
+  .flash-stamp {
+    animation: none !important;
+  }
+
+  .home-entry-list a.home-entry:hover::before,
+  .home-entry-list a.home-entry:focus-visible::before {
+    opacity: 0.07;
+    transform: scaleX(1);
+  }
+
+  .home-entry-list a.home-entry:hover::after,
+  .home-entry-list a.home-entry:focus-visible::after {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+
+  .teacher-key-ring-progress {
+    transition: none !important;
   }
 }

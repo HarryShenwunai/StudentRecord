@@ -253,14 +253,32 @@
     var url = wrap.dataset.url;
     var codeEl = wrap.querySelector("[data-key-code]");
     var secEl = wrap.querySelector("[data-key-seconds]");
+    var ringEl = wrap.querySelector("[data-key-ring]");
     if (!url || !codeEl || !secEl) return;
     var remaining = parseInt(secEl.textContent, 10) || 60;
+    var RING_MAX = 60;
+    var RING_CIRC = ringEl
+      ? parseFloat(ringEl.getAttribute("stroke-dasharray")) || 2 * Math.PI * 14
+      : 0;
+    var reduceMotion =
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function setRing(secs) {
+      if (!ringEl || !RING_CIRC) return;
+      var ratio = Math.max(0, Math.min(1, secs / RING_MAX));
+      var offset = RING_CIRC * (1 - ratio);
+      if (reduceMotion) {
+        ringEl.style.transition = "none";
+      }
+      ringEl.style.strokeDashoffset = String(offset);
+    }
 
     function applyPayload(data) {
       if (!data || !data.code) return;
       codeEl.textContent = data.code;
       remaining = parseInt(data.seconds_remaining, 10) || 60;
       secEl.textContent = String(remaining);
+      setRing(remaining);
     }
 
     function tick() {
@@ -273,13 +291,120 @@
           .then(applyPayload)
           .catch(function () {
             remaining = 1;
+            setRing(remaining);
           });
       } else {
         secEl.textContent = String(remaining);
+        setRing(remaining);
       }
     }
 
+    setRing(remaining);
     setInterval(tick, 1000);
+  }
+
+  /* ——— 首页概览数字跳动 ——— */
+  function initCountUp() {
+    var nodes = document.querySelectorAll("[data-count-to]");
+    if (!nodes.length) return;
+    var reduceMotion =
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var DURATION = 700;
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    function animate(el, target) {
+      if (reduceMotion || target === 0) {
+        el.textContent = String(target);
+        return;
+      }
+      var start = null;
+      function frame(ts) {
+        if (start === null) start = ts;
+        var t = Math.min(1, (ts - start) / DURATION);
+        var value = Math.round(target * easeOutCubic(t));
+        el.textContent = String(value);
+        if (t < 1) {
+          requestAnimationFrame(frame);
+        } else {
+          el.textContent = String(target);
+        }
+      }
+      el.textContent = "0";
+      requestAnimationFrame(frame);
+    }
+
+    function run(el) {
+      if (el.getAttribute("data-count-done") === "1") return;
+      el.setAttribute("data-count-done", "1");
+      var raw = el.getAttribute("data-count-to");
+      var target = parseInt(raw, 10);
+      if (isNaN(target)) {
+        el.textContent = raw || "0";
+        return;
+      }
+      animate(el, target);
+    }
+
+    if (!("IntersectionObserver" in window)) {
+      Array.prototype.forEach.call(nodes, run);
+      return;
+    }
+
+    var observer = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          run(entry.target);
+          observer.unobserve(entry.target);
+        });
+      },
+      { threshold: 0.35 }
+    );
+
+    Array.prototype.forEach.call(nodes, function (el) {
+      observer.observe(el);
+    });
+  }
+
+  /* ——— Landing 柔光跟随指针（fine pointer only） ——— */
+  function initLandingGlow() {
+    var hero = document.querySelector("[data-landing-glow]");
+    if (!hero) return;
+    var reduceMotion =
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) return;
+    var finePointer =
+      window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+    if (!finePointer) return;
+
+    var root = document.body;
+    root.classList.add("is-glow-follow");
+    var pending = false;
+    var nextX = 0;
+    var nextY = 0;
+
+    function apply() {
+      pending = false;
+      root.style.setProperty("--glow-x", String(nextX));
+      root.style.setProperty("--glow-y", String(nextY));
+    }
+
+    function onMove(e) {
+      var w = window.innerWidth || 1;
+      var h = window.innerHeight || 1;
+      /* Map pointer to ±8 range */
+      nextX = ((e.clientX / w) * 2 - 1) * 8;
+      nextY = ((e.clientY / h) * 2 - 1) * 8;
+      if (!pending) {
+        pending = true;
+        requestAnimationFrame(apply);
+      }
+    }
+
+    window.addEventListener("pointermove", onMove, { passive: true });
   }
 
   /* ——— 学习总结图表（页面已加载 Chart.js 时启用） ——— */
@@ -456,6 +581,8 @@
     initPhotoGradeTabs();
     initRoleForms();
     initTeacherKey();
+    initCountUp();
+    initLandingGlow();
     initSummaryCharts();
     initMobileNav();
   });

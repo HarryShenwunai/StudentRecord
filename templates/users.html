@@ -11,7 +11,14 @@
   <p class="lead">教师自助注册时需填写此 Key。约每 60 秒自动更换；请仅口头或安全渠道告知本校教师。</p>
   <p class="teacher-key-display" data-teacher-key data-url="{{ url_for('teacher_key_api') }}">
     <span class="teacher-key-code" id="teacher-key-code" data-key-code>{{ teacher_access_code }}</span>
-    <span class="teacher-key-timer muted">剩余 <strong id="teacher-key-seconds" data-key-seconds>{{ teacher_key_seconds }}</strong> 秒</span>
+    <span class="teacher-key-timer muted">
+      <svg class="teacher-key-ring" viewBox="0 0 36 36" width="28" height="28" aria-hidden="true" focusable="false">
+        <circle class="teacher-key-ring-track" cx="18" cy="18" r="14" fill="none" stroke-width="3"/>
+        <circle class="teacher-key-ring-progress" data-key-ring cx="18" cy="18" r="14" fill="none" stroke-width="3"
+                stroke-dasharray="87.96" stroke-dashoffset="0" transform="rotate(-90 18 18)"/>
+      </svg>
+      剩余 <strong id="teacher-key-seconds" data-key-seconds>{{ teacher_key_seconds }}</strong> 秒
+    </span>
   </p>
 </section>
 

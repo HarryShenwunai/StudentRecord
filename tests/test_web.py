@@ -716,20 +716,19 @@ def test_style_css_design_tokens_and_form_types(client):
         assert token in css
 
 
-def test_brand_svg_crest_replaces_seal_character(client, tmp_path):
+def test_brand_svg_ink_leap_mark(client, tmp_path):
     home = client.get("/")
     assert home.status_code == 200
     home_html = home.data.decode("utf-8")
     assert "乐学 Joy" in home_html
-    # 墨盾 SVG crest inside the seal container; no glyph-in-span seal remains.
+    # 墨跃 Ink Leap mark inside the seal; no crest / glyph seal.
     assert "brand-seal" in home_html
-    assert '<svg class="brand-crest"' in home_html
-    assert "brand-crest-shield" in home_html
-    assert "brand-crest-frame" in home_html
-    assert "brand-crest-j" in home_html
-    assert "brand-crest-book" in home_html
-    assert "brand-crest-spark" in home_html
-    assert "brand-crest-dot" not in home_html
+    assert '<svg class="brand-mark"' in home_html
+    assert "brand-mark-ink" in home_html
+    assert "brand-mark-bleed" in home_html
+    assert "brand-mark-stroke" in home_html
+    assert "brand-mark-gold" in home_html
+    assert "brand-crest" not in home_html
     assert '>悦</span>' not in home_html
     assert '>乐</span>' not in home_html
     # LXGW WenKai webfont dropped in favor of the modern system sans stack.
@@ -744,7 +743,7 @@ def test_brand_svg_crest_replaces_seal_character(client, tmp_path):
         assert landing.status_code == 200
         landing_html = landing.data.decode("utf-8")
         assert "乐学 Joy" in landing_html
-        assert '<svg class="brand-crest"' in landing_html
+        assert '<svg class="brand-mark"' in landing_html
         assert "lxgw-wenkai" not in landing_html
         login = c.get("/login")
         assert login.status_code == 200
@@ -763,13 +762,13 @@ def test_style_css_uses_modern_display_font(client):
     )
     assert "LXGW" not in display_line
     assert "PingFang SC" in display_line or "Microsoft YaHei" in display_line
-    # SVG crest: paper-white shield, indigo frame/J/book, vermillion spark.
-    assert ".brand-crest-shield" in css
-    assert ".brand-crest-frame" in css
-    assert ".brand-crest-j" in css
-    assert ".brand-crest-book" in css
-    assert ".brand-crest-spark" in css
-    assert ".brand-crest-dot" not in css
+    # Ink Leap: ink wash + gold lead; no crest leftovers.
+    assert "--logo-ink:" in css
+    assert "--logo-gold:" in css
+    assert ".brand-mark-ink" in css
+    assert ".brand-mark-gold" in css
+    assert "gold-dot-pulse" in css
+    assert "brand-crest" not in css
 
 
 def test_accuracy_percent_on_homework_list(client):

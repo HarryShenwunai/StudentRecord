@@ -33,6 +33,13 @@
   --err-ink: #b91c1c;
   --vermillion: #c23b2e;
 
+  /* Logo ink × gold (墨跃) */
+  --logo-ink: #1c1917;
+  --logo-ink-soft: #57534e;
+  --logo-gold: #c5a46e;
+  --logo-gold-soft: #e8d5a3;
+  --seal-paper: #f7f4ef;
+
   /* Domain accents (left bar / nav dots) */
   --domain-students: #0f766e;
   --domain-homework: #0369a1;
@@ -150,13 +157,15 @@ a:hover {
   }
 }
 
-@keyframes spark-pulse {
+@keyframes gold-dot-pulse {
   0%,
   100% {
     transform: scale(1);
+    opacity: 1;
   }
   45% {
-    transform: scale(1.35);
+    transform: scale(1.28);
+    opacity: 0.92;
   }
 }
 
@@ -299,7 +308,7 @@ a:hover {
   text-decoration: none;
 }
 
-/* Brand seal — light teal soft / white + teal ring (NO black fill) */
+/* Brand seal — rice paper + ink haze / gold glow on leap diagonal */
 .brand-seal {
   display: inline-flex;
   align-items: center;
@@ -307,56 +316,71 @@ a:hover {
   width: 2.15rem;
   height: 2.15rem;
   flex-shrink: 0;
-  background: var(--teal-soft);
-  color: var(--teal);
-  border: 1px solid var(--teal);
+  background-color: var(--seal-paper);
+  background-image:
+    radial-gradient(ellipse 85% 75% at 16% 86%, rgba(28, 25, 23, 0.14), transparent 62%),
+    radial-gradient(ellipse 75% 65% at 86% 14%, rgba(197, 164, 110, 0.32), transparent 58%);
+  color: var(--logo-ink);
+  border: 1px solid #c5a46e55;
   border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 118, 110, 0.12);
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.05), 0 4px 12px rgba(197, 164, 110, 0.14);
   transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
 }
 
 .brand:hover .brand-seal {
-  border-color: var(--teal-hover);
-  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.08), 0 8px 18px rgba(15, 118, 110, 0.18);
+  border-color: rgba(197, 164, 110, 0.55);
+  box-shadow: 0 2px 4px rgba(28, 25, 23, 0.07), 0 8px 18px rgba(197, 164, 110, 0.22);
 }
 
-.brand-crest {
+.brand-mark {
   display: block;
-  width: 1.3rem;
-  height: 1.3rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  overflow: visible;
 }
 
-.brand-crest-shield {
-  fill: #ffffff;
+.brand-mark-bleed {
+  fill: rgba(28, 25, 23, 0.14);
 }
 
-.brand-crest-frame {
+.brand-mark-bleed-faint {
+  fill: rgba(87, 83, 78, 0.18);
+}
+
+.brand-mark-ink {
+  fill: var(--logo-ink);
+}
+
+.brand-mark-ink-mid {
+  fill: var(--logo-ink-soft);
+}
+
+.brand-mark-stroke {
+  fill: var(--logo-ink);
+}
+
+.brand-mark-stroke-tip {
   fill: none;
-  stroke: var(--teal);
-  stroke-width: 0.7;
+  stroke: var(--logo-ink);
+  stroke-width: 1.35;
+  stroke-linecap: round;
 }
 
-.brand-crest-j {
-  fill: none;
-  stroke: var(--teal);
-  stroke-width: 1.9;
-  stroke-linecap: square;
-}
-
-.brand-crest-book {
-  fill: var(--teal);
-}
-
-.brand-crest-spark {
-  fill: var(--vermillion);
-  transform-origin: 11.1px 15.4px;
+.brand-mark-gold {
+  fill: var(--logo-gold);
+  transform-origin: 22.6px 7.9px;
   transform-box: fill-box;
-  transition: transform 0.2s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
-.brand:hover .brand-crest-spark,
-.landing-brand:hover .brand-crest-spark {
-  animation: spark-pulse 0.7s ease;
+.brand-mark-gold-hi {
+  fill: var(--logo-gold-soft);
+  pointer-events: none;
+}
+
+.brand:hover .brand-mark-gold,
+.landing-brand:hover .brand-mark-gold {
+  animation: gold-dot-pulse 0.7s ease;
 }
 
 .brand-text {
@@ -1285,41 +1309,20 @@ tbody tr:hover {
   width: 1.55rem;
   height: 1.55rem;
   flex-shrink: 0;
-  background: var(--teal-soft);
-  border: 1px solid var(--teal);
+  background-color: var(--seal-paper);
+  background-image:
+    radial-gradient(ellipse 85% 75% at 16% 86%, rgba(28, 25, 23, 0.12), transparent 62%),
+    radial-gradient(ellipse 75% 65% at 86% 14%, rgba(197, 164, 110, 0.28), transparent 58%);
+  border: 1px solid #c5a46e55;
   border-radius: 8px;
-  color: var(--teal);
+  color: var(--logo-ink);
   animation: stamp-in 0.35s cubic-bezier(0.22, 1.2, 0.36, 1) both;
 }
 
-.flash-stamp-crest {
+.flash-stamp .brand-mark {
   display: block;
   width: 0.95rem;
   height: 0.95rem;
-}
-
-.flash-stamp .brand-crest-shield {
-  fill: #ffffff;
-}
-
-.flash-stamp .brand-crest-frame,
-.flash-stamp .brand-crest-j {
-  fill: none;
-  stroke: var(--teal);
-  stroke-width: 0.7;
-}
-
-.flash-stamp .brand-crest-j {
-  stroke-width: 1.9;
-  stroke-linecap: square;
-}
-
-.flash-stamp .brand-crest-book {
-  fill: var(--teal);
-}
-
-.flash-stamp .brand-crest-spark {
-  fill: var(--vermillion);
 }
 
 .flash-text {
@@ -1488,9 +1491,15 @@ tbody tr:hover {
   transition: stroke-dashoffset 0.35s linear;
 }
 
-/* Landing */
+/* Landing — ink haze (lower-left) + gold glow (upper-right), same leap axis */
 .landing-body {
   min-height: 100vh;
+  background-color: #f7f4ef;
+  background-image:
+    radial-gradient(ellipse 55% 48% at calc(10% + var(--glow-x) * 1%), calc(88% + var(--glow-y) * 1%), rgba(28, 25, 23, 0.1), transparent 58%),
+    radial-gradient(ellipse 42% 38% at calc(88% + var(--glow-x) * 1%), calc(8% + var(--glow-y) * 1%), rgba(232, 213, 163, 0.45), transparent 55%),
+    radial-gradient(ellipse 35% 28% at 72% 22%, rgba(197, 164, 110, 0.14), transparent 60%),
+    linear-gradient(180deg, #faf8f4 0%, #f7f4ef 45%, #f1eee8 100%);
   background-size: 120% 120%, 120% 120%, 100% 100%, auto;
   animation: glow-drift 18s ease-in-out infinite;
 }
@@ -1519,8 +1528,8 @@ tbody tr:hover {
   width: min(28rem, 70vw);
   height: min(22rem, 50vw);
   background:
-    radial-gradient(closest-side, rgba(56, 189, 248, 0.28), transparent 70%),
-    radial-gradient(closest-side, rgba(15, 118, 110, 0.2), transparent 72%);
+    radial-gradient(closest-side, rgba(232, 213, 163, 0.42), transparent 70%),
+    radial-gradient(closest-side, rgba(28, 25, 23, 0.08), transparent 72%);
   filter: blur(8px);
   z-index: -1;
   pointer-events: none;
@@ -1552,9 +1561,9 @@ tbody tr:hover {
   border-radius: 14px;
 }
 
-.landing-brand .brand-crest {
-  width: 1.85rem;
-  height: 1.85rem;
+.landing-brand .brand-mark {
+  width: 1.9rem;
+  height: 1.9rem;
 }
 
 .landing-brand .brand-joy {
@@ -2439,8 +2448,8 @@ tbody tr:hover {
     transform: none !important;
   }
 
-  .brand:hover .brand-crest-spark,
-  .landing-brand:hover .brand-crest-spark,
+  .brand:hover .brand-mark-gold,
+  .landing-brand:hover .brand-mark-gold,
   .flash-stamp {
     animation: none !important;
   }

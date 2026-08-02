@@ -385,6 +385,71 @@
     });
   }
 
+  /* ——— 手机导航抽屉：复用同一套 nav/user-bar DOM（无重复链接、无第二登出表单） ——— */
+  function initMobileNav() {
+    var header = document.querySelector("[data-mobile-nav]");
+    if (!header) return;
+    var toggle = header.querySelector("[data-mobile-nav-toggle]");
+    var panel = header.querySelector("[data-mobile-nav-panel]");
+    var backdrop = header.querySelector("[data-mobile-nav-backdrop]");
+    if (!toggle || !panel) return;
+
+    var mq = window.matchMedia("(max-width: 640px)");
+
+    function setOpen(open) {
+      if (!mq.matches) {
+        open = false;
+      }
+      header.classList.toggle("is-nav-open", open);
+      document.body.classList.toggle("is-nav-locked", open);
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      if (backdrop) {
+        backdrop.hidden = !open;
+      }
+    }
+
+    function isOpen() {
+      return header.classList.contains("is-nav-open");
+    }
+
+    toggle.addEventListener("click", function () {
+      setOpen(!isOpen());
+    });
+
+    if (backdrop) {
+      backdrop.addEventListener("click", function () {
+        setOpen(false);
+      });
+    }
+
+    panel.querySelectorAll("a").forEach(function (link) {
+      link.addEventListener("click", function () {
+        setOpen(false);
+      });
+    });
+
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && isOpen()) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+
+    function onViewportChange() {
+      if (!mq.matches) {
+        setOpen(false);
+      }
+    }
+
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", onViewportChange);
+    } else if (typeof mq.addListener === "function") {
+      mq.addListener(onViewportChange);
+    }
+
+    setOpen(false);
+  }
+
   ready(function () {
     initFormLoading();
     initFilePreview();
@@ -392,5 +457,6 @@
     initRoleForms();
     initTeacherKey();
     initSummaryCharts();
+    initMobileNav();
   });
 })();

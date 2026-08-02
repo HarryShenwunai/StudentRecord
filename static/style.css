@@ -156,6 +156,7 @@ a:hover {
   color: var(--ink);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(8px);
+  padding-top: env(safe-area-inset-top, 0);
 }
 
 .header-inner {
@@ -165,6 +166,50 @@ a:hover {
   justify-content: space-between;
   gap: 0.75rem 1.5rem;
   padding: 0.85rem 0;
+}
+
+/* Desktop: brand row + panel contents sit in one flex row (single nav DOM). */
+.header-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.nav-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nav-menu-btn:hover {
+  background: var(--bg-accent);
+  border-color: var(--ink-soft);
+}
+
+.nav-menu-btn:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+
+.nav-panel {
+  display: contents;
+}
+
+.nav-backdrop {
+  display: none;
 }
 
 .brand {
@@ -356,6 +401,7 @@ a:hover {
 /* Main */
 .main {
   padding: 1.75rem 0 3rem;
+  padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
 }
 
 .page-intro,
@@ -566,8 +612,10 @@ textarea:focus {
 
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.25rem;
+  align-items: center;
 }
 
 .btn {
@@ -1100,7 +1148,7 @@ tbody tr:hover {
 /* Footer */
 .site-footer {
   border-top: 1px solid var(--line);
-  padding: 1rem 0 1.5rem;
+  padding: 1rem 0 calc(1.5rem + env(safe-area-inset-bottom, 0px));
   color: var(--muted);
   font-size: 0.85rem;
 }
@@ -1799,45 +1847,158 @@ tbody tr:hover {
     grid-template-columns: 1fr;
   }
 
+  .home-card-list {
+    grid-template-columns: 1fr;
+  }
+
+  /* —— Mobile header (no-JS fallback): stacked, wrap-visible nav —— */
   .header-inner {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+
+  .header-brand-row {
+    width: 100%;
+  }
+
+  .nav-menu-btn {
+    display: inline-flex;
+  }
+
+  .site-header-light .nav-menu-btn {
+    display: none;
+  }
+
+  .nav-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    width: 100%;
+  }
+
+  .nav {
+    width: 100%;
+    flex-direction: column;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0.55rem;
+    overflow: visible;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .nav-group {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .nav-group + .nav-group {
+    padding-left: 0;
+    margin-left: 0;
+    border-left: none;
+  }
+
+  .nav a {
+    padding: 0.55rem 0.7rem;
+    min-height: 2.75rem;
+    font-size: 0.95rem;
+    display: inline-flex;
+    align-items: center;
   }
 
   .user-bar,
   .landing-auth-links {
     margin-left: 0;
-  }
-
-  .nav {
     width: 100%;
-    flex-wrap: nowrap;
-    gap: 0.2rem 0.5rem;
-    padding-bottom: 0.15rem;
-    scrollbar-width: none;
-    mask-image: linear-gradient(90deg, #000 93%, transparent 100%);
-    -webkit-mask-image: linear-gradient(90deg, #000 93%, transparent 100%);
   }
 
-  .nav::-webkit-scrollbar {
+  .user-bar {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .user-bar-link,
+  .user-bar-logout {
+    min-height: 2.75rem;
+    padding: 0.45rem 0.75rem;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .landing-auth-links a:not(.btn) {
+    min-height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.35rem 0.5rem;
+  }
+
+  /* Touch targets */
+  .help-tip > summary {
+    width: 2.75rem;
+    height: 2.75rem;
+    font-size: 0.95rem;
+  }
+
+  .btn-sm {
+    min-height: 2.5rem;
+    padding: 0.45rem 0.85rem;
+  }
+
+  .photo-grade-tab {
+    min-height: 2.75rem;
+    padding: 0.55rem 0.85rem;
+  }
+
+  .row-actions .btn {
+    margin: 0.2rem 0.25rem 0.2rem 0;
+  }
+
+  /* —— With JS: drawer replaces always-visible stack (AC2) —— */
+  html.js-ready .site-header[data-mobile-nav] .nav-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    width: min(20rem, 88vw);
+    max-width: 100%;
+    padding: calc(1rem + env(safe-area-inset-top, 0px)) 1rem
+      calc(1rem + env(safe-area-inset-bottom, 0px));
+    background: #fffefa;
+    border-left: 1px solid var(--line);
+    box-shadow: -8px 0 24px rgba(20, 18, 18, 0.12);
+    transform: translateX(105%);
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s ease;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  html.js-ready .site-header[data-mobile-nav].is-nav-open .nav-panel {
+    transform: translateX(0);
+    visibility: visible;
+  }
+
+  html.js-ready .site-header[data-mobile-nav] .nav-backdrop {
     display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: rgba(20, 18, 18, 0.4);
+    cursor: pointer;
   }
 
-  .nav a {
-    padding: 0.5rem 0.55rem;
-    font-size: 0.9rem;
+  html.js-ready .site-header[data-mobile-nav].is-nav-open .nav-backdrop {
+    display: block;
   }
 
-  .nav-group::before {
-    margin-right: 0.1rem;
-  }
-
-  .nav-group + .nav-group {
-    padding-left: 0.45rem;
-  }
-
-  .home-card-list {
-    grid-template-columns: 1fr;
+  html.js-ready body.is-nav-locked {
+    overflow: hidden;
   }
 }
 

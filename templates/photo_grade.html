@@ -70,12 +70,13 @@
           <summary aria-label="上传说明">?</summary>
           <div class="help-tip-body">
             <p>支持 JPEG / PNG / WebP / GIF；单张上限 5 MB，一次最多 10 张。建议一次上传 1–3 张。</p>
+            <p>手机可拍照或从相册选择（不强制仅相机，以免无法选已有照片）。</p>
             <p>多图会串行调用视觉 API，耗时与费用随张数增加；超时会跳过剩余图片并展示已成功结果。请确保红笔勾叉清晰可见。</p>
           </div>
         </details>
       </div>
       <input id="pg-images" type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" multiple required data-file-preview="thumbs" data-file-preview-unit="张">
-      <span class="hint">可多选；红笔勾叉需清晰。</span>
+      <span class="hint">可拍照或从相册多选；红笔勾叉需清晰。不强制仅相机。</span>
     </div>
     <div class="form-actions span-2">
       <button type="submit" class="btn btn-primary" data-loading-text="正在识别，请稍候…" {% if not config_ready %}disabled aria-describedby="pg-disabled-hint"{% endif %}>开始识别</button>

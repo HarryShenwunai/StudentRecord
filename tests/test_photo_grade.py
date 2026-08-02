@@ -311,6 +311,10 @@ def test_photo_grade_form_loading_preview_and_csrf_hooks(client):
     assert 'data-loading-note="#pg-loading-note"' in html
     assert 'id="pg-loading-note"' in html
     assert 'name="_csrf_token"' in html
+    # AC7: mobile can use camera or album; do not force capture-only.
+    assert "可拍照或从相册" in html
+    assert 'capture=' not in html
+    assert 'capture="' not in html
 
 
 def test_photo_grade_wall_budget_skips_remaining(client, monkeypatch):

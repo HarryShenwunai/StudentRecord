@@ -850,8 +850,10 @@ def test_shared_app_js_served_and_included(client, tmp_path):
         "initFilePreview",
         "initPhotoGradeTabs",
         "initSummaryCharts",
+        "initMobileNav",
         "loadingText",
         "aria-busy",
+        "data-mobile-nav",
     ):
         assert marker in body
 
@@ -866,6 +868,41 @@ def test_shared_app_js_served_and_included(client, tmp_path):
         landing = c.get("/")
         assert landing.status_code == 200
         assert "app.js?v=".encode("utf-8") in landing.data
+
+
+def test_mobile_nav_shell_single_dom_and_csrf_logout(client):
+    """AC2–AC6: one nav DOM + menu shell; single CSRF logout; desktop classes kept."""
+    home = client.get("/")
+    assert home.status_code == 200
+    html = home.data.decode("utf-8")
+
+    assert 'data-mobile-nav' in html
+    assert 'data-mobile-nav-toggle' in html
+    assert 'id="nav-menu-btn"' in html
+    assert 'aria-controls="primary-nav-panel"' in html
+    assert 'aria-expanded="false"' in html
+    assert 'id="primary-nav-panel"' in html
+    assert 'data-mobile-nav-panel' in html
+    assert 'data-mobile-nav-backdrop' in html
+    assert 'class="js-ready"' in html or "js-ready" in html
+
+    # Single source of truth: one primary nav, one logout form (AC3/AC4).
+    assert html.count('aria-label="主导航"') == 1
+    assert html.count('class="logout-form"') == 1
+    assert html.count('action="/logout"') == 1
+    assert 'name="_csrf_token"' in html
+
+    # Desktop structure still present (AC6).
+    assert 'class="nav"' in html or 'class="nav "' in html
+    assert "user-bar" in html
+    assert "nav-menu-btn" in html
+
+    css = client.get("/static/style.css").data.decode("utf-8")
+    assert "html.js-ready" in css
+    assert "is-nav-open" in css
+    assert "safe-area-inset" in css
+    assert "flex-wrap: wrap" in css
+    assert ".nav-menu-btn" in css
 
 
 def test_summary_chart_data_json_xss_safe(client):

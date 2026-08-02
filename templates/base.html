@@ -4,78 +4,94 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}乐学 Joy{% endblock %}</title>
+  {# Progressive enhancement: mark JS early so mobile drawer CSS can apply before deferred app.js. #}
+  <script>document.documentElement.classList.add("js-ready");</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ static_version }}">
   <script src="{{ url_for('static', filename='app.js') }}?v={{ static_version }}" defer></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
   {% if auth_enabled and current_user %}
-  <header class="site-header">
+  {# Mobile nav: one nav + user-bar DOM only (AC3/AC4). Shell wraps for drawer; no duplicated links/logout. #}
+  <header class="site-header" data-mobile-nav>
     <div class="wrap header-inner">
-      <a class="brand" href="{{ url_for('index') }}">
-        <span class="brand-seal" aria-hidden="true">
-          <svg class="brand-crest" viewBox="0 0 32 32" focusable="false">
-            <path class="brand-crest-shield" d="M7 6.6h18v8.6c0 5.4-3.9 8.9-9 10.4-5.1-1.5-9-5-9-10.4V6.6Z"/>
-            <path class="brand-crest-frame" d="M8.5 8.1h15v6.7c0 4.6-3.3 7.5-7.5 9-4.2-1.5-7.5-4.4-7.5-9V8.1Z"/>
-            <path class="brand-crest-j" d="M13.1 10.1h6M17.4 10.1v4.4c0 1.8-1.2 2.8-2.9 2.8-1.5 0-2.6-.8-3-2.1"/>
-            <path class="brand-crest-book" d="M10 18.6c2-.9 4-.9 6 .1v3.5c-2-1-4-1-6-.1Zm12 0c-2-.9-4-.9-6 .1v3.5c2-1 4-1 6-.1Z"/>
-            <circle class="brand-crest-spark" cx="11.1" cy="15.4" r="1.15"/>
-          </svg>
-        </span>
-        <span class="brand-text">
-          <span class="brand-name">乐学<span class="brand-joy">Joy</span></span>
-          <span class="brand-sub">作业与知识缺漏</span>
-        </span>
-      </a>
-      <nav class="nav" aria-label="主导航">
-        {% if nav_record %}
-        <div class="nav-group nav-group-record" aria-label="记录">
-          {% if has_perm('students.read') %}
-          <a href="{{ url_for('students') }}" {% if request.endpoint == 'students' or request.endpoint == 'students_import' %}class="active"{% endif %}>学生</a>
+      <div class="header-brand-row">
+        <a class="brand" href="{{ url_for('index') }}">
+          <span class="brand-seal" aria-hidden="true">
+            <svg class="brand-crest" viewBox="0 0 32 32" focusable="false">
+              <path class="brand-crest-shield" d="M7 6.6h18v8.6c0 5.4-3.9 8.9-9 10.4-5.1-1.5-9-5-9-10.4V6.6Z"/>
+              <path class="brand-crest-frame" d="M8.5 8.1h15v6.7c0 4.6-3.3 7.5-7.5 9-4.2-1.5-7.5-4.4-7.5-9V8.1Z"/>
+              <path class="brand-crest-j" d="M13.1 10.1h6M17.4 10.1v4.4c0 1.8-1.2 2.8-2.9 2.8-1.5 0-2.6-.8-3-2.1"/>
+              <path class="brand-crest-book" d="M10 18.6c2-.9 4-.9 6 .1v3.5c-2-1-4-1-6-.1Zm12 0c-2-.9-4-.9-6 .1v3.5c2-1 4-1 6-.1Z"/>
+              <circle class="brand-crest-spark" cx="11.1" cy="15.4" r="1.15"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">乐学<span class="brand-joy">Joy</span></span>
+            <span class="brand-sub">作业与知识缺漏</span>
+          </span>
+        </a>
+        <button
+          type="button"
+          class="nav-menu-btn"
+          id="nav-menu-btn"
+          aria-controls="primary-nav-panel"
+          aria-expanded="false"
+          data-mobile-nav-toggle
+        >菜单</button>
+      </div>
+      <div class="nav-panel" id="primary-nav-panel" data-mobile-nav-panel>
+        <nav class="nav" aria-label="主导航">
+          {% if nav_record %}
+          <div class="nav-group nav-group-record" aria-label="记录">
+            {% if has_perm('students.read') %}
+            <a href="{{ url_for('students') }}" {% if request.endpoint == 'students' or request.endpoint == 'students_import' %}class="active"{% endif %}>学生</a>
+            {% endif %}
+            {% if has_perm('homework.write') %}
+            <a href="{{ url_for('homework') }}" {% if request.endpoint in ('homework', 'homework_edit') %}class="active"{% endif %}>记作业</a>
+            <a href="{{ url_for('photo_grade') }}" {% if request.endpoint in ('photo_grade', 'photo_grade_to_homework') %}class="active"{% endif %}>拍照判卷</a>
+            {% endif %}
+            {% if has_perm('defects.write') or has_perm('knowledge.write') %}
+            <a href="{{ url_for('defects') }}" {% if request.endpoint in ('defects', 'defect_edit') %}class="active"{% endif %}>知识缺漏</a>
+            {% endif %}
+          </div>
           {% endif %}
-          {% if has_perm('homework.write') %}
-          <a href="{{ url_for('homework') }}" {% if request.endpoint in ('homework', 'homework_edit') %}class="active"{% endif %}>记作业</a>
-          <a href="{{ url_for('photo_grade') }}" {% if request.endpoint in ('photo_grade', 'photo_grade_to_homework') %}class="active"{% endif %}>拍照判卷</a>
+          {% if nav_view %}
+          <div class="nav-group nav-group-view" aria-label="查看">
+            {% if has_perm('history.read') %}
+            <a href="{{ url_for('history') }}" {% if request.endpoint == 'history' %}class="active"{% endif %}>学习情况</a>
+            {% endif %}
+            {% if can_summary %}
+            <a href="{{ url_for('summary') }}" {% if request.endpoint == 'summary' or request.endpoint == 'summary_export' or request.endpoint == 'trend' %}class="active"{% endif %}>学习总结</a>
+            {% endif %}
+            {% if current_user.role in ('admin', 'teacher') and has_perm('summary.read') %}
+            <a href="{{ url_for('attention') }}" {% if request.endpoint == 'attention' %}class="active"{% endif %}>年级关注</a>
+            {% endif %}
+          </div>
           {% endif %}
-          {% if has_perm('defects.write') or has_perm('knowledge.write') %}
-          <a href="{{ url_for('defects') }}" {% if request.endpoint in ('defects', 'defect_edit') %}class="active"{% endif %}>知识缺漏</a>
+          {% if nav_manage %}
+          <div class="nav-group nav-group-manage" aria-label="管理">
+            {% if has_perm('users.manage') %}
+            <a href="{{ url_for('users') }}" {% if request.endpoint in ('users', 'user_edit') %}class="active"{% endif %}>用户与权限</a>
+            <a href="{{ url_for('photo_grade_settings') }}" {% if request.endpoint == 'photo_grade_settings' %}class="active"{% endif %}>拍照判卷设置</a>
+            {% endif %}
+            {% if has_perm('data.sync') %}
+            <a href="{{ url_for('data_sync') }}" {% if request.endpoint == 'data_sync' %}class="active"{% endif %}>数据同步</a>
+            {% endif %}
+          </div>
           {% endif %}
+        </nav>
+        <div class="user-bar">
+          <span class="user-bar-name">{{ greeting_name or current_user.username }}</span>
+          <span class="user-bar-role">{{ role_labels.get(current_user.role, current_user.role) }}</span>
+          <a class="user-bar-link" href="{{ url_for('account') }}" {% if request.endpoint == 'account' %}aria-current="page"{% endif %}>我的账号</a>
+          <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="user-bar-logout">登出</button>
+          </form>
         </div>
-        {% endif %}
-        {% if nav_view %}
-        <div class="nav-group nav-group-view" aria-label="查看">
-          {% if has_perm('history.read') %}
-          <a href="{{ url_for('history') }}" {% if request.endpoint == 'history' %}class="active"{% endif %}>学习情况</a>
-          {% endif %}
-          {% if can_summary %}
-          <a href="{{ url_for('summary') }}" {% if request.endpoint == 'summary' or request.endpoint == 'summary_export' or request.endpoint == 'trend' %}class="active"{% endif %}>学习总结</a>
-          {% endif %}
-          {% if current_user.role in ('admin', 'teacher') and has_perm('summary.read') %}
-          <a href="{{ url_for('attention') }}" {% if request.endpoint == 'attention' %}class="active"{% endif %}>年级关注</a>
-          {% endif %}
-        </div>
-        {% endif %}
-        {% if nav_manage %}
-        <div class="nav-group nav-group-manage" aria-label="管理">
-          {% if has_perm('users.manage') %}
-          <a href="{{ url_for('users') }}" {% if request.endpoint in ('users', 'user_edit') %}class="active"{% endif %}>用户与权限</a>
-          <a href="{{ url_for('photo_grade_settings') }}" {% if request.endpoint == 'photo_grade_settings' %}class="active"{% endif %}>拍照判卷设置</a>
-          {% endif %}
-          {% if has_perm('data.sync') %}
-          <a href="{{ url_for('data_sync') }}" {% if request.endpoint == 'data_sync' %}class="active"{% endif %}>数据同步</a>
-          {% endif %}
-        </div>
-        {% endif %}
-      </nav>
-      <div class="user-bar">
-        <span class="user-bar-name">{{ greeting_name or current_user.username }}</span>
-        <span class="user-bar-role">{{ role_labels.get(current_user.role, current_user.role) }}</span>
-        <a class="user-bar-link" href="{{ url_for('account') }}" {% if request.endpoint == 'account' %}aria-current="page"{% endif %}>我的账号</a>
-        <form class="logout-form" method="post" action="{{ url_for('logout') }}">
-          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="user-bar-logout">登出</button>
-        </form>
       </div>
     </div>
+    <button type="button" class="nav-backdrop" id="nav-backdrop" data-mobile-nav-backdrop aria-label="关闭菜单" hidden tabindex="-1"></button>
   </header>
   {% elif auth_enabled and request.endpoint == 'index' %}
   <header class="site-header site-header-light" aria-label="站点顶栏">

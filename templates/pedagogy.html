@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% block title %}策略参考 · 乐学 Joy{% endblock %}
+{% block main_class %}main-pedagogy{% endblock %}
+{% block content %}
+<section class="book-hero" data-book-hero aria-label="策略手册">
+  <div class="book-hero-stage">
+    <button
+      type="button"
+      class="book-cover"
+      data-book-cover
+      tabindex="0"
+      aria-expanded="false"
+      aria-controls="book-intro"
+      id="book-cover-trigger"
+    >
+      <span class="book-cover-spine" aria-hidden="true"></span>
+      <span class="book-cover-face">
+        <span class="book-cover-mark" aria-hidden="true"></span>
+        <span class="book-cover-title">策略参考</span>
+        <span class="book-cover-sub">学与教的常用策略</span>
+        <span class="book-cover-hint">点按展开</span>
+      </span>
+    </button>
+    <div class="book-intro" id="book-intro" data-book-intro>
+      <p class="book-intro-aim">先建立可执行的专业共识，再横向浏览各策略的适用场景与利弊。</p>
+      <p class="book-intro-note">实践参考，非课程大纲。文献线索供检索，非本校指定读本。</p>
+      <p class="book-intro-cue">横向滑动下列策略 · 一屏一条</p>
+    </div>
+  </div>
+</section>
+
+<section class="bay-section" aria-label="策略滑块">
+  <div class="bay-toolbar">
+    <h2 class="bay-heading">常用策略</h2>
+    <div class="bay-nav" data-bay-nav>
+      <button type="button" class="bay-nav-btn" data-bay-prev aria-label="上一条策略">‹</button>
+      <button type="button" class="bay-nav-btn" data-bay-next aria-label="下一条策略">›</button>
+    </div>
+  </div>
+
+  <div class="bay-slider" data-bay-slider tabindex="0" role="region" aria-label="策略横向浏览">
+    {# Shared: spaced practice #}
+    <article class="bay-slide strategy-card" data-tone="ink">
+      <div class="bay-window" aria-hidden="true">
+        <div class="bay-window-pane bay-pane-ink"></div>
+      </div>
+      <div class="strategy-body">
+        <h3 class="strategy-name">间隔复习</h3>
+        <p class="strategy-meta">Distributed / spaced practice</p>
+        <dl class="strategy-facts">
+          <div>
+            <dt>是什么</dt>
+            <dd>同一内容分多次、隔开时间回顾，而非一次堆学。</dd>
+          </div>
+          <div>
+            <dt>何时用</dt>
+            <dd>需长期保留的事实、步骤、错题点。</dd>
+          </div>
+        </dl>
+        <div class="pros-cons">
+          <div class="pros">
+            <h4>利</h4>
+            <p>相较集中突击，长期保持更稳；课堂与自学均可做。</p>
+          </div>
+          <div class="cons">
+            <h4>弊 / 注意</h4>
+            <p>短期体感「不如刚刷完那么熟」；间隔过长会忘光，需按目标保留期调间隔。</p>
+          </div>
+        </div>
+        <p class="strategy-cite">线索：Dunlosky et al., 2013, PSPI；Cepeda et al. 等间隔效应综述</p>
+      </div>
+    </article>
+
+    {# Shared: retrieval #}
+    <article class="bay-slide strategy-card" data-tone="gold">
+      <div class="bay-window" aria-hidden="true">
+        <div class="bay-window-pane bay-pane-gold"></div>
+      </div>
+      <div class="strategy-body">
+        <h3 class="strategy-name">提取练习</h3>
+        <p class="strategy-meta">Retrieval practice / practice testing</p>
+        <dl class="strategy-facts">
+          <div>
+            <dt>是什么</dt>
+            <dd>合书自测、口述、默写，主动提取而非再读。</dd>
+          </div>
+          <div>
+            <dt>何时用</dt>
+            <dd>检查是否真会；与间隔复习叠用效果更好。</dd>
+          </div>
+        </dl>
+        <div class="pros-cons">
+          <div class="pros">
+            <h4>利</h4>
+            <p>强化记忆与元认知；效用评级高（Dunlosky 2013；Karpicke 等）。</p>
+          </div>
+          <div class="cons">
+            <h4>弊 / 注意</h4>
+            <p>初期更「费劲」、易误判为无效；无反馈时可能固化错误——宜对照答案或教师短评。</p>
+          </div>
+        </div>
+        <p class="strategy-cite">线索：Dunlosky et al., 2013；Karpicke &amp; colleagues on retrieval-based learning</p>
+      </div>
+    </article>
+
+    {% if is_parent %}
+    <article class="bay-slide strategy-card" data-tone="teal">
+      <div class="bay-window" aria-hidden="true">
+        <div class="bay-window-pane bay-pane-teal"></div>
+      </div>
+      <div class="strategy-body">
+        <h3 class="strategy-name">先问后讲</h3>
+        <p class="strategy-meta">先提取，再讲解</p>
+        <dl class="strategy-facts">
+          <div>
+            <dt>是什么</dt>
+            <dd>先让孩子说出思路或尝试，再补充讲解，而不是直接代做。</dd>
+          </div>
+          <div>
+            <dt>何时用</dt>
+            <dd>家庭作业陪伴、订正错题、口述当天所学。</dd>
+          </div>
+        </dl>
+        <div class="pros-cons">
+          <div class="pros">
+            <h4>利</h4>
+            <p>把提取练习带进家庭；孩子先「想一遍」，讲解更贴合卡点。</p>
+          </div>
+          <div class="cons">
+            <h4>弊 / 注意</h4>
+            <p>追问语气过紧会像审讯；宜短问、留白、肯定已尝试的部分。</p>
+          </div>
+        </div>
+        <p class="strategy-cite">线索：与提取练习同向（Dunlosky / Karpicke）；家庭场景重语气与安全感</p>
+      </div>
+    </article>
+
+    <article class="bay-slide strategy-card" data-tone="mica">
+      <div class="bay-window" aria-hidden="true">
+        <div class="bay-window-pane bay-pane-mica"></div>
+      </div>
+      <div class="strategy-body">
+        <h3 class="strategy-name">看进步</h3>
+        <p class="strategy-meta">进步重于排名</p>
+        <dl class="strategy-facts">
+          <div>
+            <dt>是什么</dt>
+            <dd>对照上次掌握与缺漏变化谈进步，少做单纯名次比较。</dd>
+          </div>
+          <div>
+            <dt>何时用</dt>
+            <dd>查看学习档案、阶段小结、情绪低落时的反馈。</dd>
+          </div>
+        </dl>
+        <div class="pros-cons">
+          <div class="pros">
+            <h4>利</h4>
+            <p>掌握目标优于纯排名比较，利于持续投入与形成性跟进。</p>
+          </div>
+          <div class="cons">
+            <h4>弊 / 注意</h4>
+            <p>忽视绝对标准时需偶对照课标或试卷要求，避免「只比自己」偏离目标。</p>
+          </div>
+        </div>
+        <p class="strategy-cite">线索：形成性评价脉络（Black &amp; Wiliam；Sadler, 1989）在家庭侧的落地</p>
+      </div>
+    </article>
+    {% else %}
+    <article class="bay-slide strategy-card" data-tone="teal">
+      <div class="bay-window" aria-hidden="true">
+        <div class="bay-window-pane bay-pane-teal"></div>
+      </div>
+      <div class="strategy-body">
+        <h3 class="strategy-name">最近发展区</h3>
+        <p class="strategy-meta">ZPD · scaffolding</p>
+        <dl class="strategy-facts">
+          <div>
+            <dt>是什么</dt>
+            <dd>任务落在「独立尚难、点拨可达」；支架可撤。</dd>
+          </div>
+          <div>
+            <dt>何时用</dt>
+            <dd>布置分层作业、课堂提问、个别辅导。</dd>
+          </div>
+        </dl>
+        <div class="pros-cons">
+          <div class="pros">
+            <h4>利</h4>
+            <p>对准可成长区间，减少无效重复或无效挫败。</p>
+          </div>
+          <div class="cons">
+            <h4>弊 / 注意</h4>
+            <p>大班难做到人人均衡支架；「支架」被滥用成任何帮助即失效——关键是权变、渐撤、责任移交。</p>
+          </div>
+        </div>
+        <p class="strategy-cite">线索：Vygotsky, 1978；Wood et al., 1976；van de Pol, Volman &amp; Beishuizen, 2010</p>
+      </div>
+    </article>
+
+    <article class="bay-slide strategy-card" data-tone="mica">
+      <div class="bay-window" aria-hidden="true">
+        <div class="bay-window-pane bay-pane-mica"></div>
+      </div>
+      <div class="strategy-body">
+        <h3 class="strategy-name">形成性反馈</h3>
+        <p class="strategy-meta">Formative assessment</p>
+        <dl class="strategy-facts">
+          <div>
+            <dt>是什么</dt>
+            <dd>学习过程中的短反馈：对在哪、差在哪、下一步试什么。</dd>
+          </div>
+          <div>
+            <dt>何时用</dt>
+            <dd>作业批改、课堂巡视、档案跟进（与缺漏记录同向）。</dd>
+          </div>
+        </dl>
+        <div class="pros-cons">
+          <div class="pros">
+            <h4>利</h4>
+            <p>把评价变成教与学的调整信号，而非仅打分。</p>
+          </div>
+          <div class="cons">
+            <h4>弊 / 注意</h4>
+            <p>反馈过密或过空都无效；需学生能理解标准并据此行动。</p>
+          </div>
+        </div>
+        <p class="strategy-cite">线索：Black &amp; Wiliam on formative assessment；Sadler, 1989</p>
+      </div>
+    </article>
+    {% endif %}
+  </div>
+</section>
+
+<footer class="pedagogy-reading" aria-label="阅读线索">
+  <h2 class="pedagogy-reading-title">主要阅读线索</h2>
+  <ul class="pedagogy-reading-list">
+    <li><strong>Dunlosky et al., 2013</strong> — 学习策略效用评级（含间隔与提取）。</li>
+    <li><strong>Karpicke 等</strong> — 基于提取的学习（retrieval-based learning）。</li>
+    <li><strong>Vygotsky, 1978；Wood et al., 1976</strong> — 最近发展区与支架。</li>
+    <li><strong>van de Pol et al., 2010</strong> — 支架的权变、渐撤与责任移交。</li>
+    <li><strong>Black &amp; Wiliam；Sadler, 1989</strong> — 形成性评价与反馈标准。</li>
+  </ul>
+</footer>
+{% endblock %}

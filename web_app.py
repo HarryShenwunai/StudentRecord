@@ -1795,6 +1795,21 @@ def create_app(
             download_name=download_name,
         )
 
+    @app.route("/pedagogy")
+    def pedagogy():
+        """Strategy reference page — any logged-in user; role switches content blocks."""
+        user = current_user()
+        # Guard already redirects anonymous users; keep an explicit check for clarity.
+        if user is None:
+            flash("请先登录", "error")
+            return redirect(url_for("login", next="/pedagogy"))
+        is_parent = user.role == "parent"
+        return render_template(
+            "pedagogy.html",
+            is_parent=is_parent,
+            audience="parent" if is_parent else "teacher",
+        )
+
     return app
 
 

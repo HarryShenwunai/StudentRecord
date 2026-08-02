@@ -1,0 +1,50 @@
+{# 教学锦囊 — 精简定稿；非 parent 显示教师技巧，parent 显示家庭陪伴 #}
+<div class="pedagogy-block">
+  <p class="pedagogy-eyebrow">教学锦囊 · 学与教</p>
+
+  <section class="pedagogy-section" aria-label="学习方法">
+    <h3 class="pedagogy-heading">学习方法</h3>
+    <ul class="pedagogy-list">
+      <li>
+        <strong>间隔复习</strong>
+        <span>多日分开回顾，比一次堆学更记得住。</span>
+      </li>
+      <li>
+        <strong>提取练习</strong>
+        <span>合书自测或口述要点，胜过反复重读。</span>
+      </li>
+    </ul>
+  </section>
+
+  {% if current_user and current_user.role == 'parent' %}
+  <section class="pedagogy-section" aria-label="家庭陪伴">
+    <h3 class="pedagogy-heading">家庭陪伴</h3>
+    <ul class="pedagogy-list">
+      <li>
+        <strong>先问后讲</strong>
+        <span>先让孩子说思路，再补充。</span>
+      </li>
+      <li>
+        <strong>看进步</strong>
+        <span>对照上次掌握变化，少比排名。</span>
+      </li>
+    </ul>
+  </section>
+  {% else %}
+  <section class="pedagogy-section" aria-label="教师技巧">
+    <h3 class="pedagogy-heading">教师技巧</h3>
+    <ul class="pedagogy-list">
+      <li>
+        <strong>最近发展区</strong>
+        <span>任务设在「点拨后能完成」的难度。</span>
+      </li>
+      <li>
+        <strong>形成性反馈</strong>
+        <span>说清对在哪、差在哪、下一步试什么。</span>
+      </li>
+    </ul>
+  </section>
+  {% endif %}
+
+  <p class="pedagogy-foot">供实践参考，非课程大纲。</p>
+</div>

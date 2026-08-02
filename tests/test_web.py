@@ -694,7 +694,8 @@ def test_style_css_design_tokens_and_form_types(client):
         "--border:",
         "--panel-bg:",
         "--accent-soft:",
-        "#34558b",
+        "--teal:",
+        "#0f766e",
         "--domain-students:",
         "--domain-homework:",
         "--domain-defects:",
@@ -892,9 +893,17 @@ def test_mobile_nav_shell_single_dom_and_csrf_logout(client):
     assert 'name="_csrf_token"' in html
 
     # Desktop structure still present (AC6).
-    assert 'class="nav"' in html or 'class="nav "' in html
+    assert 'class="nav"' in html or 'class="nav "' in html or 'data-md-nav' in html
     assert "user-bar" in html
     assert "nav-menu-btn" in html
+    assert "data-md-menu" in html
+    assert "教学锦囊" in html or "锦囊" in html
+    assert "间隔复习" in html
+    assert "提取练习" in html
+    assert "更多" in html
+    assert "策略参考" in html
+    assert "方法与技巧" not in html
+    assert 'href="/pedagogy"' in html
 
     css = client.get("/static/style.css").data.decode("utf-8")
     assert "html.js-ready" in css
@@ -902,7 +911,10 @@ def test_mobile_nav_shell_single_dom_and_csrf_logout(client):
     assert "safe-area-inset" in css
     assert "flex-wrap: wrap" in css
     assert ".nav-menu-btn" in css
-
+    assert ".md-menu" in css
+    assert ".fluent-stack" in css
+    assert "--elev-card" in css
+    assert "--mica" in css
 
 def test_summary_chart_data_json_xss_safe(client):
     import json
@@ -980,10 +992,12 @@ def test_parent_home_stats_scoped_to_linked_students(client):
     )
 
     # Admin still sees global counts: 2 students, 2 homeworks, 1 defect.
-    admin_home = client.get("/")
-    admin_nums = re.findall(
-        r'<span class="stat-num">(\d+)</span>', admin_home.data.decode("utf-8")
+    # Stats use data-count-to for count-up animation; accept that attribute.
+    _stat_num_re = re.compile(
+        r'<span class="stat-num"[^>]*\bdata-count-to="(\d+)"[^>]*>',
     )
+    admin_home = client.get("/")
+    admin_nums = _stat_num_re.findall(admin_home.data.decode("utf-8"))
     assert admin_nums == ["2", "2", "1"]
 
     svc = client.application.config["AUTH_SERVICE"]
@@ -1000,9 +1014,7 @@ def test_parent_home_stats_scoped_to_linked_students(client):
     assert login.status_code == 200
     home = client.get("/")
     assert home.status_code == 200
-    nums = re.findall(
-        r'<span class="stat-num">(\d+)</span>', home.data.decode("utf-8")
-    )
+    nums = _stat_num_re.findall(home.data.decode("utf-8"))
     # Parent must never see global totals: only linked student's data.
     assert nums == ["1", "1", "0"]
 
@@ -1021,3 +1033,84 @@ def test_csrf_token_rendered_in_mutating_forms(client, tmp_path):
             resp = c.get(path)
             assert resp.status_code == 200
             assert 'name="_csrf_token"'.encode("utf-8") in resp.data, path
+
+
+def test_pedagogy_requires_login(tmp_path):
+    data_file = str(tmp_path / "pedagogy_anon.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        resp = c.get("/pedagogy", follow_redirects=False)
+        assert resp.status_code in (302, 303)
+        loc = resp.headers.get("Location") or ""
+        assert "/login" in loc
+
+
+def test_pedagogy_page_teacher_content(client):
+    resp = client.get("/pedagogy")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert "策略参考" in html
+    assert "data-book-hero" in html
+    assert "data-book-cover" in html
+    assert 'tabindex="0"' in html
+    assert "aria-expanded" in html
+    assert "bay-slider" in html
+    assert "scroll-snap" not in html  # snap lives in CSS
+    assert "间隔复习" in html
+    assert "提取练习" in html
+    assert '<h3 class="strategy-name">最近发展区</h3>' in html
+    assert '<h3 class="strategy-name">形成性反馈</h3>' in html
+    assert '<h3 class="strategy-name">先问后讲</h3>' not in html
+    assert '<h3 class="strategy-name">看进步</h3>' not in html
+    assert "Dunlosky" in html
+    assert "主要阅读线索" in html
+    assert "方法与技巧" not in html
+
+
+def test_pedagogy_page_parent_content(client):
+    svc = client.application.config["AUTH_SERVICE"]
+    ok, _, msg = svc.create_user(
+        "parent_ped", "Parent123", "parent", linked_student_ids=[]
+    )
+    assert ok, msg
+    client.get("/logout")
+    login = client.post(
+        "/login",
+        data={"username": "parent_ped", "password": "Parent123"},
+        follow_redirects=True,
+    )
+    assert login.status_code == 200
+    resp = client.get("/pedagogy")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert "间隔复习" in html
+    assert "提取练习" in html
+    assert '<h3 class="strategy-name">先问后讲</h3>' in html
+    assert '<h3 class="strategy-name">看进步</h3>' in html
+    assert '<h3 class="strategy-name">最近发展区</h3>' not in html
+    assert '<h3 class="strategy-name">形成性反馈</h3>' not in html
+    # Tip menu stays lean 2+2
+    home = client.get("/")
+    home_html = home.data.decode("utf-8")
+    assert "先问后讲" in home_html
+    assert "看进步" in home_html
+
+
+def test_pedagogy_styles_and_script_hooks(client):
+    css = client.get("/static/style.css").data.decode("utf-8")
+    for token in (
+        ".book-hero",
+        ".bay-slider",
+        ".bay-window",
+        ".strategy-card",
+        ".pros-cons",
+        "scroll-snap-type",
+        "view(inline)",
+        "prefers-reduced-motion",
+    ):
+        assert token in css, token
+    js = client.get("/static/app.js").data.decode("utf-8")
+    assert "initBookHero" in js
+    assert "initBaySlider" in js
+    assert "data-bay-prev" in js or "data-bay-next" in js

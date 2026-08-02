@@ -37,45 +37,96 @@
         >菜单</button>
       </div>
       <div class="nav-panel" id="primary-nav-panel" data-mobile-nav-panel>
-        <nav class="nav" aria-label="主导航">
+        <nav class="nav" aria-label="主导航" data-md-nav>
           {% if nav_record %}
-          <div class="nav-group nav-group-record" aria-label="记录">
-            {% if has_perm('students.read') %}
-            <a href="{{ url_for('students') }}" {% if request.endpoint == 'students' or request.endpoint == 'students_import' %}class="active"{% endif %}>学生</a>
-            {% endif %}
-            {% if has_perm('homework.write') %}
-            <a href="{{ url_for('homework') }}" {% if request.endpoint in ('homework', 'homework_edit') %}class="active"{% endif %}>记作业</a>
-            <a href="{{ url_for('photo_grade') }}" {% if request.endpoint in ('photo_grade', 'photo_grade_to_homework') %}class="active"{% endif %}>拍照判卷</a>
-            {% endif %}
-            {% if has_perm('defects.write') or has_perm('knowledge.write') %}
-            <a href="{{ url_for('defects') }}" {% if request.endpoint in ('defects', 'defect_edit') %}class="active"{% endif %}>知识缺漏</a>
-            {% endif %}
+          <div class="md-menu nav-group nav-group-record" data-md-menu>
+            <button
+              type="button"
+              class="md-menu-trigger{% if request.endpoint in ('students', 'students_import', 'homework', 'homework_edit', 'photo_grade', 'photo_grade_to_homework', 'defects', 'defect_edit') %} is-active{% endif %}"
+              aria-expanded="false"
+              aria-haspopup="menu"
+              data-md-menu-trigger
+            >记录</button>
+            <div class="md-menu-panel" role="menu" hidden data-md-menu-panel>
+              {% if has_perm('students.read') %}
+              <a role="menuitem" href="{{ url_for('students') }}" {% if request.endpoint == 'students' or request.endpoint == 'students_import' %}class="active" aria-current="page"{% endif %}>学生</a>
+              {% endif %}
+              {% if has_perm('homework.write') %}
+              <a role="menuitem" href="{{ url_for('homework') }}" {% if request.endpoint in ('homework', 'homework_edit') %}class="active" aria-current="page"{% endif %}>记作业</a>
+              <a role="menuitem" href="{{ url_for('photo_grade') }}" {% if request.endpoint in ('photo_grade', 'photo_grade_to_homework') %}class="active" aria-current="page"{% endif %}>拍照判卷</a>
+              {% endif %}
+              {% if has_perm('defects.write') or has_perm('knowledge.write') %}
+              <a role="menuitem" href="{{ url_for('defects') }}" {% if request.endpoint in ('defects', 'defect_edit') %}class="active" aria-current="page"{% endif %}>知识缺漏</a>
+              {% endif %}
+            </div>
           </div>
           {% endif %}
           {% if nav_view %}
-          <div class="nav-group nav-group-view" aria-label="查看">
-            {% if has_perm('history.read') %}
-            <a href="{{ url_for('history') }}" {% if request.endpoint == 'history' %}class="active"{% endif %}>学习情况</a>
-            {% endif %}
-            {% if can_summary %}
-            <a href="{{ url_for('summary') }}" {% if request.endpoint == 'summary' or request.endpoint == 'summary_export' or request.endpoint == 'trend' %}class="active"{% endif %}>学习总结</a>
-            {% endif %}
-            {% if current_user.role in ('admin', 'teacher') and has_perm('summary.read') %}
-            <a href="{{ url_for('attention') }}" {% if request.endpoint == 'attention' %}class="active"{% endif %}>年级关注</a>
-            {% endif %}
+          <div class="md-menu nav-group nav-group-view" data-md-menu>
+            <button
+              type="button"
+              class="md-menu-trigger{% if request.endpoint in ('history', 'summary', 'summary_export', 'trend', 'attention') %} is-active{% endif %}"
+              aria-expanded="false"
+              aria-haspopup="menu"
+              data-md-menu-trigger
+            >查看</button>
+            <div class="md-menu-panel" role="menu" hidden data-md-menu-panel>
+              {% if has_perm('history.read') %}
+              <a role="menuitem" href="{{ url_for('history') }}" {% if request.endpoint == 'history' %}class="active" aria-current="page"{% endif %}>学习情况</a>
+              {% endif %}
+              {% if can_summary %}
+              <a role="menuitem" href="{{ url_for('summary') }}" {% if request.endpoint == 'summary' or request.endpoint == 'summary_export' or request.endpoint == 'trend' %}class="active" aria-current="page"{% endif %}>学习总结</a>
+              {% endif %}
+              {% if current_user.role in ('admin', 'teacher') and has_perm('summary.read') %}
+              <a role="menuitem" href="{{ url_for('attention') }}" {% if request.endpoint == 'attention' %}class="active" aria-current="page"{% endif %}>年级关注</a>
+              {% endif %}
+            </div>
           </div>
           {% endif %}
           {% if nav_manage %}
-          <div class="nav-group nav-group-manage" aria-label="管理">
-            {% if has_perm('users.manage') %}
-            <a href="{{ url_for('users') }}" {% if request.endpoint in ('users', 'user_edit') %}class="active"{% endif %}>用户与权限</a>
-            <a href="{{ url_for('photo_grade_settings') }}" {% if request.endpoint == 'photo_grade_settings' %}class="active"{% endif %}>拍照判卷设置</a>
-            {% endif %}
-            {% if has_perm('data.sync') %}
-            <a href="{{ url_for('data_sync') }}" {% if request.endpoint == 'data_sync' %}class="active"{% endif %}>数据同步</a>
-            {% endif %}
+          <div class="md-menu nav-group nav-group-manage" data-md-menu>
+            <button
+              type="button"
+              class="md-menu-trigger{% if request.endpoint in ('users', 'user_edit', 'photo_grade_settings', 'data_sync') %} is-active{% endif %}"
+              aria-expanded="false"
+              aria-haspopup="menu"
+              data-md-menu-trigger
+            >管理</button>
+            <div class="md-menu-panel" role="menu" hidden data-md-menu-panel>
+              {% if has_perm('users.manage') %}
+              <a role="menuitem" href="{{ url_for('users') }}" {% if request.endpoint in ('users', 'user_edit') %}class="active" aria-current="page"{% endif %}>用户与权限</a>
+              <a role="menuitem" href="{{ url_for('photo_grade_settings') }}" {% if request.endpoint == 'photo_grade_settings' %}class="active" aria-current="page"{% endif %}>拍照判卷设置</a>
+              {% endif %}
+              {% if has_perm('data.sync') %}
+              <a role="menuitem" href="{{ url_for('data_sync') }}" {% if request.endpoint == 'data_sync' %}class="active" aria-current="page"{% endif %}>数据同步</a>
+              {% endif %}
+            </div>
           </div>
           {% endif %}
+          <div class="md-menu md-menu-pedagogy" data-md-menu data-md-menu-id="pedagogy">
+            <button
+              type="button"
+              class="md-menu-trigger"
+              aria-expanded="false"
+              aria-haspopup="menu"
+              data-md-menu-trigger
+            >锦囊</button>
+            <div class="md-menu-panel md-menu-panel-pedagogy" role="menu" hidden data-md-menu-panel>
+              {% include "_nav_pedagogy.html" %}
+            </div>
+          </div>
+          <div class="md-menu nav-group nav-group-more" data-md-menu>
+            <button
+              type="button"
+              class="md-menu-trigger{% if request.endpoint == 'pedagogy' %} is-active{% endif %}"
+              aria-expanded="false"
+              aria-haspopup="menu"
+              data-md-menu-trigger
+            >更多</button>
+            <div class="md-menu-panel" role="menu" hidden data-md-menu-panel>
+              <a role="menuitem" href="{{ url_for('pedagogy') }}" {% if request.endpoint == 'pedagogy' %}class="active" aria-current="page"{% endif %}>策略参考</a>
+            </div>
+          </div>
         </nav>
         <div class="user-bar">
           <span class="user-bar-name">{{ greeting_name or current_user.username }}</span>

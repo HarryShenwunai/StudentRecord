@@ -165,7 +165,8 @@ def test_landing_public(client):
     assert resp.status_code == 200
     html = resp.data.decode("utf-8")
     assert "开始使用" in html
-    assert "把学习过程记清楚" in html
+    assert "把学习过程" in html and "记清楚" in html
+    assert "ink-bridge" in html
     assert "教师工作台" not in html
     assert "site-header-guest" in html
     assert "data-mobile-nav" not in html

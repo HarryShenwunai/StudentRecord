@@ -4,11 +4,22 @@
 <section class="home-orient" aria-label="{{ t('home.aria_overview') }}">
   <div class="home-greeting">
     <h1>{{ t('home.greeting', name=greeting) }}</h1>
+    <span class="ink-bridge ink-bridge--quiet" aria-hidden="true"></span>
     <p class="home-caption">{{ role_lead }}</p>
   </div>
 </section>
 
-<section class="home-links" aria-label="{{ t('home.aria_links') }}">
+{% if homework_count is defined and (homework_count or (show_attention and attention_preview_count is defined)) %}
+<p class="home-today">
+  {% if show_attention %}
+  {{ t('home.today', homework=homework_count, attention=attention_preview_count) }}
+  {% else %}
+  {{ t('home.today_homework', homework=homework_count) }}
+  {% endif %}
+</p>
+{% endif %}
+
+<section class="home-links section" aria-label="{{ t('home.aria_links') }}">
   {% if nav_record %}
   <div class="home-link-group">
     <h2 class="home-links-title">{{ t('nav.record') }}</h2>
@@ -20,8 +31,11 @@
       <li><a class="home-entry" href="{{ url_for('homework') }}"><strong>{{ t('nav.homework') }}</strong><span>{{ t('home.homework_desc') }}</span></a></li>
       <li><a class="home-entry" href="{{ url_for('photo_grade') }}"><strong>{{ t('nav.photo_grade') }}</strong><span>{{ t('home.photo_desc') }}</span></a></li>
       {% endif %}
-      {% if has_perm('defects.write') or has_perm('knowledge.write') %}
+      {% if has_perm('defects.write') %}
       <li><a class="home-entry" href="{{ url_for('defects') }}"><strong>{{ t('nav.defects') }}</strong><span>{{ t('home.defects_desc') }}</span></a></li>
+      {% endif %}
+      {% if has_perm('knowledge.write') %}
+      <li><a class="home-entry" href="{{ url_for('knowledge_points') }}"><strong>{{ t('nav.knowledge_points') }}</strong><span>{{ t('home.knowledge_desc') }}</span></a></li>
       {% endif %}
     </ul>
   </div>

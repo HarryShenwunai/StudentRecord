@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}{{ t('knowledge.title') }}{% endblock %}
+{% block content %}
+<section class="page-head knowledge-head">
+  <p class="page-eyebrow">{{ t('nav.record') }} / {{ t('nav.knowledge_points') }}</p>
+  <h1>{{ t('knowledge.heading') }}</h1>
+  <p class="lead">{{ t('knowledge.lead') }}</p>
+</section>
+
+<section class="knowledge-workspace" aria-label="{{ t('knowledge.heading') }}">
+  <aside class="panel knowledge-tools">
+    <div class="knowledge-tools-head">
+      <h2>{{ t('knowledge.search') }}</h2>
+      <span class="knowledge-count">{{ filtered_knowledge_points|length }}</span>
+    </div>
+    <form method="get" class="knowledge-search">
+      <label>
+        <span class="sr-only">{{ t('knowledge.search') }}</span>
+        <input type="search" name="kp_q" placeholder="{{ t('knowledge.search_ph') }}" value="{{ kp_keyword }}">
+      </label>
+      <button type="submit" class="btn">{{ t('common.query') }}</button>
+      {% if kp_keyword %}
+      <a class="btn" href="{{ url_for('knowledge_points') }}">{{ t('knowledge.clear') }}</a>
+      {% endif %}
+    </form>
+
+    <div class="knowledge-editor-head">
+      <h2>{{ t('knowledge.edit_heading') if editing_kp else t('knowledge.create_heading') }}</h2>
+      {% if editing_kp %}
+      <a href="{{ url_for('knowledge_points', kp_q=kp_keyword or none) }}">{{ t('common.cancel') }}</a>
+      {% endif %}
+    </div>
+    <form method="post" class="form-grid knowledge-editor" novalidate>
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="{{ 'edit_knowledge_point' if editing_kp else 'add_knowledge_point' }}">
+      {% if editing_kp %}
+      <input type="hidden" name="kp_id" value="{{ kp_form.id }}">
+      {% endif %}
+      {% if kp_keyword %}
+      <input type="hidden" name="kp_q" value="{{ kp_keyword }}">
+      {% endif %}
+      <label>
+        <span>{{ t('knowledge.name') }} <em>*</em></span>
+        <input type="text" name="kp_name" required placeholder="{{ t('knowledge.name_ph') }}" value="{{ kp_form.name }}">
+      </label>
+      <label>
+        <span>{{ t('knowledge.parent') }}</span>
+        <select name="kp_parent_id">
+          <option value="">{{ t('knowledge.no_parent') }}</option>
+          {% for kp in knowledge_points %}
+          {% if not editing_kp or kp.id != kp_form.id %}
+          <option value="{{ kp.id }}" {% if kp_form.parent_id == kp.id %}selected{% endif %}>
+            {{ kp_paths.get(kp.id, kp.name) }}
+          </option>
+          {% endif %}
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>{{ t('knowledge.category') }}</span>
+        <input type="text" name="kp_category" placeholder="{{ t('common.optional_empty') }}" value="{{ kp_form.category }}">
+      </label>
+      <label>
+        <span>{{ t('knowledge.note') }}</span>
+        <input type="text" name="kp_note" placeholder="{{ t('common.optional_empty') }}" value="{{ kp_form.note }}">
+      </label>
+      <div class="form-actions span-2">
+        <button type="submit" class="btn btn-primary" data-loading-text="{{ t('common.saving') }}">
+          {{ t('defects.save_kp') if editing_kp else t('knowledge.create') }}
+        </button>
+      </div>
+    </form>
+  </aside>
+
+  <section class="panel knowledge-catalog">
+    <div class="knowledge-catalog-head">
+      <div>
+        <p class="page-eyebrow">{{ t('knowledge.hierarchy') }}</p>
+        <h2>{{ t('knowledge.catalog') }}</h2>
+      </div>
+      <p class="hint">{{ t('defects.catalog_hint') }}</p>
+    </div>
+
+    {% if filtered_knowledge_points %}
+    <div class="table-wrap">
+      <table class="knowledge-table">
+        <thead>
+          <tr>
+            <th>{{ t('knowledge.path') }}</th>
+            <th>{{ t('knowledge.note') }}</th>
+            <th>{{ t('knowledge.created') }}</th>
+            <th>{{ t('common.actions') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for kp in filtered_knowledge_points %}
+          <tr>
+            <td>
+              <span class="knowledge-depth{% if kp.parent_id %} is-child{% endif %}">
+                {{ kp_paths.get(kp.id, kp.name) }}
+              </span>
+              {% if kp.category %}<span class="knowledge-tag">{{ kp.category }}</span>{% endif %}
+            </td>
+            <td>{{ kp.note or "—" }}</td>
+            <td>{{ kp.create_time or "—" }}</td>
+            <td class="row-actions">
+              <a class="btn btn-sm" href="{{ url_for('knowledge_points', kp_q=kp_keyword or none, edit_kp=kp.id) }}">{{ t('common.edit') }}</a>
+              <form method="post" class="inline-form" onsubmit="return confirm('{{ t('defects.confirm_delete_kp', name=kp.name) }}');">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="delete_knowledge_point">
+                <input type="hidden" name="kp_id" value="{{ kp.id }}">
+                {% if kp_keyword %}<input type="hidden" name="kp_q" value="{{ kp_keyword }}">{% endif %}
+                <button type="submit" class="btn btn-sm btn-danger">{{ t('common.delete') }}</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% elif kp_keyword %}
+    <p class="empty">{{ t('knowledge.not_found', query=kp_keyword) }}</p>
+    {% else %}
+    <p class="empty">{{ t('knowledge.empty') }}</p>
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

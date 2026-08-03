@@ -95,6 +95,7 @@ ENDPOINT_PERMS: Dict[str, str] = {
     "photo_grade": "homework.write",
     "photo_grade_to_homework": "homework.write",
     "defects": "defects.write",
+    "knowledge_points": "knowledge.write",
     "defect_edit": "defects.write",
     "defect_delete": "defects.write",
     "history": "history.read",
@@ -438,9 +439,6 @@ def create_app(
         # Route-level permission (POST students add checked inside view).
         needed = ENDPOINT_PERMS.get(ep or "")
         if needed and not svc.user_has_perm(g.current_user, needed):
-            # defects page also allows knowledge.write for GET catalog
-            if ep == "defects" and svc.user_has_perm(g.current_user, "knowledge.write"):
-                return None
             flash_t("flash.forbidden", "error")
             return redirect(url_for("index"))
         return None
@@ -1121,25 +1119,9 @@ def create_app(
             form_values=form_values,
         )
 
-    @app.route("/defects", methods=["GET", "POST"])
-    def defects():
-        svc = get_auth()
-        user = current_user()
-        can_defect = svc.user_has_perm(user, "defects.write")
-        can_kp = svc.user_has_perm(user, "knowledge.write")
-        if not can_defect and not can_kp:
-            flash_t("flash.forbidden", "error")
-            return redirect(url_for("index"))
-
+    @app.route("/knowledge-points", methods=["GET", "POST"])
+    def knowledge_points():
         data = get_data()
-        form_values: Dict[str, str] = {
-            "stu_id": "",
-            "module_name": "",
-            "reason": "",
-            "freq": "",
-            "suggestion": "",
-            "progress": "Not started",
-        }
         kp_form: Dict[str, str] = {
             "name": "",
             "category": "",
@@ -1151,15 +1133,13 @@ def create_app(
         edit_kp_id = (request.values.get("edit_kp") or "").strip()
 
         if request.method == "POST":
-            action = (request.form.get("action") or "add_defect").strip()
+            action = (request.form.get("action") or "add_knowledge_point").strip()
+            name = (request.form.get("kp_name") or "").strip()
+            category = (request.form.get("kp_category") or "").strip()
+            note = (request.form.get("kp_note") or "").strip()
+            parent_id = (request.form.get("kp_parent_id") or "").strip()
+
             if action == "add_knowledge_point":
-                if not can_kp:
-                    flash_t("flash.knowledge_forbidden", "error")
-                    return redirect(url_for("defects"))
-                name = (request.form.get("kp_name") or "").strip()
-                category = (request.form.get("kp_category") or "").strip()
-                note = (request.form.get("kp_note") or "").strip()
-                parent_id = (request.form.get("kp_parent_id") or "").strip()
                 kp_form = {
                     "name": name,
                     "category": category,
@@ -1177,17 +1157,12 @@ def create_app(
                 if ok:
                     autosave()
                     flash(msg, "ok")
-                    return redirect(url_for("defects", kp_q=kp_keyword or None))
+                    return redirect(
+                        url_for("knowledge_points", kp_q=kp_keyword or None)
+                    )
                 flash(msg, "error")
             elif action == "edit_knowledge_point":
-                if not can_kp:
-                    flash_t("flash.knowledge_forbidden", "error")
-                    return redirect(url_for("defects"))
                 kp_id = (request.form.get("kp_id") or "").strip()
-                name = (request.form.get("kp_name") or "").strip()
-                category = (request.form.get("kp_category") or "").strip()
-                note = (request.form.get("kp_note") or "").strip()
-                parent_id = (request.form.get("kp_parent_id") or "").strip()
                 kp_form = {
                     "id": kp_id,
                     "name": name,
@@ -1207,62 +1182,22 @@ def create_app(
                 if ok:
                     autosave()
                     flash(msg, "ok")
-                    return redirect(url_for("defects", kp_q=kp_keyword or None))
+                    return redirect(
+                        url_for("knowledge_points", kp_q=kp_keyword or None)
+                    )
                 flash(msg, "error")
             elif action == "delete_knowledge_point":
-                if not can_kp:
-                    flash_t("flash.knowledge_forbidden", "error")
-                    return redirect(url_for("defects"))
                 kp_id = (request.form.get("kp_id") or "").strip()
                 ok, msg = knowledge_point_service.delete_knowledge_point(data, kp_id)
                 if ok:
                     autosave()
                     flash(msg, "ok")
-                    return redirect(url_for("defects", kp_q=kp_keyword or None))
+                    return redirect(
+                        url_for("knowledge_points", kp_q=kp_keyword or None)
+                    )
                 flash(msg, "error")
             else:
-                if not can_defect:
-                    flash_t("flash.defect_write_forbidden", "error")
-                    return redirect(url_for("defects"))
-                stu_id = (request.form.get("stu_id") or "").strip()
-                module_name = (request.form.get("module_name") or "").strip()
-                reason = (request.form.get("reason") or "").strip()
-                freq_raw = (request.form.get("freq") or "").strip()
-                suggestion = (request.form.get("suggestion") or "").strip()
-                prog_raw = (request.form.get("progress") or "").strip()
-                form_values = {
-                    "stu_id": stu_id,
-                    "module_name": module_name,
-                    "reason": reason,
-                    "freq": freq_raw,
-                    "suggestion": suggestion,
-                    "progress": prog_raw or "Not started",
-                }
-                ok_f, freq, err = parse_freq(freq_raw)
-                if not ok_f or freq is None:
-                    flash(err, "error")
-                else:
-                    progress = normalize_progress(prog_raw) if prog_raw else "Not started"
-                    if progress not in VALID_PROGRESS:
-                        chinese_opts = " / ".join(
-                            PROGRESS_DISPLAY[p] for p in VALID_PROGRESS
-                        )
-                        flash_t("flash.progress_invalid", "error", options=chinese_opts)
-                    else:
-                        ok, msg, _ = defect_service.add_defect(
-                            data,
-                            stu_id,
-                            module_name,
-                            reason,
-                            freq,
-                            suggestion,
-                            progress,
-                        )
-                        if ok:
-                            autosave()
-                            flash(msg, "ok")
-                            return redirect(url_for("defects"))
-                        flash(msg, "error")
+                flash_t("flash.forbidden", "error")
 
         if edit_kp_id and not kp_form.get("id"):
             kp_item = knowledge_point_service.find_by_id(data, edit_kp_id)
@@ -1280,20 +1215,86 @@ def create_app(
         kp_paths = {
             kp.id: knowledge_point_service.display_path(data, kp) for kp in all_kps
         }
+        return render_template(
+            "knowledge_points.html",
+            knowledge_points=all_kps,
+            filtered_knowledge_points=filtered_kps,
+            kp_paths=kp_paths,
+            kp_keyword=kp_keyword,
+            kp_form=kp_form,
+            editing_kp=bool(kp_form.get("id")),
+        )
+
+    @app.route("/defects", methods=["GET", "POST"])
+    def defects():
+        data = get_data()
+        form_values: Dict[str, str] = {
+            "stu_id": "",
+            "module_name": "",
+            "reason": "",
+            "freq": "",
+            "suggestion": "",
+            "progress": "Not started",
+        }
+
+        if request.method == "POST":
+            action = (request.form.get("action") or "add_defect").strip()
+            if action != "add_defect":
+                return redirect(url_for("knowledge_points"))
+
+            stu_id = (request.form.get("stu_id") or "").strip()
+            module_name = (request.form.get("module_name") or "").strip()
+            reason = (request.form.get("reason") or "").strip()
+            freq_raw = (request.form.get("freq") or "").strip()
+            suggestion = (request.form.get("suggestion") or "").strip()
+            prog_raw = (request.form.get("progress") or "").strip()
+            form_values = {
+                "stu_id": stu_id,
+                "module_name": module_name,
+                "reason": reason,
+                "freq": freq_raw,
+                "suggestion": suggestion,
+                "progress": prog_raw or "Not started",
+            }
+            ok_f, freq, err = parse_freq(freq_raw)
+            if not ok_f or freq is None:
+                flash(err, "error")
+            else:
+                progress = normalize_progress(prog_raw) if prog_raw else "Not started"
+                if progress not in VALID_PROGRESS:
+                    chinese_opts = " / ".join(
+                        PROGRESS_DISPLAY[p] for p in VALID_PROGRESS
+                    )
+                    flash_t("flash.progress_invalid", "error", options=chinese_opts)
+                else:
+                    ok, msg, _ = defect_service.add_defect(
+                        data,
+                        stu_id,
+                        module_name,
+                        reason,
+                        freq,
+                        suggestion,
+                        progress,
+                    )
+                    if ok:
+                        autosave()
+                        flash(msg, "ok")
+                        return redirect(url_for("defects"))
+                    flash(msg, "error")
+
+        all_kps = knowledge_point_service.list_knowledge_points(data)
+        kp_paths = {
+            kp.id: knowledge_point_service.display_path(data, kp) for kp in all_kps
+        }
         recent = list(reversed(data.defects))[:20]
         return render_template(
             "defects.html",
             students=filter_students_for_user(student_service.list_students(data)),
             knowledge_points=all_kps,
-            filtered_knowledge_points=filtered_kps,
             kp_paths=kp_paths,
-            kp_keyword=kp_keyword,
             form_values=form_values,
-            kp_form=kp_form,
-            can_defect=can_defect,
-            can_kp=can_kp,
-            recent_defects=recent if can_defect else [],
-            editing_kp=bool(kp_form.get("id")),
+            can_defect=True,
+            recent_defects=recent,
         )
 
     @app.route("/defects/<record_id>/edit", methods=["GET", "POST"])

@@ -8,7 +8,7 @@
   <script>document.documentElement.classList.add("js-ready");</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,500;1,6..72,600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ static_version }}">
   <script src="{{ url_for('static', filename='app.js') }}?v={{ static_version }}" defer></script>
 </head>
@@ -41,7 +41,7 @@
           <div class="md-menu nav-group nav-group-record" data-md-menu>
             <button
               type="button"
-              class="md-menu-trigger{% if request.endpoint in ('students', 'students_import', 'homework', 'homework_edit', 'photo_grade', 'photo_grade_to_homework', 'defects', 'defect_edit') %} is-active{% endif %}"
+              class="md-menu-trigger{% if request.endpoint in ('students', 'students_import', 'homework', 'homework_edit', 'photo_grade', 'photo_grade_to_homework', 'defects', 'defect_edit', 'knowledge_points') %} is-active{% endif %}"
               aria-expanded="false"
               aria-haspopup="menu"
               data-md-menu-trigger
@@ -54,8 +54,11 @@
               <a role="menuitem" href="{{ url_for('homework') }}" {% if request.endpoint in ('homework', 'homework_edit') %}class="active" aria-current="page"{% endif %}>{{ t('nav.homework') }}</a>
               <a role="menuitem" href="{{ url_for('photo_grade') }}" {% if request.endpoint in ('photo_grade', 'photo_grade_to_homework') %}class="active" aria-current="page"{% endif %}>{{ t('nav.photo_grade') }}</a>
               {% endif %}
-              {% if has_perm('defects.write') or has_perm('knowledge.write') %}
+              {% if has_perm('defects.write') %}
               <a role="menuitem" href="{{ url_for('defects') }}" {% if request.endpoint in ('defects', 'defect_edit') %}class="active" aria-current="page"{% endif %}>{{ t('nav.defects') }}</a>
+              {% endif %}
+              {% if has_perm('knowledge.write') %}
+              <a role="menuitem" href="{{ url_for('knowledge_points') }}" {% if request.endpoint == 'knowledge_points' %}class="active" aria-current="page"{% endif %}>{{ t('nav.knowledge_points') }}</a>
               {% endif %}
             </div>
           </div>

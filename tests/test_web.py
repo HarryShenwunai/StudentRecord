@@ -63,6 +63,16 @@ def test_landing_when_logged_out(tmp_path):
         assert "如何记" in html
         assert "中文" in html and "English" in html
         assert "data-mobile-nav" not in html
+        assert "data-landing-hero" in html
+        assert "data-landing-sheet" in html
+        assert "data-landing-caps" in html
+        assert 'data-cap="homework"' in html
+        assert 'data-cap="defect"' in html
+        assert 'data-cap="view"' in html
+        assert "data-magnetic" in html
+        assert "data-landing-sheet-replay" in html
+        assert "data-mobius-orbit" in html
+        assert "data-scroll-reveal" in html
         # Key / parent policy lives on register, not hero.
         register = c.get("/register")
         assert register.status_code == 200
@@ -84,6 +94,16 @@ def test_home_stays_flat_no_marketing_hero(client):
     assert "record-sheet" not in html
     assert "开始使用" not in html
     assert "注册账号" not in html
+    # Home must not mount landing marketing hooks
+    assert "data-landing-hero" not in html
+    assert "data-landing-sheet" not in html
+    assert "data-landing-caps" not in html
+    assert "data-magnetic" not in html
+    assert "data-landing-sheet-replay" not in html
+    assert "data-parallax" not in html
+    assert "data-mobius-orbit" not in html
+    assert "data-cap=" not in html
+    assert "reading-progress" not in html
 
 
 def test_home_card_groups_when_logged_in(client):
@@ -1131,6 +1151,9 @@ def test_pedagogy_page_teacher_content(client):
     assert "阅读文献" in html
     assert 'aria-expanded="true"' in html
     assert "scholar.google.com" in html
+    assert "data-reading-progress" in html
+    assert "story-panel-inner" in html
+    assert "data-story-notes" in html
 
 
 def test_pedagogy_page_parent_content(client):
@@ -1177,6 +1200,16 @@ def test_pedagogy_styles_and_script_hooks(client):
         ".landing-mesh",
         ":focus-visible",
         "--touch-min",
+        "--motion-fast",
+        "--motion-med",
+        "--motion-slow",
+        "--ease-out",
+        "--ease-spring",
+        "gold-orbit",
+        "mesh-breath",
+        "reading-progress",
+        "is-dragover",
+        "data-empty-breath",
     ):
         assert token in css, token
     js = client.get("/static/app.js").data.decode("utf-8")
@@ -1187,6 +1220,42 @@ def test_pedagogy_styles_and_script_hooks(client):
     assert "initStoryAccordion" in js
     assert "initMobileNav" in js
     assert "initNavMenus" in js
+    for fn in (
+        "initMotionSystem",
+        "initLandingReveal",
+        "initLandingParallax",
+        "initLandingSheetPlay",
+        "initLandingCapSheetLink",
+        "initMagneticButton",
+        "initScrollReveal",
+        "initReadingProgress",
+        "initNavMotion",
+        "initLangSwitchFade",
+        "initEmptyBreath",
+        "initChartDrawIn",
+        "initDropzoneMotion",
+        "initStickyShadow",
+        "initProgressChipMotion",
+    ):
+        assert fn in js, fn
+    assert "isLandingPage" in js
+    assert "isHomePage" in js
+    assert "initLandingParallax();" in js
+    assert "if (isLandingPage() && !isHomePage())" in js
+
+
+def test_motion_hooks_on_biz_surfaces(client):
+    photo = client.get("/photo-grade").data.decode("utf-8")
+    assert "data-dropzone" in photo
+    assert "dropzone-surface" in photo
+
+    css = client.get("/static/style.css").data.decode("utf-8")
+    assert ".table-wrap.is-scrolled" in css
+    assert "badge-improving[data-progress-chip]" in css
+
+    home = client.get("/").data.decode("utf-8")
+    assert "data-main" in home
+    assert "data-flash-list" in home
 
 
 def test_lang_switch_en_and_zh(client, tmp_path):

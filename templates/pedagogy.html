@@ -2,6 +2,7 @@
 {% block title %}{{ t('pedagogy.title') }} · {{ t('brand.name') }}{% endblock %}
 {% block main_class %}main-pedagogy{% endblock %}
 {% block content %}
+<div class="reading-progress" data-reading-progress aria-hidden="true"><span class="reading-progress-bar"></span></div>
 {% set scholar_dunlosky = "https://scholar.google.com/scholar?q=Dunlosky+Improving+students+learning+with+effective+learning+techniques+2013" %}
 {% set scholar_vygotsky = "https://scholar.google.com/scholar?q=Vygotsky+Mind+in+Society+1978" %}
 {% set scholar_black = "https://scholar.google.com/scholar?q=Black+Wiliam+formative+assessment" %}
@@ -42,6 +43,7 @@
       ><span class="story-toggle-icon" aria-hidden="true"></span></button>
     </div>
     <div class="story-panel" id="story-panel-spaced" data-story-panel>
+      <div class="story-panel-inner">
       <div class="story-band" aria-hidden="true"></div>
       <dl class="strategy-facts">
         <div>
@@ -64,7 +66,8 @@
         </div>
       </div>
       <p class="strategy-cite">{{ t('pedagogy.spaced.cite') }}</p>
-      <button type="button" class="story-notes" disabled>{{ t('pedagogy.notes_soon') }}</button>
+      <button type="button" class="story-notes" disabled title="{{ t('pedagogy.notes_soon') }}" data-story-notes>{{ t('pedagogy.notes_soon') }}</button>
+      </div>
     </div>
   </article>
 
@@ -97,6 +100,7 @@
       ><span class="story-toggle-icon" aria-hidden="true"></span></button>
     </div>
     <div class="story-panel" id="story-panel-retrieval" hidden data-story-panel>
+      <div class="story-panel-inner">
       <div class="story-band" aria-hidden="true"></div>
       <dl class="strategy-facts">
         <div>
@@ -119,7 +123,8 @@
         </div>
       </div>
       <p class="strategy-cite">{{ t('pedagogy.retrieval.cite') }}</p>
-      <button type="button" class="story-notes" disabled>{{ t('pedagogy.notes_soon') }}</button>
+      <button type="button" class="story-notes" disabled title="{{ t('pedagogy.notes_soon') }}" data-story-notes>{{ t('pedagogy.notes_soon') }}</button>
+      </div>
     </div>
   </article>
 
@@ -153,6 +158,7 @@
       ><span class="story-toggle-icon" aria-hidden="true"></span></button>
     </div>
     <div class="story-panel" id="story-panel-ask" hidden data-story-panel>
+      <div class="story-panel-inner">
       <div class="story-band" aria-hidden="true"></div>
       <dl class="strategy-facts">
         <div>
@@ -175,7 +181,8 @@
         </div>
       </div>
       <p class="strategy-cite">{{ t('pedagogy.ask.cite') }}</p>
-      <button type="button" class="story-notes" disabled>{{ t('pedagogy.notes_soon') }}</button>
+      <button type="button" class="story-notes" disabled title="{{ t('pedagogy.notes_soon') }}" data-story-notes>{{ t('pedagogy.notes_soon') }}</button>
+      </div>
     </div>
   </article>
 
@@ -208,6 +215,7 @@
       ><span class="story-toggle-icon" aria-hidden="true"></span></button>
     </div>
     <div class="story-panel" id="story-panel-progress" hidden data-story-panel>
+      <div class="story-panel-inner">
       <div class="story-band" aria-hidden="true"></div>
       <dl class="strategy-facts">
         <div>
@@ -230,7 +238,8 @@
         </div>
       </div>
       <p class="strategy-cite">{{ t('pedagogy.progress.cite') }}</p>
-      <button type="button" class="story-notes" disabled>{{ t('pedagogy.notes_soon') }}</button>
+      <button type="button" class="story-notes" disabled title="{{ t('pedagogy.notes_soon') }}" data-story-notes>{{ t('pedagogy.notes_soon') }}</button>
+      </div>
     </div>
   </article>
   {% else %}
@@ -263,6 +272,7 @@
       ><span class="story-toggle-icon" aria-hidden="true"></span></button>
     </div>
     <div class="story-panel" id="story-panel-zpd" hidden data-story-panel>
+      <div class="story-panel-inner">
       <div class="story-band" aria-hidden="true"></div>
       <dl class="strategy-facts">
         <div>
@@ -285,7 +295,8 @@
         </div>
       </div>
       <p class="strategy-cite">{{ t('pedagogy.zpd.cite') }}</p>
-      <button type="button" class="story-notes" disabled>{{ t('pedagogy.notes_soon') }}</button>
+      <button type="button" class="story-notes" disabled title="{{ t('pedagogy.notes_soon') }}" data-story-notes>{{ t('pedagogy.notes_soon') }}</button>
+      </div>
     </div>
   </article>
 
@@ -318,6 +329,7 @@
       ><span class="story-toggle-icon" aria-hidden="true"></span></button>
     </div>
     <div class="story-panel" id="story-panel-formative" hidden data-story-panel>
+      <div class="story-panel-inner">
       <div class="story-band" aria-hidden="true"></div>
       <dl class="strategy-facts">
         <div>
@@ -340,7 +352,8 @@
         </div>
       </div>
       <p class="strategy-cite">{{ t('pedagogy.formative.cite') }}</p>
-      <button type="button" class="story-notes" disabled>{{ t('pedagogy.notes_soon') }}</button>
+      <button type="button" class="story-notes" disabled title="{{ t('pedagogy.notes_soon') }}" data-story-notes>{{ t('pedagogy.notes_soon') }}</button>
+      </div>
     </div>
   </article>
   {% endif %}

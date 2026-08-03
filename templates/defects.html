@@ -95,7 +95,7 @@
           <td>{{ d.stu_id }}</td>
           <td>{{ d.module_name }}</td>
           <td>{{ d.freq }}</td>
-          <td>{{ progress_label(d.progress) }}</td>
+          <td><span class="badge badge-{{ d.progress|replace(' ', '-')|lower }}" data-progress-chip="{{ d.progress|replace(' ', '-')|lower }}">{{ progress_label(d.progress) }}</span></td>
           <td class="row-actions">
             <a class="btn btn-sm" href="{{ url_for('defect_edit', record_id=d.id) }}">编辑</a>
             <form method="post" action="{{ url_for('defect_delete', record_id=d.id) }}" class="inline-form" onsubmit="return confirm('确认删除该缺漏记录？');">

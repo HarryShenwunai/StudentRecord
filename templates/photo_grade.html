@@ -63,7 +63,7 @@
         {% endfor %}
       </select>
     </div>
-    <div class="form-field span-2">
+    <div class="form-field span-2" data-dropzone>
       <div class="field-label-row">
         <label for="pg-images">试卷图片 <em>*</em></label>
         <details class="help-tip">
@@ -75,8 +75,10 @@
           </div>
         </details>
       </div>
-      <input id="pg-images" type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" multiple required data-file-preview="thumbs" data-file-preview-unit="张">
-      <span class="hint">可拍照或从相册多选；红笔勾叉需清晰。不强制仅相机。</span>
+      <div class="dropzone-surface">
+        <input id="pg-images" type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" multiple required data-file-preview="thumbs" data-file-preview-unit="张">
+        <span class="hint">可拍照或从相册多选；红笔勾叉需清晰。不强制仅相机。</span>
+      </div>
     </div>
     <div class="form-actions span-2">
       <button type="submit" class="btn btn-primary" data-loading-text="正在识别，请稍候…" {% if not config_ready %}disabled aria-describedby="pg-disabled-hint"{% endif %}>开始识别</button>

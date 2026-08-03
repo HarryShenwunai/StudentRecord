@@ -95,7 +95,7 @@
           <tr>
             <td>{{ d.module_name }}</td>
             <td>{{ d.freq }}</td>
-            <td><span class="badge badge-{{ d.progress|replace(' ', '-')|lower }}">{{ progress_label(d.progress) }}</span></td>
+            <td><span class="badge badge-{{ d.progress|replace(' ', '-')|lower }}" data-progress-chip="{{ d.progress|replace(' ', '-')|lower }}">{{ progress_label(d.progress) }}</span></td>
             <td>{{ d.reason or "无" }}</td>
             <td>{{ d.suggestion or "无" }}</td>
             {% if can_defect_write %}

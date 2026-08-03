@@ -162,7 +162,7 @@
   </div>
   <p class="meta">共 {{ students|length }} 人{% if keyword %}（关键字：{{ keyword }}）{% endif %}。年级/生日/性别仅创建者或管理员可改。</p>
   {% else %}
-  <p class="empty">{% if keyword %}未找到匹配学生。{% else %}当前没有学生记录。{% endif %}</p>
+  <p class="empty" data-empty-breath>{% if keyword %}未找到匹配学生。{% else %}当前没有学生记录。{% endif %}</p>
   {% endif %}
 </section>
 {% endblock %}

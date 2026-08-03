@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}学习总结 · 乐学 Joy{% endblock %}
+{% block title %}{{ t('summary.title') }}{% endblock %}
 {% block content %}
 <section class="page-head">
-  <h1>学习总结</h1>
-  <p class="lead">汇总正确率、掌握与弱项、正确率趋势，并做同年级匿名对照（不含他人姓名排行）。</p>
+  <h1>{{ t('summary.heading') }}</h1>
+  <p class="lead">{{ t('summary.lead') }}</p>
 </section>
 
 <section class="panel">
@@ -29,10 +29,10 @@
       <input type="number" name="n" min="2" max="20" value="{{ n }}" placeholder="默认 3">
     </label>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary" data-loading-text="正在生成…">生成总结</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="{{ t('summary.generating') }}">{{ t('summary.generate') }}</button>
       {% if name and can_export %}
-      <a class="btn" href="{{ url_for('summary_export', name=name, knowledge=knowledge, date_from=date_from, date_to=date_to, fmt='txt') }}">导出 TXT</a>
-      <a class="btn" href="{{ url_for('summary_export', name=name, knowledge=knowledge, date_from=date_from, date_to=date_to, fmt='csv') }}">导出 CSV</a>
+      <a class="btn" href="{{ url_for('summary_export', name=name, knowledge=knowledge, date_from=date_from, date_to=date_to, fmt='txt') }}">{{ t('summary.export_txt') }}</a>
+      <a class="btn" href="{{ url_for('summary_export', name=name, knowledge=knowledge, date_from=date_from, date_to=date_to, fmt='csv') }}">{{ t('summary.export_csv') }}</a>
       {% endif %}
     </div>
   </form>

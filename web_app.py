@@ -35,7 +35,6 @@ from auth.permissions import (
     ALL_PERMISSIONS,
     PERMISSION_GROUPS,
     PERMISSION_LABELS,
-    ROLE_LABELS,
     VALID_ROLES,
     defaults_for_role,
 )
@@ -67,6 +66,7 @@ from services import (
 )
 from services.photo_grade_service import PhotoGradeResult
 from storage import DEFAULT_DATA_FILE, ensure_data_file, load_data
+from i18n import get_lang, html_lang, make_t, set_lang, translate
 from utils import (
     format_accuracy_delta_pct,
     format_accuracy_pct,
@@ -224,10 +224,17 @@ def create_app(
             session["_csrf_token"] = token
         return token
 
+    def t(key: str, **kwargs: Any) -> str:
+        return translate(key, **kwargs)
+
+    def flash_t(key: str, category: str = "message", **kwargs: Any) -> None:
+        flash(t(key, **kwargs), category)
+
     @app.context_processor
     def inject_globals() -> Dict[str, Any]:
         user = getattr(g, "current_user", None)
         perms: Set[str] = set(user.permissions) if user else set()
+        lang = get_lang()
 
         def has_perm(code: str) -> bool:
             return bool(auth and user and auth.user_has_perm(user, code))
@@ -240,6 +247,11 @@ def create_app(
         )
         nav_view = has_perm("history.read") or has_perm("summary.read")
         nav_manage = has_perm("users.manage") or has_perm("data.sync")
+        role_labels_i18n = {
+            "admin": t("role.admin"),
+            "teacher": t("role.teacher"),
+            "parent": t("role.parent"),
+        }
         return {
             "progress_label": progress_label,
             "PROGRESS_DISPLAY": PROGRESS_DISPLAY,
@@ -247,7 +259,7 @@ def create_app(
             "today": today_str(),
             "current_user": user,
             "user_permissions": perms,
-            "role_labels": ROLE_LABELS,
+            "role_labels": role_labels_i18n,
             "auth_enabled": app.config["AUTH_ENABLED"],
             "db_error": app.config.get("DB_ERROR"),
             "has_perm": has_perm,
@@ -261,7 +273,16 @@ def create_app(
             "format_accuracy_delta_pct": format_accuracy_delta_pct,
             "static_version": app.config.get("STATIC_VERSION", "0"),
             "csrf_token": csrf_token,
+            "t": make_t(lang),
+            "lang": lang,
+            "html_lang": html_lang(lang),
         }
+
+    @app.route("/lang/<code>", methods=["GET", "POST"])
+    def set_language(code: str):
+        set_lang(code)
+        target = request.referrer or url_for("index")
+        return redirect(target)
 
     def get_data() -> AppData:
         return app.config["APP_DATA"]
@@ -287,7 +308,7 @@ def create_app(
 
                     save_data(data, json_path)
             except OSError as exc:
-                flash("自动保存失败：{0}".format(exc), "error")
+                flash_t("flash.autosave_fail", "error", error=str(exc))
 
     def current_user() -> Optional[UserRecord]:
         return getattr(g, "current_user", None)
@@ -308,7 +329,7 @@ def create_app(
         user = current_user()
         svc = app.config["AUTH_SERVICE"]
         if svc is None or user is None or not svc.user_has_perm(user, code):
-            flash("权限不足", "error")
+            flash_t("flash.forbidden", "error")
             return redirect(url_for("index"))
         return None
 
@@ -335,11 +356,11 @@ def create_app(
         """Resolve students by name/id within the current user's parent scope."""
         query = (name or "").strip()
         if not query:
-            return False, "姓名不能为空", []
+            return False, t("flash.name_required"), []
         found = student_service.resolve_students_by_name_or_id(get_data(), query)
         found = filter_students_for_user(found)
         if not found:
-            return False, "未找到学生：{0}".format(query), []
+            return False, t("flash.student_not_found", query=query), []
         return True, "", found
 
     @app.before_request
@@ -359,6 +380,7 @@ def create_app(
                 "register",
                 "logout",
                 "health",
+                "set_language",
             ):
                 return None
             return redirect(url_for("setup_required"))
@@ -374,7 +396,7 @@ def create_app(
                     raise
                 session.clear()
                 g.current_user = None
-                flash("服务暂时不可用，请重新登录", "error")
+                flash_t("flash.service_unavailable", "error")
                 public_eps_early = (
                     None,
                     "static",
@@ -384,6 +406,7 @@ def create_app(
                     "index",
                     "setup_required",
                     "health",
+                    "set_language",
                 )
                 if request.endpoint in public_eps_early:
                     return None
@@ -399,6 +422,7 @@ def create_app(
             "index",
             "setup_required",
             "health",
+            "set_language",
         )
         if ep in public_eps:
             # Logged-in users should not stay on login/register.
@@ -408,7 +432,7 @@ def create_app(
 
         if g.current_user is None or not g.current_user.is_active:
             session.clear()
-            flash("请先登录", "error")
+            flash_t("flash.login_required", "error")
             return redirect(url_for("login", next=request.path))
 
         # Route-level permission (POST students add checked inside view).
@@ -417,7 +441,7 @@ def create_app(
             # defects page also allows knowledge.write for GET catalog
             if ep == "defects" and svc.user_has_perm(g.current_user, "knowledge.write"):
                 return None
-            flash("权限不足", "error")
+            flash_t("flash.forbidden", "error")
             return redirect(url_for("index"))
         return None
 
@@ -441,7 +465,7 @@ def create_app(
         if expected and supplied and secrets.compare_digest(expected, supplied):
             return None
         _logger.warning("CSRF 校验失败：%s %s", request.method, request.path)
-        flash("安全校验失败，请刷新页面后重试", "error")
+        flash_t("flash.csrf", "error")
         referrer = request.referrer or ""
         if referrer.startswith(request.host_url):
             return redirect(referrer)
@@ -526,7 +550,7 @@ def create_app(
     @app.route("/logout", methods=["POST", "GET"])
     def logout():
         session.clear()
-        flash("已登出", "ok")
+        flash_t("flash.logged_out", "ok")
         return redirect(url_for("index"))
 
     @app.route("/account", methods=["GET", "POST"])
@@ -534,7 +558,7 @@ def create_app(
         """Logged-in user changes own password."""
         user = current_user()
         if user is None:
-            flash("请先登录", "error")
+            flash_t("flash.login_required", "error")
             return redirect(url_for("login", next="/account"))
         svc = get_auth()
         if request.method == "POST":
@@ -572,9 +596,9 @@ def create_app(
         data = get_data()
         students = filter_students_for_user(data.students)
         role_leads = {
-            "admin": "你可管理账号与全部学习档案。",
-            "teacher": "记录作业与知识缺漏，查看学生的学习情况。",
-            "parent": "查看已绑定孩子的作业与学习情况。",
+            "admin": t("home.lead_admin"),
+            "teacher": t("home.lead_teacher"),
+            "parent": t("home.lead_parent"),
         }
         show_attention = user.role in ("admin", "teacher") and get_auth().user_has_perm(
             user, "summary.read"
@@ -617,7 +641,7 @@ def create_app(
             action = (request.form.get("action") or "").strip()
             if action == "add":
                 if not svc.user_has_perm(current_user(), "students.write"):
-                    flash("权限不足：无法新增学生", "error")
+                    flash_t("flash.student_add_forbidden", "error")
                     return redirect(url_for("students"))
                 stu_id = (request.form.get("stu_id") or "").strip()
                 name = (request.form.get("name") or "").strip()
@@ -657,7 +681,7 @@ def create_app(
                         or svc.user_has_perm(user, "students.edit")
                     )
                 ):
-                    flash("权限不足：无法编辑学生", "error")
+                    flash_t("flash.student_edit_forbidden", "error")
                     return redirect(url_for("students"))
                 stu_id = (request.form.get("stu_id") or "").strip()
                 name = (request.form.get("name") or "").strip()
@@ -677,7 +701,7 @@ def create_app(
                 if target is None or not student_service.can_mutate_student(
                     user.role, user.id, target
                 ):
-                    flash("仅创建者或管理员可编辑该学生", "error")
+                    flash_t("flash.student_owner_edit", "error")
                     return redirect(url_for("students"))
                 ok, msg, _ = student_service.update_student(
                     data,
@@ -702,14 +726,14 @@ def create_app(
                         or svc.user_has_perm(user, "students.edit")
                     )
                 ):
-                    flash("权限不足：无法删除学生", "error")
+                    flash_t("flash.student_delete_forbidden", "error")
                     return redirect(url_for("students"))
                 stu_id = (request.form.get("stu_id") or "").strip()
                 target = student_service.find_student_by_id(data, stu_id)
                 if target is None or not student_service.can_mutate_student(
                     user.role, user.id, target
                 ):
-                    flash("仅创建者或管理员可删除该学生", "error")
+                    flash_t("flash.student_owner_delete", "error")
                     return redirect(url_for("students"))
                 ok, msg = student_service.delete_student(data, stu_id)
                 if ok:
@@ -747,7 +771,7 @@ def create_app(
                 or target is None
                 or not student_service.can_mutate_student(user.role, user.id, target)
             ):
-                flash("仅创建者或管理员可编辑该学生", "error")
+                flash_t("flash.student_owner_edit", "error")
                 return redirect(url_for("students", q=keyword or None))
             edit_values = {
                 "stu_id": target.id,
@@ -856,7 +880,7 @@ def create_app(
         data = get_data()
         record = homework_service.find_homework_by_id(data, record_id)
         if record is None:
-            flash("作业记录不存在", "error")
+            flash_t("flash.homework_missing", "error")
             return redirect(url_for("homework"))
 
         form_values: Dict[str, str] = {
@@ -933,7 +957,7 @@ def create_app(
             return denied
         backend_obj = app.config["DB_BACKEND"]
         if backend_obj is None:
-            flash("未配置数据库", "error")
+            flash_t("flash.no_db", "error")
             return redirect(url_for("index"))
 
         cfg = settings_service.get_photo_grade_config(backend_obj)
@@ -961,7 +985,7 @@ def create_app(
                 if u is not None and (u.filename or "").strip()
             ]
             if not uploads:
-                flash("请选择试卷图片", "error")
+                flash_t("flash.photo_need_image", "error")
             elif len(uploads) > photo_grade_service.MAX_IMAGES:
                 flash(
                     "一次最多上传 {0} 张图片".format(photo_grade_service.MAX_IMAGES),
@@ -1011,15 +1035,15 @@ def create_app(
                 if ok_count < 2:
                     aggregate = None
                 if ok_count == len(results):
-                    flash("识别完成，请核对后可填入记作业", "ok")
+                    flash_t("flash.photo_ok", "ok")
                 elif ok_count > 0:
-                    flash("部分图片识别完成，请核对成功项或查看失败原因", "ok")
+                    flash_t("flash.photo_partial", "ok")
                 else:
                     # Prefer the single error when only one file failed.
                     if len(results) == 1:
                         flash(results[0]["error"] or "识别失败", "error")
                     else:
-                        flash("识别失败，请查看各图片的错误信息", "error")
+                        flash_t("flash.photo_fail", "error")
 
         return render_template(
             "photo_grade.html",
@@ -1045,7 +1069,7 @@ def create_app(
             total = int(request.form.get("total") or (correct + wrong))
             accuracy = float(request.form.get("accuracy") or 0)
         except (TypeError, ValueError):
-            flash("识别结果无效，请重新拍照判卷", "error")
+            flash_t("flash.photo_invalid", "error")
             return redirect(url_for("photo_grade"))
         notes = (request.form.get("notes") or "").strip()
         analysis = (request.form.get("analysis") or "").strip()
@@ -1062,12 +1086,12 @@ def create_app(
             mode=mode_n,
         )
         if not ok or graded is None:
-            flash(msg or "识别结果无效，请重新拍照判卷", "error")
+            flash(msg or t("flash.photo_invalid"), "error")
             return redirect(url_for("photo_grade"))
         draft = photo_grade_service.draft_from_result(graded)
         draft["date"] = today_str()
         session["photo_grade_draft"] = draft
-        flash("已填入记作业表单，请核对学号与知识点后保存", "ok")
+        flash_t("flash.photo_filled", "ok")
         return redirect(url_for("homework"))
 
     @app.route("/settings/photo-grade", methods=["GET", "POST"])
@@ -1077,7 +1101,7 @@ def create_app(
             return denied
         backend_obj = app.config["DB_BACKEND"]
         if backend_obj is None:
-            flash("未配置数据库", "error")
+            flash_t("flash.no_db", "error")
             return redirect(url_for("index"))
 
         if request.method == "POST":
@@ -1104,7 +1128,7 @@ def create_app(
         can_defect = svc.user_has_perm(user, "defects.write")
         can_kp = svc.user_has_perm(user, "knowledge.write")
         if not can_defect and not can_kp:
-            flash("权限不足", "error")
+            flash_t("flash.forbidden", "error")
             return redirect(url_for("index"))
 
         data = get_data()
@@ -1130,7 +1154,7 @@ def create_app(
             action = (request.form.get("action") or "add_defect").strip()
             if action == "add_knowledge_point":
                 if not can_kp:
-                    flash("权限不足：无法管理知识点", "error")
+                    flash_t("flash.knowledge_forbidden", "error")
                     return redirect(url_for("defects"))
                 name = (request.form.get("kp_name") or "").strip()
                 category = (request.form.get("kp_category") or "").strip()
@@ -1157,7 +1181,7 @@ def create_app(
                 flash(msg, "error")
             elif action == "edit_knowledge_point":
                 if not can_kp:
-                    flash("权限不足：无法管理知识点", "error")
+                    flash_t("flash.knowledge_forbidden", "error")
                     return redirect(url_for("defects"))
                 kp_id = (request.form.get("kp_id") or "").strip()
                 name = (request.form.get("kp_name") or "").strip()
@@ -1187,7 +1211,7 @@ def create_app(
                 flash(msg, "error")
             elif action == "delete_knowledge_point":
                 if not can_kp:
-                    flash("权限不足：无法管理知识点", "error")
+                    flash_t("flash.knowledge_forbidden", "error")
                     return redirect(url_for("defects"))
                 kp_id = (request.form.get("kp_id") or "").strip()
                 ok, msg = knowledge_point_service.delete_knowledge_point(data, kp_id)
@@ -1198,7 +1222,7 @@ def create_app(
                 flash(msg, "error")
             else:
                 if not can_defect:
-                    flash("权限不足：无法记录缺漏", "error")
+                    flash_t("flash.defect_write_forbidden", "error")
                     return redirect(url_for("defects"))
                 stu_id = (request.form.get("stu_id") or "").strip()
                 module_name = (request.form.get("module_name") or "").strip()
@@ -1223,7 +1247,7 @@ def create_app(
                         chinese_opts = " / ".join(
                             PROGRESS_DISPLAY[p] for p in VALID_PROGRESS
                         )
-                        flash("进度无效，可选：{0}".format(chinese_opts), "error")
+                        flash_t("flash.progress_invalid", "error", options=chinese_opts)
                     else:
                         ok, msg, _ = defect_service.add_defect(
                             data,
@@ -1280,7 +1304,7 @@ def create_app(
         data = get_data()
         record = defect_service.find_defect_by_id(data, record_id)
         if record is None:
-            flash("缺漏记录不存在", "error")
+            flash_t("flash.defect_missing", "error")
             return redirect(url_for("defects"))
 
         form_values: Dict[str, str] = {
@@ -1315,7 +1339,7 @@ def create_app(
                     chinese_opts = " / ".join(
                         PROGRESS_DISPLAY[p] for p in VALID_PROGRESS
                     )
-                    flash("进度无效，可选：{0}".format(chinese_opts), "error")
+                    flash_t("flash.progress_invalid", "error", options=chinese_opts)
                 else:
                     ok, msg, _ = defect_service.update_defect(
                         data,
@@ -1469,10 +1493,10 @@ def create_app(
         knowledge = (request.values.get("knowledge") or "").strip() or None
         fmt = (request.values.get("fmt") or "txt").strip().lower()
         if fmt not in ("txt", "csv"):
-            flash("导出格式仅支持 txt 或 csv", "error")
+            flash_t("flash.export_fmt", "error")
             return redirect(url_for("summary", name=name))
         if not name:
-            flash("姓名不能为空", "error")
+            flash_t("flash.name_required", "error")
             return redirect(url_for("summary"))
 
         ok_dates, date_from, date_to, err = parse_optional_date_filters()
@@ -1486,7 +1510,7 @@ def create_app(
             if parent_scope_ids() is not None:
                 unscoped = student_service.resolve_students_by_name_or_id(data, name)
                 if unscoped:
-                    flash("无权导出该学生", "error")
+                    flash_t("flash.export_forbidden", "error")
                     return redirect(url_for("summary", name=name))
             flash(msg_stu, "error")
             return redirect(url_for("summary", name=name))
@@ -1538,7 +1562,7 @@ def create_app(
                     raw = upload.read()
                     import_text = raw.decode("utf-8-sig")
                 except (OSError, UnicodeDecodeError) as exc:
-                    flash("读取上传文件失败：{0}".format(exc), "error")
+                    flash_t("flash.upload_read_fail", "error", error=str(exc))
                     return render_template(
                         "students_import.html", import_text=import_text
                     )
@@ -1560,7 +1584,7 @@ def create_app(
                     "ok",
                 )
                 return redirect(url_for("students"))
-            flash("未导入任何学生（失败/无效 {0} 条）".format(fail_count), "error")
+            flash_t("flash.import_none", "error", count=fail_count)
 
         return render_template("students_import.html", import_text=import_text)
 
@@ -1571,7 +1595,7 @@ def create_app(
             return denied
         user = current_user()
         if user is None or user.role not in ("admin", "teacher"):
-            flash("仅教师或管理员可查看年级关注名单", "error")
+            flash_t("flash.attention_forbidden", "error")
             return redirect(url_for("index"))
         data = get_data()
         grade = (request.values.get("grade") or "").strip()
@@ -1632,7 +1656,11 @@ def create_app(
             users=svc.backend.list_users(),
             students=student_service.list_students(data),
             roles=VALID_ROLES,
-            role_labels=ROLE_LABELS,
+            role_labels={
+                "admin": t("role.admin"),
+                "teacher": t("role.teacher"),
+                "parent": t("role.parent"),
+            },
             permission_groups=PERMISSION_GROUPS,
             permission_labels=PERMISSION_LABELS,
             all_permissions=ALL_PERMISSIONS,
@@ -1668,7 +1696,7 @@ def create_app(
         assert actor is not None
         target = svc.backend.get_user_by_id(user_id)
         if target is None:
-            flash("用户不存在", "error")
+            flash_t("flash.user_missing", "error")
             return redirect(url_for("users"))
         data = get_data()
 
@@ -1709,7 +1737,11 @@ def create_app(
             target=target,
             students=student_service.list_students(data),
             roles=VALID_ROLES,
-            role_labels=ROLE_LABELS,
+            role_labels={
+                "admin": t("role.admin"),
+                "teacher": t("role.teacher"),
+                "parent": t("role.parent"),
+            },
             permission_groups=PERMISSION_GROUPS,
             permission_labels=PERMISSION_LABELS,
             lock_manage=lock_manage,
@@ -1723,23 +1755,23 @@ def create_app(
             return denied
         backend_obj = app.config["DB_BACKEND"]
         if backend_obj is None:
-            flash("未配置数据库", "error")
+            flash_t("flash.no_db", "error")
             return redirect(url_for("index"))
 
         if request.method == "POST":
             action = (request.form.get("action") or "").strip()
             if action != "upload":
-                flash("未知同步操作", "error")
+                flash_t("flash.sync_unknown", "error")
                 return redirect(url_for("data_sync"))
 
             upload = request.files.get("backup")
             if upload is None or not (upload.filename or "").strip():
-                flash("请选择要上传的 JSON 备份文件", "error")
+                flash_t("flash.sync_need_file", "error")
                 return redirect(url_for("data_sync"))
 
             filename = (upload.filename or "").strip()
             if not filename.lower().endswith(".json"):
-                flash("仅支持 .json 备份文件", "error")
+                flash_t("flash.sync_json_only", "error")
                 return redirect(url_for("data_sync"))
 
             raw = upload.read(MAX_BACKUP_UPLOAD_BYTES + 1)
@@ -1752,7 +1784,7 @@ def create_app(
                 )
                 return redirect(url_for("data_sync"))
             if not raw:
-                flash("上传文件为空", "error")
+                flash_t("flash.sync_empty", "error")
                 return redirect(url_for("data_sync"))
 
             ok, msg, data = import_app_data_from_fileobj(backend_obj, BytesIO(raw))
@@ -1777,7 +1809,7 @@ def create_app(
             return denied
         backend_obj = app.config["DB_BACKEND"]
         if backend_obj is None:
-            flash("未配置数据库", "error")
+            flash_t("flash.no_db", "error")
             return redirect(url_for("index"))
 
         ok, msg, raw = export_app_data_to_bytes(backend_obj)
@@ -1801,7 +1833,7 @@ def create_app(
         user = current_user()
         # Guard already redirects anonymous users; keep an explicit check for clarity.
         if user is None:
-            flash("请先登录", "error")
+            flash_t("flash.login_required", "error")
             return redirect(url_for("login", next="/pedagogy"))
         is_parent = user.role == "parent"
         return render_template(

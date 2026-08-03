@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}拍照判卷 · 乐学 Joy{% endblock %}
+{% block title %}{{ t('photo.title') }}{% endblock %}
 {% block body_class %}photo-grade-body{% endblock %}
 {% block content %}
 <section class="page-head">
-  <h1>拍照判卷</h1>
+  <h1>{{ t('photo.heading') }}</h1>
   <div class="lead lead-with-help">
     <p class="lead-text">上传红笔批改的试卷，统计勾/叉并预览结果。</p>
     <details class="help-tip">
       <summary aria-label="使用说明">?</summary>
       <div class="help-tip-body">
         <p>请上传<strong>已用红笔批改</strong>的卷面照片。识别完成后可按「分张」逐张查看，或在有多张成功时切换「汇总」。</p>
-        <p>「填入记作业」仅预填表单，须教师核对后手动保存，不会自动入库。图片仅用于本次识别并发送至已配置的视觉 API，系统不会存档。</p>
+        <p>{{ t('photo.note') }}</p>
       </div>
     </details>
   </div>

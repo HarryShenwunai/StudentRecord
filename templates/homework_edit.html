@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}编辑作业 · 乐学 Joy{% endblock %}
+{% block title %}{{ t('homework.edit_title') }}{% endblock %}
 {% block content %}
 <section class="page-head">
-  <h1>编辑作业</h1>
+  <h1>{{ t('homework.edit_heading') }}</h1>
   <p class="lead">
     记录编号 {{ record.id }} ·
     {% if student %}{{ student.name }}（{{ record.stu_id }}）{% else %}学号 {{ record.stu_id }}{% endif %}
@@ -51,7 +51,7 @@
       <input type="text" name="performance" placeholder="可空" value="{{ form_values.performance }}">
     </label>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary" data-loading-text="正在保存…">保存修改</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="{{ t('common.saving') }}">{{ t('students.save_edit') }}</button>
       <a class="btn" href="{{ url_for('homework') }}">取消</a>
     </div>
   </form>

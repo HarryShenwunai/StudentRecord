@@ -52,10 +52,16 @@ def test_landing_when_logged_out(tmp_path):
         html = resp.data.decode("utf-8")
         assert "把学习过程记清楚" in html
         assert "开始使用" in html
+        assert "注册账号" in html
+        assert 'href="/login"' in html
+        assert 'href="/register"' in html
         assert "登录" in html
         assert "site-header-guest" in html
         assert "record-sheet" in html
+        assert "landing-mesh" in html
+        assert "landing-mobius" in html
         assert "如何记" in html
+        assert "中文" in html and "English" in html
         assert "data-mobile-nav" not in html
         # Key / parent policy lives on register, not hero.
         register = c.get("/register")
@@ -63,6 +69,21 @@ def test_landing_when_logged_out(tmp_path):
         reg_html = register.data.decode("utf-8")
         assert "通行 Key" in reg_html
         assert "家长" in reg_html
+
+
+def test_home_stays_flat_no_marketing_hero(client):
+    resp = client.get("/")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert "home-orient" in html
+    assert "home-links" in html
+    assert "landing-mesh" not in html
+    assert "landing-mobius" not in html
+    assert "landing-cta" not in html
+    assert "landing-capabilities" not in html
+    assert "record-sheet" not in html
+    assert "开始使用" not in html
+    assert "注册账号" not in html
 
 
 def test_home_card_groups_when_logged_in(client):
@@ -78,6 +99,7 @@ def test_home_card_groups_when_logged_in(client):
     assert "fluent-stack" not in html
     assert "data-count-to" not in html
     assert "no-store" in resp.headers.get("Cache-Control", "")
+    assert "中文" in html and "English" in html
 
 
 def test_logout_clears_session_and_requires_login(client):
@@ -740,18 +762,19 @@ def test_style_css_design_tokens_and_form_types(client):
         assert token in css
 
 
-def test_brand_svg_ink_leap_mark(client, tmp_path):
+def test_brand_svg_mobius_mark(client, tmp_path):
     home = client.get("/")
     assert home.status_code == 200
     home_html = home.data.decode("utf-8")
-    assert "乐学 Joy" in home_html
-    # 墨跃 Ink Leap mark inside the seal; no crest / glyph seal.
+    assert "乐学" in home_html and "Joy" in home_html
+    # Möbius loop mark inside the seal; no crest / glyph seal.
     assert "brand-seal" in home_html
     assert '<svg class="brand-mark"' in home_html
-    assert "brand-mark-ink" in home_html
+    assert "brand-mark-mobius" in home_html
     assert "brand-mark-bleed" in home_html
     assert "brand-mark-stroke" in home_html
     assert "brand-mark-gold" in home_html
+    assert "brand-mark-ink" not in home_html
     assert "brand-crest" not in home_html
     assert '>悦</span>' not in home_html
     assert '>乐</span>' not in home_html
@@ -766,8 +789,9 @@ def test_brand_svg_ink_leap_mark(client, tmp_path):
         landing = c.get("/")
         assert landing.status_code == 200
         landing_html = landing.data.decode("utf-8")
-        assert "乐学 Joy" in landing_html
+        assert "乐学" in landing_html and "Joy" in landing_html
         assert "record-sheet" in landing_html
+        assert "landing-mesh" in landing_html
         assert "把学习过程记清楚" in landing_html
         assert "brand-text-only" in landing_html
         assert "lxgw-wenkai" not in landing_html
@@ -775,8 +799,9 @@ def test_brand_svg_ink_leap_mark(client, tmp_path):
         login = c.get("/login")
         assert login.status_code == 200
         login_html = login.data.decode("utf-8")
-        assert "乐学 Joy" in login_html
+        assert "乐学" in login_html and "Joy" in login_html
         assert '<svg class="brand-mark"' in login_html
+        assert "brand-mark-mobius" in login_html
         assert "lxgw-wenkai" not in login_html
 
 
@@ -791,15 +816,18 @@ def test_style_css_uses_modern_display_font(client):
     assert "LXGW" not in display_line
     assert "Newsreader" in display_line
     assert "PingFang SC" in display_line or "Songti SC" in display_line or "Noto Serif SC" in display_line
-    # Ink Leap: ink wash + gold lead; no crest leftovers.
+    # Möbius: ink stroke + gold node; no crest leftovers.
     assert "--logo-ink:" in css
     assert "--logo-gold:" in css
-    assert ".brand-mark-ink" in css
+    assert ".brand-mark-mobius" in css
     assert ".brand-mark-gold" in css
     assert "gold-dot-pulse" in css
     assert "brand-crest" not in css
     assert "Outfit" not in css
     assert "Stripe sparse" in css or "cold paper" in css
+    assert ".landing-mesh" in css
+    assert ".story-item" in css
+    assert ".story-toggle" in css
 
 
 def test_accuracy_percent_on_homework_list(client):
@@ -1088,16 +1116,21 @@ def test_pedagogy_page_teacher_content(client):
     assert "策略参考" in html
     assert "data-book-hero" not in html
     assert "bay-slider" not in html
-    assert "strategy-section" in html
+    assert "data-story-accordion" in html
+    assert "story-item" in html
     assert "间隔复习" in html
     assert "提取练习" in html
-    assert '<h2 class="strategy-name">最近发展区</h2>' in html
-    assert '<h2 class="strategy-name">形成性反馈</h2>' in html
-    assert '<h2 class="strategy-name">先问后讲</h2>' not in html
-    assert '<h2 class="strategy-name">看进步</h2>' not in html
+    assert "最近发展区" in html
+    assert "形成性反馈" in html
+    assert "先问后讲" not in html
+    assert "看进步" not in html
     assert "Dunlosky" in html
     assert "主要阅读线索" in html
     assert "方法与技巧" not in html
+    assert "笔记 · 即将推出" in html
+    assert "阅读文献" in html
+    assert 'aria-expanded="true"' in html
+    assert "scholar.google.com" in html
 
 
 def test_pedagogy_page_parent_content(client):
@@ -1118,10 +1151,13 @@ def test_pedagogy_page_parent_content(client):
     html = resp.data.decode("utf-8")
     assert "间隔复习" in html
     assert "提取练习" in html
-    assert '<h2 class="strategy-name">先问后讲</h2>' in html
-    assert '<h2 class="strategy-name">看进步</h2>' in html
-    assert '<h2 class="strategy-name">最近发展区</h2>' not in html
-    assert '<h2 class="strategy-name">形成性反馈</h2>' not in html
+    assert "先问后讲" in html
+    assert "看进步" in html
+    assert "story-panel-zpd" not in html
+    assert "story-panel-formative" not in html
+    # Reading list may still cite ZPD; story claims themselves must be absent.
+    assert "最近发展区把任务" not in html
+    assert "形成性反馈在过程中" not in html
     # Tip panel removed from nav; parent tips live on pedagogy page only.
     home = client.get("/")
     home_html = home.data.decode("utf-8")
@@ -1132,11 +1168,13 @@ def test_pedagogy_page_parent_content(client):
 def test_pedagogy_styles_and_script_hooks(client):
     css = client.get("/static/style.css").data.decode("utf-8")
     for token in (
-        ".strategy-section",
+        ".story-item",
+        ".story-panel",
+        ".pedagogy-stories",
         ".pros-cons",
-        ".pedagogy-chapters",
         "prefers-reduced-motion",
         ".record-sheet",
+        ".landing-mesh",
         ":focus-visible",
         "--touch-min",
     ):
@@ -1146,8 +1184,47 @@ def test_pedagogy_styles_and_script_hooks(client):
     assert "initBaySlider" not in js
     assert "initLandingGlow" not in js
     assert "initCountUp" not in js
+    assert "initStoryAccordion" in js
     assert "initMobileNav" in js
     assert "initNavMenus" in js
+
+
+def test_lang_switch_en_and_zh(client, tmp_path):
+    data_file = str(tmp_path / "lang_switch.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        zh = c.get("/").data.decode("utf-8")
+        assert 'lang="zh-CN"' in zh
+        assert "把学习过程记清楚" in zh
+        assert "开始使用" in zh
+
+        switched = c.get("/lang/en", follow_redirects=True)
+        assert switched.status_code == 200
+        en = switched.data.decode("utf-8")
+        assert 'lang="en"' in en
+        assert "Keep learning clear" in en
+        assert "Get started" in en
+        assert "Create account" in en
+        assert "How it works" in en
+
+        back = c.get("/lang/zh", follow_redirects=True)
+        assert back.status_code == 200
+        zh2 = back.data.decode("utf-8")
+        assert 'lang="zh-CN"' in zh2
+        assert "把学习过程记清楚" in zh2
+
+    # Logged-in pedagogy EN strings
+    client.get("/lang/en")
+    ped = client.get("/pedagogy").data.decode("utf-8")
+    assert "Strategy reference" in ped
+    assert "Spaced practice" in ped or "retain facts" in ped
+    assert "Read the literature" in ped
+    assert "Notes · Coming soon" in ped
+    nav = client.get("/").data.decode("utf-8")
+    assert "Strategies" in nav or "Strategy reference" in nav
+    assert "Log out" in nav
+    client.get("/lang/zh")
 
 
 def test_a11y_basics_focus_labels_and_motion(client, tmp_path):

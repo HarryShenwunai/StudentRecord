@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="{{ html_lang }}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}乐学 Joy{% endblock %}</title>
+  <title>{% block title %}{{ t('brand.name') }}{% endblock %}</title>
   {# Progressive enhancement: mark JS early so mobile drawer CSS can apply before deferred app.js. #}
   <script>document.documentElement.classList.add("js-ready");</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,7 +23,7 @@
             {% include "_brand_mark.html" %}
           </span>
           <span class="brand-text">
-            <span class="brand-name">乐学<span class="brand-joy">Joy</span></span>
+            <span class="brand-name">{{ t('brand.short') }}<span class="brand-joy">Joy</span></span>
           </span>
         </a>
         <button
@@ -33,10 +33,10 @@
           aria-controls="primary-nav-panel"
           aria-expanded="false"
           data-mobile-nav-toggle
-        >菜单</button>
+        >{{ t('nav.menu') }}</button>
       </div>
       <div class="nav-panel" id="primary-nav-panel" data-mobile-nav-panel>
-        <nav class="nav" aria-label="主导航" data-md-nav>
+        <nav class="nav" aria-label="{{ t('nav.primary') }}" data-md-nav>
           {% if nav_record %}
           <div class="md-menu nav-group nav-group-record" data-md-menu>
             <button
@@ -45,17 +45,17 @@
               aria-expanded="false"
               aria-haspopup="menu"
               data-md-menu-trigger
-            >记录</button>
+            >{{ t('nav.record') }}</button>
             <div class="md-menu-panel" role="menu" hidden data-md-menu-panel>
               {% if has_perm('students.read') %}
-              <a role="menuitem" href="{{ url_for('students') }}" {% if request.endpoint == 'students' or request.endpoint == 'students_import' %}class="active" aria-current="page"{% endif %}>学生</a>
+              <a role="menuitem" href="{{ url_for('students') }}" {% if request.endpoint == 'students' or request.endpoint == 'students_import' %}class="active" aria-current="page"{% endif %}>{{ t('nav.students') }}</a>
               {% endif %}
               {% if has_perm('homework.write') %}
-              <a role="menuitem" href="{{ url_for('homework') }}" {% if request.endpoint in ('homework', 'homework_edit') %}class="active" aria-current="page"{% endif %}>记作业</a>
-              <a role="menuitem" href="{{ url_for('photo_grade') }}" {% if request.endpoint in ('photo_grade', 'photo_grade_to_homework') %}class="active" aria-current="page"{% endif %}>拍照判卷</a>
+              <a role="menuitem" href="{{ url_for('homework') }}" {% if request.endpoint in ('homework', 'homework_edit') %}class="active" aria-current="page"{% endif %}>{{ t('nav.homework') }}</a>
+              <a role="menuitem" href="{{ url_for('photo_grade') }}" {% if request.endpoint in ('photo_grade', 'photo_grade_to_homework') %}class="active" aria-current="page"{% endif %}>{{ t('nav.photo_grade') }}</a>
               {% endif %}
               {% if has_perm('defects.write') or has_perm('knowledge.write') %}
-              <a role="menuitem" href="{{ url_for('defects') }}" {% if request.endpoint in ('defects', 'defect_edit') %}class="active" aria-current="page"{% endif %}>知识缺漏</a>
+              <a role="menuitem" href="{{ url_for('defects') }}" {% if request.endpoint in ('defects', 'defect_edit') %}class="active" aria-current="page"{% endif %}>{{ t('nav.defects') }}</a>
               {% endif %}
             </div>
           </div>
@@ -68,16 +68,16 @@
               aria-expanded="false"
               aria-haspopup="menu"
               data-md-menu-trigger
-            >查看</button>
+            >{{ t('nav.view') }}</button>
             <div class="md-menu-panel" role="menu" hidden data-md-menu-panel>
               {% if has_perm('history.read') %}
-              <a role="menuitem" href="{{ url_for('history') }}" {% if request.endpoint == 'history' %}class="active" aria-current="page"{% endif %}>学习情况</a>
+              <a role="menuitem" href="{{ url_for('history') }}" {% if request.endpoint == 'history' %}class="active" aria-current="page"{% endif %}>{{ t('nav.history') }}</a>
               {% endif %}
               {% if can_summary %}
-              <a role="menuitem" href="{{ url_for('summary') }}" {% if request.endpoint == 'summary' or request.endpoint == 'summary_export' or request.endpoint == 'trend' %}class="active" aria-current="page"{% endif %}>学习总结</a>
+              <a role="menuitem" href="{{ url_for('summary') }}" {% if request.endpoint == 'summary' or request.endpoint == 'summary_export' or request.endpoint == 'trend' %}class="active" aria-current="page"{% endif %}>{{ t('nav.summary') }}</a>
               {% endif %}
               {% if current_user.role in ('admin', 'teacher') and has_perm('summary.read') %}
-              <a role="menuitem" href="{{ url_for('attention') }}" {% if request.endpoint == 'attention' %}class="active" aria-current="page"{% endif %}>年级关注</a>
+              <a role="menuitem" href="{{ url_for('attention') }}" {% if request.endpoint == 'attention' %}class="active" aria-current="page"{% endif %}>{{ t('nav.attention') }}</a>
               {% endif %}
             </div>
           </div>
@@ -90,14 +90,14 @@
               aria-expanded="false"
               aria-haspopup="menu"
               data-md-menu-trigger
-            >管理</button>
+            >{{ t('nav.manage') }}</button>
             <div class="md-menu-panel" role="menu" hidden data-md-menu-panel>
               {% if has_perm('users.manage') %}
-              <a role="menuitem" href="{{ url_for('users') }}" {% if request.endpoint in ('users', 'user_edit') %}class="active" aria-current="page"{% endif %}>用户与权限</a>
-              <a role="menuitem" href="{{ url_for('photo_grade_settings') }}" {% if request.endpoint == 'photo_grade_settings' %}class="active" aria-current="page"{% endif %}>拍照判卷设置</a>
+              <a role="menuitem" href="{{ url_for('users') }}" {% if request.endpoint in ('users', 'user_edit') %}class="active" aria-current="page"{% endif %}>{{ t('nav.users') }}</a>
+              <a role="menuitem" href="{{ url_for('photo_grade_settings') }}" {% if request.endpoint == 'photo_grade_settings' %}class="active" aria-current="page"{% endif %}>{{ t('nav.photo_settings') }}</a>
               {% endif %}
               {% if has_perm('data.sync') %}
-              <a role="menuitem" href="{{ url_for('data_sync') }}" {% if request.endpoint == 'data_sync' %}class="active" aria-current="page"{% endif %}>数据同步</a>
+              <a role="menuitem" href="{{ url_for('data_sync') }}" {% if request.endpoint == 'data_sync' %}class="active" aria-current="page"{% endif %}>{{ t('nav.sync') }}</a>
               {% endif %}
             </div>
           </div>
@@ -106,28 +106,57 @@
             class="nav-text-link{% if request.endpoint == 'pedagogy' %} is-active{% endif %}"
             href="{{ url_for('pedagogy') }}"
             {% if request.endpoint == 'pedagogy' %}aria-current="page"{% endif %}
-          >策略参考</a>
+          >{{ t('nav.pedagogy') }}</a>
         </nav>
         <div class="user-bar">
+          <nav class="lang-switch" aria-label="Language">
+            <a href="{{ url_for('set_language', code='zh') }}" {% if lang == 'zh' %}aria-current="true"{% endif %}>{{ t('lang.zh') }}</a>
+            <span aria-hidden="true">|</span>
+            <a href="{{ url_for('set_language', code='en') }}" {% if lang == 'en' %}aria-current="true"{% endif %}>{{ t('lang.en') }}</a>
+          </nav>
           <span class="user-bar-name">{{ greeting_name or current_user.username }}</span>
           <span class="user-bar-role">{{ role_labels.get(current_user.role, current_user.role) }}</span>
-          <a class="user-bar-link" href="{{ url_for('account') }}" {% if request.endpoint == 'account' %}aria-current="page"{% endif %}>我的账号</a>
+          <a class="user-bar-link" href="{{ url_for('account') }}" {% if request.endpoint == 'account' %}aria-current="page"{% endif %}>{{ t('nav.account') }}</a>
           <form class="logout-form" method="post" action="{{ url_for('logout') }}">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="user-bar-logout">登出</button>
+            <button type="submit" class="user-bar-logout">{{ t('nav.logout') }}</button>
           </form>
         </div>
       </div>
     </div>
-    <button type="button" class="nav-backdrop" id="nav-backdrop" data-mobile-nav-backdrop aria-label="关闭菜单" hidden tabindex="-1"></button>
+    <button type="button" class="nav-backdrop" id="nav-backdrop" data-mobile-nav-backdrop aria-label="{{ t('nav.close_menu') }}" hidden tabindex="-1"></button>
   </header>
   {% elif auth_enabled and request.endpoint == 'index' %}
-  <header class="site-header site-header-guest" aria-label="站点顶栏">
+  <header class="site-header site-header-guest" aria-label="{{ t('nav.guest_header') }}">
     <div class="wrap header-inner">
-      <a class="brand brand-text-only" href="{{ url_for('index') }}">乐学</a>
+      <a class="brand brand-text-only" href="{{ url_for('index') }}">{{ t('brand.short') }}</a>
       <div class="landing-auth-links">
-        <a href="{{ url_for('login') }}">登录</a>
-        <a href="{{ url_for('register') }}">注册</a>
+        <nav class="lang-switch" aria-label="Language">
+          <a href="{{ url_for('set_language', code='zh') }}" {% if lang == 'zh' %}aria-current="true"{% endif %}>{{ t('lang.zh') }}</a>
+          <span aria-hidden="true">|</span>
+          <a href="{{ url_for('set_language', code='en') }}" {% if lang == 'en' %}aria-current="true"{% endif %}>{{ t('lang.en') }}</a>
+        </nav>
+        <a href="{{ url_for('login') }}">{{ t('nav.login') }}</a>
+        <a href="{{ url_for('register') }}">{{ t('nav.register') }}</a>
+      </div>
+    </div>
+  </header>
+  {% elif auth_enabled %}
+  <header class="site-header site-header-guest" aria-label="{{ t('nav.guest_header') }}">
+    <div class="wrap header-inner">
+      <a class="brand brand-text-only" href="{{ url_for('index') }}">{{ t('brand.short') }}</a>
+      <div class="landing-auth-links">
+        <nav class="lang-switch" aria-label="Language">
+          <a href="{{ url_for('set_language', code='zh') }}" {% if lang == 'zh' %}aria-current="true"{% endif %}>{{ t('lang.zh') }}</a>
+          <span aria-hidden="true">|</span>
+          <a href="{{ url_for('set_language', code='en') }}" {% if lang == 'en' %}aria-current="true"{% endif %}>{{ t('lang.en') }}</a>
+        </nav>
+        {% if request.endpoint != 'login' %}
+        <a href="{{ url_for('login') }}">{{ t('nav.login') }}</a>
+        {% endif %}
+        {% if request.endpoint != 'register' %}
+        <a href="{{ url_for('register') }}">{{ t('nav.register') }}</a>
+        {% endif %}
       </div>
     </div>
   </header>
@@ -149,7 +178,7 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>乐学 Joy · 作业、缺漏与进步的学习档案，安全保存在本校会话中。</p>
+      <p>{{ t('footer.tagline') }}</p>
     </div>
   </footer>
 </body>

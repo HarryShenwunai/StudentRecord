@@ -1,182 +1,359 @@
 {% extends "base.html" %}
-{% block title %}策略参考 · 乐学 Joy{% endblock %}
+{% block title %}{{ t('pedagogy.title') }} · {{ t('brand.name') }}{% endblock %}
 {% block main_class %}main-pedagogy{% endblock %}
 {% block content %}
+{% set scholar_dunlosky = "https://scholar.google.com/scholar?q=Dunlosky+Improving+students+learning+with+effective+learning+techniques+2013" %}
+{% set scholar_vygotsky = "https://scholar.google.com/scholar?q=Vygotsky+Mind+in+Society+1978" %}
+{% set scholar_black = "https://scholar.google.com/scholar?q=Black+Wiliam+formative+assessment" %}
+{% set scholar_sadler = "https://scholar.google.com/scholar?q=Sadler+1989+Formative+assessment+and+the+design+of+instructional+systems" %}
+
 <header class="page-head pedagogy-head">
-  <h1>策略参考</h1>
-  <p class="lead">有证据的教法 · 学与教常用策略。实践参考，非课程大纲；文献线索供检索，非本校指定读本。</p>
+  <h1>{{ t('pedagogy.title') }}</h1>
+  <p class="lead">{{ t('pedagogy.lead') }}</p>
 </header>
 
-<section class="pedagogy-chapters" aria-label="常用策略">
-  {# Shared: spaced practice #}
-  <article class="strategy-section">
-    <h2 class="strategy-name">间隔复习</h2>
-    <p class="strategy-meta">Distributed / spaced practice</p>
-    <dl class="strategy-facts">
-      <div>
-        <dt>是什么</dt>
-        <dd>同一内容分多次、隔开时间回顾，而非一次堆学。</dd>
-      </div>
-      <div>
-        <dt>何时用</dt>
-        <dd>需长期保留的事实、步骤、错题点。</dd>
-      </div>
-    </dl>
-    <div class="pros-cons">
-      <div class="pros">
-        <h3>利</h3>
-        <p>相较集中突击，长期保持更稳；课堂与自学均可做。</p>
-      </div>
-      <div class="cons">
-        <h3>弊 / 注意</h3>
-        <p>短期体感「不如刚刷完那么熟」；间隔过长会忘光，需按目标保留期调间隔。</p>
-      </div>
+<section class="pedagogy-stories" aria-label="{{ t('pedagogy.stories_aria') }}" data-story-accordion>
+  {# Spaced practice — open by default #}
+  <article class="story-item is-open" data-story-item>
+    <div
+      class="story-row"
+      role="button"
+      tabindex="0"
+      aria-expanded="true"
+      aria-controls="story-panel-spaced"
+      data-story-toggle
+    >
+      <span class="story-mark" aria-hidden="true">{{ t('pedagogy.spaced.abbr') }}</span>
+      <span class="story-claim">{{ t('pedagogy.spaced.claim') }}</span>
+      <a
+        class="story-read"
+        href="{{ scholar_dunlosky }}"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-story-read
+      >{{ t('pedagogy.read_story') }}</a>
+      <button
+        type="button"
+        class="story-toggle"
+        aria-label="{{ t('pedagogy.toggle') }}"
+        aria-expanded="true"
+        aria-controls="story-panel-spaced"
+        data-story-btn
+      ><span class="story-toggle-icon" aria-hidden="true"></span></button>
     </div>
-    <p class="strategy-cite">线索：Dunlosky et al., 2013, PSPI；Cepeda et al. 等间隔效应综述</p>
+    <div class="story-panel" id="story-panel-spaced" data-story-panel>
+      <div class="story-band" aria-hidden="true"></div>
+      <dl class="strategy-facts">
+        <div>
+          <dt>{{ t('pedagogy.what') }}</dt>
+          <dd>{{ t('pedagogy.spaced.what') }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('pedagogy.when') }}</dt>
+          <dd>{{ t('pedagogy.spaced.when') }}</dd>
+        </div>
+      </dl>
+      <div class="pros-cons">
+        <div class="pros">
+          <h3>{{ t('pedagogy.pros') }}</h3>
+          <p>{{ t('pedagogy.spaced.pros') }}</p>
+        </div>
+        <div class="cons">
+          <h3>{{ t('pedagogy.cons') }}</h3>
+          <p>{{ t('pedagogy.spaced.cons') }}</p>
+        </div>
+      </div>
+      <p class="strategy-cite">{{ t('pedagogy.spaced.cite') }}</p>
+      <button type="button" class="story-notes" disabled>{{ t('pedagogy.notes_soon') }}</button>
+    </div>
   </article>
 
-  {# Shared: retrieval #}
-  <article class="strategy-section">
-    <h2 class="strategy-name">提取练习</h2>
-    <p class="strategy-meta">Retrieval practice / practice testing</p>
-    <dl class="strategy-facts">
-      <div>
-        <dt>是什么</dt>
-        <dd>合书自测、口述、默写，主动提取而非再读。</dd>
-      </div>
-      <div>
-        <dt>何时用</dt>
-        <dd>检查是否真会；与间隔复习叠用效果更好。</dd>
-      </div>
-    </dl>
-    <div class="pros-cons">
-      <div class="pros">
-        <h3>利</h3>
-        <p>强化记忆与元认知；效用评级高（Dunlosky 2013；Karpicke 等）。</p>
-      </div>
-      <div class="cons">
-        <h3>弊 / 注意</h3>
-        <p>初期更「费劲」、易误判为无效；无反馈时可能固化错误——宜对照答案或教师短评。</p>
-      </div>
+  {# Retrieval #}
+  <article class="story-item" data-story-item>
+    <div
+      class="story-row"
+      role="button"
+      tabindex="0"
+      aria-expanded="false"
+      aria-controls="story-panel-retrieval"
+      data-story-toggle
+    >
+      <span class="story-mark" aria-hidden="true">{{ t('pedagogy.retrieval.abbr') }}</span>
+      <span class="story-claim">{{ t('pedagogy.retrieval.claim') }}</span>
+      <a
+        class="story-read"
+        href="{{ scholar_dunlosky }}"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-story-read
+      >{{ t('pedagogy.read_story') }}</a>
+      <button
+        type="button"
+        class="story-toggle"
+        aria-label="{{ t('pedagogy.toggle') }}"
+        aria-expanded="false"
+        aria-controls="story-panel-retrieval"
+        data-story-btn
+      ><span class="story-toggle-icon" aria-hidden="true"></span></button>
     </div>
-    <p class="strategy-cite">线索：Dunlosky et al., 2013；Karpicke &amp; colleagues on retrieval-based learning</p>
+    <div class="story-panel" id="story-panel-retrieval" hidden data-story-panel>
+      <div class="story-band" aria-hidden="true"></div>
+      <dl class="strategy-facts">
+        <div>
+          <dt>{{ t('pedagogy.what') }}</dt>
+          <dd>{{ t('pedagogy.retrieval.what') }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('pedagogy.when') }}</dt>
+          <dd>{{ t('pedagogy.retrieval.when') }}</dd>
+        </div>
+      </dl>
+      <div class="pros-cons">
+        <div class="pros">
+          <h3>{{ t('pedagogy.pros') }}</h3>
+          <p>{{ t('pedagogy.retrieval.pros') }}</p>
+        </div>
+        <div class="cons">
+          <h3>{{ t('pedagogy.cons') }}</h3>
+          <p>{{ t('pedagogy.retrieval.cons') }}</p>
+        </div>
+      </div>
+      <p class="strategy-cite">{{ t('pedagogy.retrieval.cite') }}</p>
+      <button type="button" class="story-notes" disabled>{{ t('pedagogy.notes_soon') }}</button>
+    </div>
   </article>
 
   {% if is_parent %}
-  <article class="strategy-section">
-    <h2 class="strategy-name">先问后讲</h2>
-    <p class="strategy-meta">先提取，再讲解</p>
-    <dl class="strategy-facts">
-      <div>
-        <dt>是什么</dt>
-        <dd>先让孩子说出思路或尝试，再补充讲解，而不是直接代做。</dd>
-      </div>
-      <div>
-        <dt>何时用</dt>
-        <dd>家庭作业陪伴、订正错题、口述当天所学。</dd>
-      </div>
-    </dl>
-    <div class="pros-cons">
-      <div class="pros">
-        <h3>利</h3>
-        <p>把提取练习带进家庭；孩子先「想一遍」，讲解更贴合卡点。</p>
-      </div>
-      <div class="cons">
-        <h3>弊 / 注意</h3>
-        <p>追问语气过紧会像审讯；宜短问、留白、肯定已尝试的部分。</p>
-      </div>
+  {# Ask first (parent) #}
+  <article class="story-item" data-story-item>
+    <div
+      class="story-row"
+      role="button"
+      tabindex="0"
+      aria-expanded="false"
+      aria-controls="story-panel-ask"
+      data-story-toggle
+    >
+      <span class="story-mark" aria-hidden="true">{{ t('pedagogy.ask.abbr') }}</span>
+      <span class="story-claim">{{ t('pedagogy.ask.claim') }}</span>
+      <a
+        class="story-read"
+        href="{{ scholar_dunlosky }}"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-story-read
+      >{{ t('pedagogy.read_story') }}</a>
+      <button
+        type="button"
+        class="story-toggle"
+        aria-label="{{ t('pedagogy.toggle') }}"
+        aria-expanded="false"
+        aria-controls="story-panel-ask"
+        data-story-btn
+      ><span class="story-toggle-icon" aria-hidden="true"></span></button>
     </div>
-    <p class="strategy-cite">线索：与提取练习同向（Dunlosky / Karpicke）；家庭场景重语气与安全感</p>
+    <div class="story-panel" id="story-panel-ask" hidden data-story-panel>
+      <div class="story-band" aria-hidden="true"></div>
+      <dl class="strategy-facts">
+        <div>
+          <dt>{{ t('pedagogy.what') }}</dt>
+          <dd>{{ t('pedagogy.ask.what') }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('pedagogy.when') }}</dt>
+          <dd>{{ t('pedagogy.ask.when') }}</dd>
+        </div>
+      </dl>
+      <div class="pros-cons">
+        <div class="pros">
+          <h3>{{ t('pedagogy.pros') }}</h3>
+          <p>{{ t('pedagogy.ask.pros') }}</p>
+        </div>
+        <div class="cons">
+          <h3>{{ t('pedagogy.cons') }}</h3>
+          <p>{{ t('pedagogy.ask.cons') }}</p>
+        </div>
+      </div>
+      <p class="strategy-cite">{{ t('pedagogy.ask.cite') }}</p>
+      <button type="button" class="story-notes" disabled>{{ t('pedagogy.notes_soon') }}</button>
+    </div>
   </article>
 
-  <article class="strategy-section">
-    <h2 class="strategy-name">看进步</h2>
-    <p class="strategy-meta">进步重于排名</p>
-    <dl class="strategy-facts">
-      <div>
-        <dt>是什么</dt>
-        <dd>对照上次掌握与缺漏变化谈进步，少做单纯名次比较。</dd>
-      </div>
-      <div>
-        <dt>何时用</dt>
-        <dd>查看学习档案、阶段小结、情绪低落时的反馈。</dd>
-      </div>
-    </dl>
-    <div class="pros-cons">
-      <div class="pros">
-        <h3>利</h3>
-        <p>掌握目标优于纯排名比较，利于持续投入与形成性跟进。</p>
-      </div>
-      <div class="cons">
-        <h3>弊 / 注意</h3>
-        <p>忽视绝对标准时需偶对照课标或试卷要求，避免「只比自己」偏离目标。</p>
-      </div>
+  {# Progress (parent) #}
+  <article class="story-item" data-story-item>
+    <div
+      class="story-row"
+      role="button"
+      tabindex="0"
+      aria-expanded="false"
+      aria-controls="story-panel-progress"
+      data-story-toggle
+    >
+      <span class="story-mark" aria-hidden="true">{{ t('pedagogy.progress.abbr') }}</span>
+      <span class="story-claim">{{ t('pedagogy.progress.claim') }}</span>
+      <a
+        class="story-read"
+        href="{{ scholar_sadler }}"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-story-read
+      >{{ t('pedagogy.read_story') }}</a>
+      <button
+        type="button"
+        class="story-toggle"
+        aria-label="{{ t('pedagogy.toggle') }}"
+        aria-expanded="false"
+        aria-controls="story-panel-progress"
+        data-story-btn
+      ><span class="story-toggle-icon" aria-hidden="true"></span></button>
     </div>
-    <p class="strategy-cite">线索：形成性评价脉络（Black &amp; Wiliam；Sadler, 1989）在家庭侧的落地</p>
+    <div class="story-panel" id="story-panel-progress" hidden data-story-panel>
+      <div class="story-band" aria-hidden="true"></div>
+      <dl class="strategy-facts">
+        <div>
+          <dt>{{ t('pedagogy.what') }}</dt>
+          <dd>{{ t('pedagogy.progress.what') }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('pedagogy.when') }}</dt>
+          <dd>{{ t('pedagogy.progress.when') }}</dd>
+        </div>
+      </dl>
+      <div class="pros-cons">
+        <div class="pros">
+          <h3>{{ t('pedagogy.pros') }}</h3>
+          <p>{{ t('pedagogy.progress.pros') }}</p>
+        </div>
+        <div class="cons">
+          <h3>{{ t('pedagogy.cons') }}</h3>
+          <p>{{ t('pedagogy.progress.cons') }}</p>
+        </div>
+      </div>
+      <p class="strategy-cite">{{ t('pedagogy.progress.cite') }}</p>
+      <button type="button" class="story-notes" disabled>{{ t('pedagogy.notes_soon') }}</button>
+    </div>
   </article>
   {% else %}
-  <article class="strategy-section">
-    <h2 class="strategy-name">最近发展区</h2>
-    <p class="strategy-meta">ZPD · scaffolding</p>
-    <dl class="strategy-facts">
-      <div>
-        <dt>是什么</dt>
-        <dd>任务落在「独立尚难、点拨可达」；支架可撤。</dd>
-      </div>
-      <div>
-        <dt>何时用</dt>
-        <dd>布置分层作业、课堂提问、个别辅导。</dd>
-      </div>
-    </dl>
-    <div class="pros-cons">
-      <div class="pros">
-        <h3>利</h3>
-        <p>对准可成长区间，减少无效重复或无效挫败。</p>
-      </div>
-      <div class="cons">
-        <h3>弊 / 注意</h3>
-        <p>大班难做到人人均衡支架；「支架」被滥用成任何帮助即失效——关键是权变、渐撤、责任移交。</p>
-      </div>
+  {# ZPD (teacher) #}
+  <article class="story-item" data-story-item>
+    <div
+      class="story-row"
+      role="button"
+      tabindex="0"
+      aria-expanded="false"
+      aria-controls="story-panel-zpd"
+      data-story-toggle
+    >
+      <span class="story-mark" aria-hidden="true">{{ t('pedagogy.zpd.abbr') }}</span>
+      <span class="story-claim">{{ t('pedagogy.zpd.claim') }}</span>
+      <a
+        class="story-read"
+        href="{{ scholar_vygotsky }}"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-story-read
+      >{{ t('pedagogy.read_story') }}</a>
+      <button
+        type="button"
+        class="story-toggle"
+        aria-label="{{ t('pedagogy.toggle') }}"
+        aria-expanded="false"
+        aria-controls="story-panel-zpd"
+        data-story-btn
+      ><span class="story-toggle-icon" aria-hidden="true"></span></button>
     </div>
-    <p class="strategy-cite">线索：Vygotsky, 1978；Wood et al., 1976；van de Pol, Volman &amp; Beishuizen, 2010</p>
+    <div class="story-panel" id="story-panel-zpd" hidden data-story-panel>
+      <div class="story-band" aria-hidden="true"></div>
+      <dl class="strategy-facts">
+        <div>
+          <dt>{{ t('pedagogy.what') }}</dt>
+          <dd>{{ t('pedagogy.zpd.what') }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('pedagogy.when') }}</dt>
+          <dd>{{ t('pedagogy.zpd.when') }}</dd>
+        </div>
+      </dl>
+      <div class="pros-cons">
+        <div class="pros">
+          <h3>{{ t('pedagogy.pros') }}</h3>
+          <p>{{ t('pedagogy.zpd.pros') }}</p>
+        </div>
+        <div class="cons">
+          <h3>{{ t('pedagogy.cons') }}</h3>
+          <p>{{ t('pedagogy.zpd.cons') }}</p>
+        </div>
+      </div>
+      <p class="strategy-cite">{{ t('pedagogy.zpd.cite') }}</p>
+      <button type="button" class="story-notes" disabled>{{ t('pedagogy.notes_soon') }}</button>
+    </div>
   </article>
 
-  <article class="strategy-section">
-    <h2 class="strategy-name">形成性反馈</h2>
-    <p class="strategy-meta">Formative assessment</p>
-    <dl class="strategy-facts">
-      <div>
-        <dt>是什么</dt>
-        <dd>学习过程中的短反馈：对在哪、差在哪、下一步试什么。</dd>
-      </div>
-      <div>
-        <dt>何时用</dt>
-        <dd>作业批改、课堂巡视、档案跟进（与缺漏记录同向）。</dd>
-      </div>
-    </dl>
-    <div class="pros-cons">
-      <div class="pros">
-        <h3>利</h3>
-        <p>把评价变成教与学的调整信号，而非仅打分。</p>
-      </div>
-      <div class="cons">
-        <h3>弊 / 注意</h3>
-        <p>反馈过密或过空都无效；需学生能理解标准并据此行动。</p>
-      </div>
+  {# Formative (teacher) #}
+  <article class="story-item" data-story-item>
+    <div
+      class="story-row"
+      role="button"
+      tabindex="0"
+      aria-expanded="false"
+      aria-controls="story-panel-formative"
+      data-story-toggle
+    >
+      <span class="story-mark" aria-hidden="true">{{ t('pedagogy.formative.abbr') }}</span>
+      <span class="story-claim">{{ t('pedagogy.formative.claim') }}</span>
+      <a
+        class="story-read"
+        href="{{ scholar_black }}"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-story-read
+      >{{ t('pedagogy.read_story') }}</a>
+      <button
+        type="button"
+        class="story-toggle"
+        aria-label="{{ t('pedagogy.toggle') }}"
+        aria-expanded="false"
+        aria-controls="story-panel-formative"
+        data-story-btn
+      ><span class="story-toggle-icon" aria-hidden="true"></span></button>
     </div>
-    <p class="strategy-cite">线索：Black &amp; Wiliam on formative assessment；Sadler, 1989</p>
+    <div class="story-panel" id="story-panel-formative" hidden data-story-panel>
+      <div class="story-band" aria-hidden="true"></div>
+      <dl class="strategy-facts">
+        <div>
+          <dt>{{ t('pedagogy.what') }}</dt>
+          <dd>{{ t('pedagogy.formative.what') }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('pedagogy.when') }}</dt>
+          <dd>{{ t('pedagogy.formative.when') }}</dd>
+        </div>
+      </dl>
+      <div class="pros-cons">
+        <div class="pros">
+          <h3>{{ t('pedagogy.pros') }}</h3>
+          <p>{{ t('pedagogy.formative.pros') }}</p>
+        </div>
+        <div class="cons">
+          <h3>{{ t('pedagogy.cons') }}</h3>
+          <p>{{ t('pedagogy.formative.cons') }}</p>
+        </div>
+      </div>
+      <p class="strategy-cite">{{ t('pedagogy.formative.cite') }}</p>
+      <button type="button" class="story-notes" disabled>{{ t('pedagogy.notes_soon') }}</button>
+    </div>
   </article>
   {% endif %}
 </section>
 
-<footer class="pedagogy-reading" aria-label="阅读线索">
-  <h2 class="pedagogy-reading-title">主要阅读线索</h2>
+<footer class="pedagogy-reading" aria-label="{{ t('pedagogy.reading_aria') }}">
+  <h2 class="pedagogy-reading-title">{{ t('pedagogy.reading_title') }}</h2>
   <ul class="pedagogy-reading-list">
-    <li><strong>Dunlosky et al., 2013</strong> — 学习策略效用评级（含间隔与提取）。</li>
-    <li><strong>Karpicke 等</strong> — 基于提取的学习（retrieval-based learning）。</li>
-    <li><strong>Vygotsky, 1978；Wood et al., 1976</strong> — 最近发展区与支架。</li>
-    <li><strong>van de Pol et al., 2010</strong> — 支架的权变、渐撤与责任移交。</li>
-    <li><strong>Black &amp; Wiliam；Sadler, 1989</strong> — 形成性评价与反馈标准。</li>
+    <li><strong>Dunlosky et al., 2013</strong> — {{ t('pedagogy.reading.dunlosky') }}</li>
+    <li><strong>Karpicke</strong> — {{ t('pedagogy.reading.karpicke') }}</li>
+    <li><strong>Vygotsky, 1978；Wood et al., 1976</strong> — {{ t('pedagogy.reading.vygotsky') }}</li>
+    <li><strong>van de Pol et al., 2010</strong> — {{ t('pedagogy.reading.vandepol') }}</li>
+    <li><strong>Black &amp; Wiliam；Sadler, 1989</strong> — {{ t('pedagogy.reading.black') }}</li>
   </ul>
 </footer>
 {% endblock %}

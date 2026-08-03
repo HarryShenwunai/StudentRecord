@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}学生 · 乐学 Joy{% endblock %}
+{% block title %}{{ t('students.title') }}{% endblock %}
 {% block content %}
 <section class="page-head">
-  <h1>学生</h1>
-  <p class="lead">按姓名查找或列出全部学生。{% if has_perm('students.import') %}也可<a href="{{ url_for('students_import') }}">批量导入</a>。{% endif %}</p>
+  <h1>{{ t('students.heading') }}</h1>
+  <p class="lead">{{ t('students.lead') }}{% if has_perm('students.import') %}{{ t('students.lead_import') }}<a href="{{ url_for('students_import') }}">{{ t('students.lead_import_link') }}</a>{{ t('students.lead_import_end') }}{% endif %}</p>
 </section>
 
 {% if can_write %}
 <section class="panel">
-  <h2>新增学生</h2>
+  <h2>{{ t('students.add_heading') }}</h2>
   <form method="post" class="form-grid" novalidate>
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="add">
@@ -47,7 +47,7 @@
       <input type="text" name="comment" placeholder="可空" value="{{ form_values.get('comment', '') }}">
     </label>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary" data-loading-text="正在保存…">新增学生</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="{{ t('common.saving') }}">{{ t('students.add_btn') }}</button>
     </div>
   </form>
 </section>
@@ -55,7 +55,7 @@
 
 {% if can_edit and edit_values and edit_values.get('stu_id') and edit_values.stu_id in editable_ids %}
 <section class="panel">
-  <h2>编辑学生（学号不可改）</h2>
+  <h2>{{ t('students.edit_heading') }}</h2>
   <form method="post" class="form-grid" novalidate>
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="edit">
@@ -95,7 +95,7 @@
       <input type="text" name="comment" placeholder="可空" value="{{ edit_values.get('comment', '') }}">
     </label>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary" data-loading-text="正在保存…">保存修改</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="{{ t('common.saving') }}">{{ t('students.save_edit') }}</button>
       <a class="btn" href="{{ url_for('students', q=keyword or none) }}">取消</a>
     </div>
   </form>
@@ -103,13 +103,13 @@
 {% endif %}
 
 <section class="panel">
-  <h2>查询 / 列出学生</h2>
+  <h2>{{ t('students.list_heading') }}</h2>
   <form method="get" class="form-inline">
     <label>
       <span>姓名关键字</span>
       <input type="text" name="q" value="{{ keyword }}" placeholder="留空 = 列出全部">
     </label>
-    <button type="submit" class="btn">查询</button>
+    <button type="submit" class="btn">{{ t('common.query') }}</button>
   </form>
 
   {% if students %}
@@ -148,7 +148,7 @@
               <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="action" value="delete">
               <input type="hidden" name="stu_id" value="{{ s.id }}">
-              <button type="submit" class="btn btn-sm btn-danger">删除</button>
+              <button type="submit" class="btn btn-sm btn-danger">{{ t('common.delete') }}</button>
             </form>
             {% else %}
             <span class="meta">只读</span>

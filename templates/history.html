@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}学习情况 · 乐学 Joy{% endblock %}
+{% block title %}{{ t('history.title') }}{% endblock %}
 {% block content %}
 <section class="page-head">
-  <h1>学习情况</h1>
-  <p class="lead">按姓名或学号查看作业与缺漏历史，可按日期和知识点筛选。</p>
+  <h1>{{ t('history.heading') }}</h1>
+  <p class="lead">{{ t('history.lead') }}</p>
 </section>
 
 <section class="panel">
@@ -25,7 +25,7 @@
       <input type="date" name="date_to" value="{{ date_to }}">
     </label>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary">查询</button>
+      <button type="submit" class="btn btn-primary">{{ t('common.query') }}</button>
     </div>
   </form>
 </section>
@@ -119,6 +119,6 @@
   </section>
   {% endfor %}
 {% elif searched %}
-  <p class="empty">无查询结果。</p>
+  <p class="empty">{{ t('history.empty') }}</p>
 {% endif %}
 {% endblock %}

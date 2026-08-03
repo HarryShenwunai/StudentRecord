@@ -603,6 +603,74 @@
     syncMobile();
   }
 
+  /* ——— Pedagogy stories accordion (one open at a time) ——— */
+  function initStoryAccordion() {
+    var root = document.querySelector("[data-story-accordion]");
+    if (!root) return;
+    var items = Array.prototype.slice.call(root.querySelectorAll("[data-story-item]"));
+    if (!items.length) return;
+
+    function setOpen(item, open) {
+      var row = item.querySelector("[data-story-toggle]");
+      var btn = item.querySelector("[data-story-btn]");
+      var panel = item.querySelector("[data-story-panel]");
+      item.classList.toggle("is-open", open);
+      if (row) row.setAttribute("aria-expanded", open ? "true" : "false");
+      if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (panel) {
+        if (open) {
+          panel.hidden = false;
+          panel.removeAttribute("hidden");
+        } else {
+          panel.hidden = true;
+          panel.setAttribute("hidden", "");
+        }
+      }
+    }
+
+    function openOnly(target) {
+      items.forEach(function (item) {
+        setOpen(item, item === target);
+      });
+    }
+
+    function toggleItem(item) {
+      if (item.classList.contains("is-open")) {
+        setOpen(item, false);
+      } else {
+        openOnly(item);
+      }
+    }
+
+    items.forEach(function (item) {
+      var row = item.querySelector("[data-story-toggle]");
+      var btn = item.querySelector("[data-story-btn]");
+      if (!row) return;
+
+      row.addEventListener("click", function (ev) {
+        if (ev.target.closest("[data-story-read]")) return;
+        if (ev.target.closest("[data-story-btn]")) return;
+        toggleItem(item);
+      });
+
+      row.addEventListener("keydown", function (ev) {
+        if (ev.target.closest("[data-story-read]")) return;
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          toggleItem(item);
+        }
+      });
+
+      if (btn) {
+        btn.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          toggleItem(item);
+        });
+      }
+    });
+  }
+
   ready(function () {
     initFormLoading();
     initFilePreview();
@@ -612,5 +680,6 @@
     initSummaryCharts();
     initMobileNav();
     initNavMenus();
+    initStoryAccordion();
   });
 })();

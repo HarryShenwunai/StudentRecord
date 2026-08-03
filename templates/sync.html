@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}数据同步{% endblock %}
+{% block title %}{{ t('sync.title') }}{% endblock %}
 {% block content %}
 <section class="page-head">
-  <h1>数据同步</h1>
-  <p class="lead">备份下载到<strong>你的电脑</strong>，需要时再从本机上传恢复。云部署不依赖服务器上的文件路径。账号与权限、拍照判卷 API 设置只保存在数据库中，不会写入业务 JSON 备份。</p>
+  <h1>{{ t('sync.heading') }}</h1>
+  <p class="lead">{{ t('sync.lead') }}</p>
 </section>
 
 <section class="panel">

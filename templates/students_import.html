@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}批量导入学生 · 乐学 Joy{% endblock %}
+{% block title %}{{ t('students.import_title') }}{% endblock %}
 {% block content %}
 <section class="page-head">
-  <h1>批量导入学生</h1>
-  <p class="lead">每行填写：学号,姓名[,备注][,年级][,生日][,性别]（可选列可空）。首行可以是表头，也可直接上传 CSV/TXT 文件。</p>
+  <h1>{{ t('students.import_heading') }}</h1>
+  <p class="lead">{{ t('students.import_lead') }}</p>
 </section>
 
 <section class="panel">

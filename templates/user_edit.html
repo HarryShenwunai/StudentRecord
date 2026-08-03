@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}编辑用户 · {{ target.username }}{% endblock %}
+{% block title %}{{ t('user_edit.title', username=target.username) }}{% endblock %}
 {% block content %}
 <section class="page-head">
   <h1>编辑用户 · {{ target.username }}</h1>
-  <p class="lead"><a href="{{ url_for('users') }}">← 返回用户列表</a></p>
+  <p class="lead"><a href="{{ url_for('users') }}">{{ t('user_edit.back') }}</a></p>
 </section>
 
 <section class="panel">
@@ -73,7 +73,7 @@
 
 <section class="panel">
   <h2>重置密码</h2>
-  <p class="hint">填写后将立即重置该用户密码。</p>
+  <p class="hint">{{ t('user_edit.password_hint') }}。</p>
   <form method="post" class="form-grid">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="save">
@@ -102,11 +102,11 @@
 {% if not is_self %}
 <section class="panel panel-danger">
   <h2>危险操作</h2>
-  <p class="hint">删除账号不可恢复。不能删除最后一位有效管理员。</p>
+  <p class="hint">{{ t('user_edit.delete_hint') }}</p>
   <form method="post" onsubmit="return confirm('确认删除用户 {{ target.username }}？此操作不可恢复。');">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="delete">
-    <button type="submit" class="btn btn-danger">删除账号</button>
+    <button type="submit" class="btn btn-danger">{{ t('user_edit.delete_btn') }}</button>
   </form>
 </section>
 {% else %}

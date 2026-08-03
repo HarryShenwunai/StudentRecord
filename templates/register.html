@@ -1,54 +1,54 @@
 {% extends "base.html" %}
-{% block title %}注册 · 乐学 Joy{% endblock %}
+{% block title %}{{ t('register.title') }}{% endblock %}
 {% block body_class %}auth-body{% endblock %}
 {% block main_class %}auth-main{% endblock %}
 {% block content %}
-<section class="auth-shell" aria-label="注册">
+<section class="auth-shell" aria-label="{{ t('register.aria') }}">
   <div class="login-card">
     <div class="login-brand-row">
       <span class="brand-seal" aria-hidden="true">
         {% include "_brand_mark.html" %}
       </span>
-      <p class="login-brand">乐学 <span class="brand-joy">Joy</span></p>
+      <p class="login-brand">{{ t('brand.short') }} <span class="brand-joy">Joy</span></p>
     </div>
-    <h1 class="login-title">教师注册</h1>
-    <p class="login-lead">请向管理员索取当前<strong>通行 Key</strong>（约每 60 秒变化）后再注册。家长账号由管理员开通，不能自助注册。注册即表示同意将学习档案用于教学跟进，数据保存在本校部署中。</p>
+    <h1 class="login-title">{{ t('register.heading') }}</h1>
+    <p class="login-lead">{{ t('register.lead') }}</p>
     <form method="post" class="login-form" autocomplete="on">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
       <label class="field">
-        <span>邮箱</span>
+        <span>{{ t('common.email') }}</span>
         <input type="email" name="email" required maxlength="254"
                autocomplete="email"
                value="{{ form_values.email }}"
                placeholder="name@example.com">
       </label>
       <label class="field">
-        <span>怎么称呼</span>
+        <span>{{ t('register.display_name') }}</span>
         <input type="text" name="display_name" required maxlength="32"
                autocomplete="nickname"
                value="{{ form_values.display_name }}"
-               placeholder="例如 张老师">
+               placeholder="{{ t('register.display_ph') }}">
       </label>
       <label class="field">
-        <span>通行 Key</span>
+        <span>{{ t('register.key') }}</span>
         <input type="text" name="access_key" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
                autocomplete="one-time-code"
                value="{{ form_values.access_key }}"
-               placeholder="向管理员索取的 6 位数字">
+               placeholder="{{ t('register.key_ph') }}">
       </label>
       <label class="field">
-        <span>密码</span>
+        <span>{{ t('common.password') }}</span>
         <input type="password" name="password" required minlength="8" maxlength="128"
-               autocomplete="new-password" placeholder="至少 8 位，含字母和数字">
+               autocomplete="new-password" placeholder="{{ t('login.password_ph') }}">
       </label>
       <label class="field">
-        <span>确认密码</span>
+        <span>{{ t('register.confirm') }}</span>
         <input type="password" name="confirm_password" required minlength="8" maxlength="128"
-               autocomplete="new-password" placeholder="再输入一次">
+               autocomplete="new-password" placeholder="{{ t('register.confirm_ph') }}">
       </label>
-      <button type="submit" class="btn btn-primary login-submit" data-loading-text="正在注册…">注册并进入</button>
+      <button type="submit" class="btn btn-primary login-submit" data-loading-text="{{ t('register.loading') }}">{{ t('register.submit') }}</button>
     </form>
-    <p class="auth-switch">已有账号？<a href="{{ url_for('login') }}">去登录</a></p>
+    <p class="auth-switch">{{ t('register.switch') }}<a href="{{ url_for('login') }}">{{ t('register.switch_link') }}</a></p>
   </div>
 </section>
 {% endblock %}

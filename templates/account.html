@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}我的账号 · 乐学 Joy{% endblock %}
+{% block title %}{{ t('account.title') }}{% endblock %}
 {% block content %}
 <section class="page-head">
-  <h1>我的账号</h1>
-  <p class="lead">修改登录密码。账号：{{ user.username }}{% if user.email %} · {{ user.email }}{% endif %}</p>
+  <h1>{{ t('account.heading') }}</h1>
+  <p class="lead">{{ t('account.lead', username=user.username) }}{% if user.email %} · {{ user.email }}{% endif %}</p>
 </section>
 
 <section class="panel">
-  <h2>修改密码</h2>
+  <h2>{{ t('account.change_pw') }}</h2>
   <form method="post" class="form-grid" novalidate>
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <label class="span-2">
@@ -23,7 +23,7 @@
       <input type="password" name="confirm_password" required minlength="8" autocomplete="new-password">
     </label>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary" data-loading-text="正在保存…">保存新密码</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="{{ t('common.saving') }}">{{ t('account.save_pw') }}</button>
     </div>
   </form>
 </section>

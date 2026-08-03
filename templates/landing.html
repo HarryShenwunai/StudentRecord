@@ -37,10 +37,13 @@
         </g>
         <rect width="480" height="420" fill="url(#landing-mesh-fade)"/>
       </svg>
-      <div class="landing-mobius-wrap" data-parallax="mobius" data-mobius-orbit>
-        {% with mark_class='brand-mark brand-mark-hero landing-mobius', mark_orbit=true %}
-          {% include "_brand_mark.html" %}
-        {% endwith %}
+      <div class="landing-brand-stage" data-parallax="mark">
+        <span class="brand-mark-ground"></span>
+        <div class="brand-mark-lift">
+          {% with mark_variant='hero', mark_class='landing-brand-mark' %}
+            {% include "_brand_mark.html" %}
+          {% endwith %}
+        </div>
       </div>
       <div class="record-sheet landing-record-sheet" role="img" aria-label="{{ t('landing.sheet_aria') }}" data-parallax="sheet" data-landing-sheet>
         <div class="record-sheet-head" data-sheet-part="head">

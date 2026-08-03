@@ -746,7 +746,7 @@
     });
   }
 
-  /* ——— Landing dual-layer parallax ——— */
+  /* ——— Landing presentation parallax ——— */
   function initLandingParallax() {
     if (!isLandingPage() || isHomePage() || prefersReducedMotion()) return;
     if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
@@ -756,7 +756,7 @@
     if (!visual) return;
     var mesh = visual.querySelector('[data-parallax="mesh"]');
     var sheet = visual.querySelector('[data-parallax="sheet"]');
-    var mobius = visual.querySelector('[data-parallax="mobius"]');
+    var mark = visual.querySelector('[data-parallax="mark"]');
     var raf = 0;
     var tx = 0;
     var ty = 0;
@@ -768,8 +768,8 @@
         sheet.style.transform =
           "translate(" + -tx * 10 + "px," + -ty * 10 + "px) rotate(-0.6deg)";
       }
-      if (mobius) {
-        mobius.style.transform = "translate(" + tx * 4 + "px," + ty * 4 + "px)";
+      if (mark) {
+        mark.style.transform = "translate(" + tx * 4 + "px," + ty * 4 + "px)";
       }
     }
 
@@ -787,17 +787,6 @@
       if (!raf) raf = requestAnimationFrame(apply);
     });
 
-    var wrap = visual.querySelector("[data-mobius-orbit]");
-    if (wrap) {
-      var sprintTimer = 0;
-      wrap.addEventListener("mouseenter", function () {
-        wrap.classList.add("is-sprint");
-        window.clearTimeout(sprintTimer);
-        sprintTimer = window.setTimeout(function () {
-          wrap.classList.remove("is-sprint");
-        }, 2000);
-      });
-    }
   }
 
   /* ——— Landing record-sheet write play ——— */

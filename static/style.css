@@ -36,17 +36,15 @@
   --err-ink: #b91c1c;
   --vermillion: #c23b2e;
 
-  /* Logo ink × gold (墨跃) */
-  --logo-ink: #0A0A0A;
-  --logo-ink-soft: #3F3F3F;
+  /* Isometric learning-loop mark */
+  --logo-plane-light: #737373;
+  --logo-plane-mid: #3F3F3F;
+  --logo-plane-dark: #0A0A0A;
   --logo-gold: #B8952C;
-  --logo-gold-soft: #E8D9A8;
-  /* Structural shadows — thickness/front, not bleed fog */
-  --logo-shadow-sm: none;
-  --logo-shadow-hero: drop-shadow(0 2px 3px rgba(10, 10, 10, 0.22))
-    drop-shadow(0 0.5px 0.5px rgba(10, 10, 10, 0.18));
-  --logo-shadow-cross: drop-shadow(0.35px 0.55px 0.45px rgba(10, 10, 10, 0.32));
-  --seal-paper: #F7F7F5;
+  --logo-ground-shadow: rgba(10, 10, 10, 0.18);
+  --logo-size-micro: 1.125rem;
+  --logo-size-standard: 1.5rem;
+  --logo-size-hero: clamp(7.5rem, 18vw, 11.25rem);
 
   /* Domain accents — ink scale; gold used for spines / labels */
   --domain-students: #0A0A0A;
@@ -161,27 +159,6 @@ a:hover {
   }
 }
 
-@keyframes gold-dot-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  45% {
-    transform: scale(1.28);
-    opacity: 0.92;
-  }
-}
-
-@keyframes gold-orbit {
-  0% {
-    offset-distance: 0%;
-  }
-  100% {
-    offset-distance: 100%;
-  }
-}
-
 @keyframes mesh-breath {
   0%,
   100% {
@@ -259,10 +236,6 @@ a:hover {
   animation: none;
 }
 
-.brand-seal {
-  animation: seal-pop var(--motion-slow) var(--ease-out) both;
-}
-
 /* Header — ink-line paper shell */
 .site-header {
   position: sticky;
@@ -334,9 +307,10 @@ a:hover {
 }
 
 .brand {
+  --brand-mark-size: var(--logo-size-standard);
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: calc(var(--brand-mark-size) * 0.35);
   color: var(--ink);
   text-decoration: none;
   min-width: 0;
@@ -347,76 +321,69 @@ a:hover {
   text-decoration: none;
 }
 
-/* Brand seal — paper + gold point */
+/* Standard horizontal lockup: the wordmark stays outside the SVG. */
 .brand-seal {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.15rem;
-  height: 2.15rem;
+  width: var(--brand-mark-size, var(--logo-size-standard));
+  height: var(--brand-mark-size, var(--logo-size-standard));
   flex-shrink: 0;
-  background-color: var(--seal-paper);
-  background-image:
-    radial-gradient(ellipse 80% 70% at 18% 84%, rgba(10, 10, 10, 0.08), transparent 62%),
-    radial-gradient(ellipse 70% 60% at 84% 16%, rgba(184, 149, 44, 0.18), transparent 58%);
-  color: var(--logo-ink);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: none;
-  transition: border-color 0.2s ease, transform 0.15s ease;
-}
-
-.brand:hover .brand-seal {
-  border-color: var(--ink);
-  box-shadow: none;
+  color: var(--logo-plane-dark);
 }
 
 .brand-mark {
   display: block;
-  width: 1.35rem;
-  height: 1.35rem;
+  flex: none;
   overflow: visible;
-  filter: var(--logo-shadow-sm);
+  color: var(--logo-plane-dark);
 }
 
-.brand-mark-orbit-path {
-  fill: none;
+.brand-mark--micro {
+  width: var(--logo-size-micro);
+  height: var(--logo-size-micro);
+}
+
+.brand-mark--standard {
+  width: var(--logo-size-standard);
+  height: var(--logo-size-standard);
+}
+
+.brand-mark--hero {
+  width: var(--logo-size-hero);
+  height: var(--logo-size-hero);
+}
+
+.brand-mark-plane,
+.brand-mark-twist-gold {
   stroke: none;
-  pointer-events: none;
 }
 
-.brand-mark-stroke {
-  fill: none;
-  stroke: var(--logo-ink);
-  stroke-width: 2.85;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.brand-mark-plane-light {
+  fill: var(--logo-plane-light);
 }
 
-.brand-mark-band-back {
-  stroke: var(--logo-ink-soft);
-  stroke-width: 2.85;
+.brand-mark-plane-mid {
+  fill: var(--logo-plane-mid);
 }
 
-.brand-mark-band-front {
-  stroke: var(--logo-ink);
-  stroke-width: 2.85;
+.brand-mark-plane-dark {
+  fill: var(--logo-plane-dark);
 }
 
-.brand-mark-gold {
+.brand-mark-twist-gold {
   fill: var(--logo-gold);
-  transform-origin: 24.5px 9.0px;
-  transform-box: fill-box;
-  transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
-.brand-mark-gold-hi {
-  fill: var(--logo-gold-soft);
-  pointer-events: none;
+/* At 16–20px the twist rejoins the mid plane instead of becoming visual noise. */
+.brand-mark--micro .brand-mark-twist-gold {
+  fill: var(--logo-plane-mid);
 }
 
-.brand:hover .brand-mark-gold {
-  animation: gold-dot-pulse 0.7s ease;
+/* One-color production artwork: the diamond cutout carries the identity. */
+.brand-mark--monochrome .brand-mark-plane,
+.brand-mark--monochrome .brand-mark-twist-gold {
+  fill: currentColor;
 }
 
 .brand-text {
@@ -1495,9 +1462,10 @@ tbody tr:hover {
 }
 
 .login-brand-row {
+  --brand-mark-size: var(--logo-size-standard);
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: calc(var(--brand-mark-size) * 0.35);
   margin-bottom: 1rem;
 }
 
@@ -1731,60 +1699,68 @@ tbody tr:hover {
   animation: mesh-breath 36s var(--ease-out) infinite;
 }
 
-.landing-mobius-wrap {
+.landing-brand-stage {
   position: absolute;
   top: 8%;
   right: 6%;
-  width: clamp(5.5rem, 18vw, 8.5rem);
-  height: clamp(5.5rem, 18vw, 8.5rem);
+  width: var(--logo-size-hero);
+  height: var(--logo-size-hero);
   z-index: 1;
   pointer-events: auto;
-  opacity: 0.92;
   will-change: transform;
 }
 
-.landing-mobius,
-.brand-mark-hero {
+.brand-mark-lift {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  transition: transform var(--motion-med) var(--ease-out);
+}
+
+.landing-brand-mark {
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: var(--logo-shadow-hero);
 }
 
-.landing-mobius .brand-mark-band-back,
-.brand-mark-hero .brand-mark-band-back {
-  stroke: rgba(250, 250, 248, 0.72);
-  stroke-width: 2.55;
+.brand-mark--hero .brand-mark-plane-light {
+  transform: translateY(-1px);
 }
 
-.landing-mobius .brand-mark-band-front,
-.brand-mark-hero .brand-mark-band-front {
-  stroke: #FAFAF8;
-  stroke-width: 2.55;
-  filter: var(--logo-shadow-cross);
+.brand-mark--hero .brand-mark-plane-mid,
+.brand-mark--hero .brand-mark-twist-gold {
+  transform: translate(1px, 0.5px);
 }
 
-.landing-mobius .brand-mark-gold,
-.landing-mobius .brand-mark-gold-orbit,
-.brand-mark-hero .brand-mark-gold,
-.brand-mark-hero .brand-mark-gold-orbit {
-  fill: var(--logo-gold);
-  filter: drop-shadow(0 0.4px 0.4px rgba(10, 10, 10, 0.28));
+.brand-mark--hero .brand-mark-plane-dark {
+  transform: translate(-1px, 0.5px);
 }
 
-.landing-mobius .brand-mark-gold-orbit,
-.landing-mobius .brand-mark-gold-orbit-hi {
-  /* Same d as .brand-mark-orbit-path — ribbon centerline */
-  offset-path: path(
-    "M16.2 7.4C20.6 6.9 24.6 9.4 25.0 13.4C25.3 16.4 23.2 19.0 20.0 20.0C17.6 20.8 15.4 19.8 14.6 17.6C13.8 15.4 15.4 13.4 17.8 12.8C20.0 12.2 21.8 10.4 21.2 8.4C20.6 6.6 18.2 6.4 16.2 7.4C13.0 8.4 9.8 11.2 9.0 15.0C8.0 19.2 10.2 23.4 14.2 24.8C17.2 25.8 21.0 25.0 23.4 22.4C25.4 20.2 26.0 16.8 24.6 14.0C23.8 12.4 22.2 10.6 20.2 9.4C18.4 8.4 17.0 7.8 16.2 7.4Z"
-  );
-  offset-rotate: 0deg;
-  animation: gold-orbit 10s linear infinite;
+.brand-mark-ground {
+  position: absolute;
+  z-index: 0;
+  left: 17%;
+  right: 17%;
+  bottom: -0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--logo-ground-shadow);
+  box-shadow: 0 3px 8px var(--logo-ground-shadow);
+  opacity: 0.62;
+  transform: scaleX(0.94);
+  transition:
+    transform var(--motion-med) var(--ease-out),
+    opacity var(--motion-med) var(--ease-out);
 }
 
-.landing-mobius-wrap.is-sprint .brand-mark-gold-orbit,
-.landing-mobius-wrap.is-sprint .brand-mark-gold-orbit-hi {
-  animation-duration: 2s;
+.landing-brand-stage:hover .brand-mark-lift {
+  transform: translateY(-2px);
+}
+
+.landing-brand-stage:hover .brand-mark-ground {
+  transform: scaleX(1.06);
+  opacity: 0.5;
 }
 
 .landing-record-sheet {
@@ -3251,7 +3227,7 @@ main[data-main].is-lang-fade {
     max-width: 26rem;
   }
 
-  .landing-mobius-wrap {
+  .landing-brand-stage {
     top: 4%;
     right: 4%;
   }
@@ -3306,16 +3282,24 @@ main[data-main].is-lang-fade {
     scroll-behavior: auto !important;
   }
 
-  .brand:hover .brand-mark-gold {
-    animation: none !important;
-  }
-
   .landing-mesh-fill,
-  .landing-mobius .brand-mark-gold-orbit,
-  .landing-mobius .brand-mark-gold-orbit-hi,
   .empty[data-empty-breath]::before,
   .badge-improving[data-progress-chip]::before {
     animation: none !important;
+  }
+
+  .brand-mark-lift,
+  .brand-mark-ground {
+    transition: none !important;
+  }
+
+  .landing-brand-stage:hover .brand-mark-lift {
+    transform: none;
+  }
+
+  .landing-brand-stage:hover .brand-mark-ground {
+    transform: scaleX(0.94);
+    opacity: 0.62;
   }
 
   .landing-hero [data-reveal],

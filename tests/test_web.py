@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 
 import pytest
 
@@ -59,7 +60,9 @@ def test_landing_when_logged_out(tmp_path):
         assert "site-header-guest" in html
         assert "record-sheet" in html
         assert "landing-mesh" in html
-        assert "landing-mobius" in html
+        assert "landing-brand-stage" in html
+        assert "brand-mark-ground" in html
+        assert "brand-mark-lift" in html
         assert "如何记" in html
         assert "中文" in html and "English" in html
         assert "data-mobile-nav" not in html
@@ -71,7 +74,8 @@ def test_landing_when_logged_out(tmp_path):
         assert 'data-cap="view"' in html
         assert "data-magnetic" in html
         assert "data-landing-sheet-replay" in html
-        assert "data-mobius-orbit" in html
+        assert 'data-parallax="mark"' in html
+        assert "data-mobius-orbit" not in html
         assert "data-scroll-reveal" in html
         # Key / parent policy lives on register, not hero.
         register = c.get("/register")
@@ -88,7 +92,10 @@ def test_home_stays_flat_no_marketing_hero(client):
     assert "home-orient" in html
     assert "home-links" in html
     assert "landing-mesh" not in html
-    assert "landing-mobius" not in html
+    assert "landing-brand-stage" not in html
+    assert "brand-mark-ground" not in html
+    assert "brand-mark-lift" not in html
+    assert "brand-mark--hero" not in html
     assert "landing-cta" not in html
     assert "landing-capabilities" not in html
     assert "record-sheet" not in html
@@ -782,20 +789,44 @@ def test_style_css_design_tokens_and_form_types(client):
         assert token in css
 
 
-def test_brand_svg_mobius_mark(client, tmp_path):
+def test_brand_svg_isometric_mark(client, tmp_path):
     home = client.get("/")
     assert home.status_code == 200
     home_html = home.data.decode("utf-8")
     assert "乐学" in home_html and "Joy" in home_html
-    # Möbius ribbon mark inside the seal; no crest / glyph seal / bleed fog.
+    # Core master: exactly three planes and one gold twist around a real cutout.
     assert "brand-seal" in home_html
-    assert '<svg class="brand-mark"' in home_html
-    assert "brand-mark-band-back" in home_html
-    assert "brand-mark-band-front" in home_html
-    assert "brand-mark-orbit-path" in home_html
-    assert "brand-mark-bleed" not in home_html
-    assert "brand-mark-stroke" in home_html
-    assert "brand-mark-gold" in home_html
+    assert 'class="brand-mark brand-mark--standard"' in home_html
+    match = re.search(
+        r'<svg\s+class="brand-mark[^"]*"[^>]*>(.*?)</svg>',
+        home_html,
+        re.S,
+    )
+    assert match, "brand SVG missing"
+    mark_svg = match.group(0)
+    assert mark_svg.count("<path") == 4
+    assert mark_svg.count("brand-mark-plane brand-mark-plane-") == 3
+    assert mark_svg.count('class="brand-mark-twist-gold"') == 1
+    for shape in (
+        "brand-mark-plane-light",
+        "brand-mark-plane-mid",
+        "brand-mark-plane-dark",
+        "brand-mark-twist-gold",
+    ):
+        assert shape in mark_svg
+    assert "M4 11 16 4 28 11 22.5 16 16 12 9.5 16Z" in mark_svg
+    for forbidden in (
+        "<circle",
+        "<defs",
+        "gradient",
+        "filter",
+        "opacity=",
+        "stroke=",
+        "brand-mark-bleed",
+        "brand-mark-orbit",
+        "brand-mark-band",
+    ):
+        assert forbidden not in mark_svg
     assert "brand-mark-ink" not in home_html
     assert "brand-crest" not in home_html
     assert '>悦</span>' not in home_html
@@ -803,6 +834,14 @@ def test_brand_svg_mobius_mark(client, tmp_path):
     # LXGW WenKai webfont dropped in favor of the modern system sans stack.
     assert "lxgw-wenkai" not in home_html
     assert "home-entry" in home_html
+
+    # The same partial exposes micro and one-color production variants.
+    with client.application.app_context():
+        template = client.application.jinja_env.get_template("_brand_mark.html")
+        micro = template.render(mark_variant="micro", mark_monochrome=True)
+    assert "brand-mark--micro" in micro
+    assert "brand-mark--monochrome" in micro
+    assert micro.count("<path") == 4
 
     data_file = str(tmp_path / "landing_brand.json")
     app = create_app(data_path=data_file, database_url="memory://")
@@ -816,10 +855,16 @@ def test_brand_svg_mobius_mark(client, tmp_path):
         assert "landing-mesh" in landing_html
         assert "把学习过程记清楚" in landing_html
         assert "brand-text-only" in landing_html
-        assert "landing-mobius" in landing_html
-        assert "brand-mark-hero" in landing_html
-        assert "brand-mark-band-front" in landing_html
-        assert "brand-mark-gold-orbit" in landing_html
+        assert "landing-brand-stage" in landing_html
+        assert "landing-brand-mark" in landing_html
+        assert "brand-mark--hero" in landing_html
+        assert "brand-mark-ground" in landing_html
+        assert "brand-mark-lift" in landing_html
+        assert "brand-mark-plane-light" in landing_html
+        assert "brand-mark-twist-gold" in landing_html
+        assert 'data-parallax="mark"' in landing_html
+        assert "data-mobius-orbit" not in landing_html
+        assert "brand-mark-gold-orbit" not in landing_html
         assert "brand-mark-bleed" not in landing_html
         assert "lxgw-wenkai" not in landing_html
         assert "Newsreader" in landing_html or "DM+Sans" in landing_html or "DM Sans" in landing_html
@@ -827,8 +872,10 @@ def test_brand_svg_mobius_mark(client, tmp_path):
         assert login.status_code == 200
         login_html = login.data.decode("utf-8")
         assert "乐学" in login_html and "Joy" in login_html
-        assert '<svg class="brand-mark"' in login_html
-        assert "brand-mark-band-front" in login_html
+        assert 'class="brand-mark brand-mark--standard"' in login_html
+        assert "brand-mark-plane-dark" in login_html
+        assert "brand-mark-ground" not in login_html
+        assert "brand-mark--hero" not in login_html
         assert "lxgw-wenkai" not in login_html
 
 
@@ -843,16 +890,36 @@ def test_style_css_uses_modern_display_font(client):
     assert "LXGW" not in display_line
     assert "Newsreader" in display_line
     assert "PingFang SC" in display_line or "Songti SC" in display_line or "Noto Serif SC" in display_line
-    # Möbius: ink ribbon + gold node; structural shadows; no crest leftovers.
-    assert "--logo-ink:" in css
+    # Three ink planes + one gold twist; only Landing owns depth presentation.
+    assert "--logo-plane-light:" in css
+    assert "--logo-plane-mid:" in css
+    assert "--logo-plane-dark:" in css
     assert "--logo-gold:" in css
-    assert "--logo-shadow-sm:" in css
-    assert "--logo-shadow-hero:" in css
-    assert ".brand-mark-band-back" in css
-    assert ".brand-mark-band-front" in css
-    assert ".brand-mark-gold" in css
+    assert "--logo-ground-shadow:" in css
+    assert "--logo-size-micro:" in css
+    assert "--logo-size-standard:" in css
+    assert "--logo-size-hero:" in css
+    assert ".brand-mark--micro" in css
+    assert ".brand-mark--standard" in css
+    assert ".brand-mark--hero" in css
+    assert ".brand-mark-plane-light" in css
+    assert ".brand-mark-plane-mid" in css
+    assert ".brand-mark-plane-dark" in css
+    assert ".brand-mark-twist-gold" in css
+    assert ".brand-mark--monochrome" in css
+    assert "currentColor" in css
+    assert ".brand-mark-ground" in css
+    assert ".brand-mark-lift" in css
+    assert ".landing-brand-stage:hover .brand-mark-lift" in css
+    assert "translateY(-2px)" in css
     assert "brand-mark-bleed" not in css
-    assert "gold-dot-pulse" in css
+    assert "brand-mark-orbit" not in css
+    assert "gold-orbit" not in css
+    assert "offset-path" not in css
+    assert "--logo-shadow" not in css
+    mark_base = re.search(r"\.brand-mark \{(.*?)\}", css, re.S)
+    assert mark_base
+    assert "filter" not in mark_base.group(1)
     assert "brand-crest" not in css
     assert "Outfit" not in css
     assert "Stripe sparse" in css or "cold paper" in css
@@ -1216,7 +1283,7 @@ def test_pedagogy_styles_and_script_hooks(client):
         "--motion-slow",
         "--ease-out",
         "--ease-spring",
-        "gold-orbit",
+        ".brand-mark-lift",
         "mesh-breath",
         "reading-progress",
         "is-dragover",
@@ -1253,6 +1320,10 @@ def test_pedagogy_styles_and_script_hooks(client):
     assert "isHomePage" in js
     assert "initLandingParallax();" in js
     assert "if (isLandingPage() && !isHomePage())" in js
+    assert '[data-parallax="mark"]' in js
+    assert "data-mobius-orbit" not in js
+    assert "gold-orbit" not in js
+    assert "is-sprint" not in js
 
 
 def test_motion_hooks_on_biz_surfaces(client):

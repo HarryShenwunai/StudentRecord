@@ -41,6 +41,11 @@
   --logo-ink-soft: #3F3F3F;
   --logo-gold: #B8952C;
   --logo-gold-soft: #E8D9A8;
+  /* Structural shadows — thickness/front, not bleed fog */
+  --logo-shadow-sm: none;
+  --logo-shadow-hero: drop-shadow(0 2px 3px rgba(10, 10, 10, 0.22))
+    drop-shadow(0 0.5px 0.5px rgba(10, 10, 10, 0.18));
+  --logo-shadow-cross: drop-shadow(0.35px 0.55px 0.45px rgba(10, 10, 10, 0.32));
   --seal-paper: #F7F7F5;
 
   /* Domain accents — ink scale; gold used for spines / labels */
@@ -371,36 +376,36 @@ a:hover {
   width: 1.35rem;
   height: 1.35rem;
   overflow: visible;
+  filter: var(--logo-shadow-sm);
 }
 
-.brand-mark-bleed {
-  fill: rgba(10, 10, 10, 0.12);
-}
-
-.brand-mark-bleed-faint {
-  fill: rgba(87, 83, 78, 0.14);
+.brand-mark-orbit-path {
+  fill: none;
+  stroke: none;
+  pointer-events: none;
 }
 
 .brand-mark-stroke {
   fill: none;
   stroke: var(--logo-ink);
-  stroke-width: 1.55;
+  stroke-width: 2.85;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.brand-mark-mobius {
-  stroke-width: 1.7;
+.brand-mark-band-back {
+  stroke: var(--logo-ink-soft);
+  stroke-width: 2.85;
 }
 
-.brand-mark-mobius-cross {
-  stroke-width: 1.35;
-  stroke: var(--logo-ink-soft);
+.brand-mark-band-front {
+  stroke: var(--logo-ink);
+  stroke-width: 2.85;
 }
 
 .brand-mark-gold {
   fill: var(--logo-gold);
-  transform-origin: 23.4px 11.1px;
+  transform-origin: 24.5px 9.0px;
   transform-box: fill-box;
   transition: transform 0.2s ease, opacity 0.2s ease;
 }
@@ -1738,35 +1743,40 @@ tbody tr:hover {
   will-change: transform;
 }
 
-.landing-mobius {
+.landing-mobius,
+.brand-mark-hero {
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 8px 20px rgba(10, 10, 10, 0.18));
+  filter: var(--logo-shadow-hero);
 }
 
-.landing-mobius .brand-mark-stroke {
-  stroke: #FAFAF8;
-  stroke-width: 1.35;
-}
-
-.landing-mobius .brand-mark-mobius-cross {
+.landing-mobius .brand-mark-band-back,
+.brand-mark-hero .brand-mark-band-back {
   stroke: rgba(250, 250, 248, 0.72);
+  stroke-width: 2.55;
 }
 
-.landing-mobius .brand-mark-bleed {
-  fill: rgba(10, 10, 10, 0.22);
+.landing-mobius .brand-mark-band-front,
+.brand-mark-hero .brand-mark-band-front {
+  stroke: #FAFAF8;
+  stroke-width: 2.55;
+  filter: var(--logo-shadow-cross);
 }
 
 .landing-mobius .brand-mark-gold,
-.landing-mobius .brand-mark-gold-orbit {
+.landing-mobius .brand-mark-gold-orbit,
+.brand-mark-hero .brand-mark-gold,
+.brand-mark-hero .brand-mark-gold-orbit {
   fill: var(--logo-gold);
+  filter: drop-shadow(0 0.4px 0.4px rgba(10, 10, 10, 0.28));
 }
 
 .landing-mobius .brand-mark-gold-orbit,
 .landing-mobius .brand-mark-gold-orbit-hi {
+  /* Same d as .brand-mark-orbit-path — ribbon centerline */
   offset-path: path(
-    "M16 9.2C20.8 9.2 24.6 11.6 25.2 14.8c.5 2.6-1.2 4.8-3.8 5.6-2.2.7-4.2.2-5.8-1.1C13.8 17.8 12 16.2 9.6 16.6c-2.2.4-3.6 2.4-3.2 4.4.4 2.1 2.4 3.4 4.6 3.1 1.4-.2 2.5-1 3.2-2M16 22.8c-4.8 0-8.6-2.4-9.2-5.6-.5-2.6 1.2-4.8 3.8-5.6 2.2-.7 4.2-.2 5.8 1.1C18.2 14.2 20 15.8 22.4 15.4c2.2-.4 3.6-2.4 3.2-4.4-.4-2.1-2.4-3.4-4.6-3.1-1.4.2-2.5 1-3.2 2"
+    "M16.2 7.4C20.6 6.9 24.6 9.4 25.0 13.4C25.3 16.4 23.2 19.0 20.0 20.0C17.6 20.8 15.4 19.8 14.6 17.6C13.8 15.4 15.4 13.4 17.8 12.8C20.0 12.2 21.8 10.4 21.2 8.4C20.6 6.6 18.2 6.4 16.2 7.4C13.0 8.4 9.8 11.2 9.0 15.0C8.0 19.2 10.2 23.4 14.2 24.8C17.2 25.8 21.0 25.0 23.4 22.4C25.4 20.2 26.0 16.8 24.6 14.0C23.8 12.4 22.2 10.6 20.2 9.4C18.4 8.4 17.0 7.8 16.2 7.4Z"
   );
   offset-rotate: 0deg;
   animation: gold-orbit 10s linear infinite;

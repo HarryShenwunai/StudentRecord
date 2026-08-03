@@ -1,21 +1,37 @@
-{# Möbius loop — continuous ink path + gold node. No crest/J/book/spark. #}
-<svg class="brand-mark" viewBox="0 0 32 32" focusable="false" aria-hidden="true">
-  {# Soft depth wash under the loop #}
-  <ellipse class="brand-mark-bleed" cx="16" cy="16.5" rx="11.2" ry="8.4" transform="rotate(-18 16 16.5)"/>
-  <ellipse class="brand-mark-bleed brand-mark-bleed-faint" cx="16" cy="15.2" rx="8.6" ry="5.8" transform="rotate(12 16 15.2)"/>
-  {# Continuous Möbius stroke (figure-8 twist) #}
+{# Möbius ribbon — band-back under, band-front over; gold on rim. No crest/J/book/bleed. #}
+{% set _mark_class = mark_class|default('brand-mark') %}
+<svg class="{{ _mark_class }}" viewBox="0 0 32 32" focusable="false" aria-hidden="true">
+  {# Ribbon centerline — landing gold orbit follows this exact path #}
   <path
-    class="brand-mark-stroke brand-mark-mobius"
-    d="M8.2 20.8C6.4 18.6 6.2 15.4 8.1 13.1c1.9-2.3 5.1-3.2 8.2-2.2 2.1.7 3.6 1.9 5.1 1.6 1.8-.4 2.9-2.1 2.6-3.8-.3-1.8-1.9-2.9-3.8-2.7-1.6.2-2.7 1.2-3.4 2.4M23.8 11.2c1.8 2.2 2 5.4.1 7.7-1.9 2.3-5.1 3.2-8.2 2.2-2.1-.7-3.6-1.9-5.1-1.6-1.8.4-2.9 2.1-2.6 3.8.3 1.8 1.9 2.9 3.8 2.7 1.6-.2 2.7-1.2 3.4-2.4"
+    class="brand-mark-orbit-path"
+    d="M16.2 7.4C20.6 6.9 24.6 9.4 25.0 13.4C25.3 16.4 23.2 19.0 20.0 20.0C17.6 20.8 15.4 19.8 14.6 17.6C13.8 15.4 15.4 13.4 17.8 12.8C20.0 12.2 21.8 10.4 21.2 8.4C20.6 6.6 18.2 6.4 16.2 7.4C13.0 8.4 9.8 11.2 9.0 15.0C8.0 19.2 10.2 23.4 14.2 24.8C17.2 25.8 21.0 25.0 23.4 22.4C25.4 20.2 26.0 16.8 24.6 14.0C23.8 12.4 22.2 10.6 20.2 9.4C18.4 8.4 17.0 7.8 16.2 7.4Z"
     fill="none"
   />
-  {# Crossing accent (front ribbon) #}
-  <path
-    class="brand-mark-stroke brand-mark-mobius-cross"
-    d="M12.4 14.2c1.6 1.1 3.4 2.4 7.2 3.4"
-    fill="none"
+  <g class="brand-mark-bands">
+    {# Back ribbon: perimeter of the twisted loop, gap at the cross #}
+    <path
+      class="brand-mark-stroke brand-mark-band-back"
+      d="M10.2 15.5C8.0 13.1 8.2 9.9 10.8 8.1C13.2 6.5 17.0 6.3 20.2 7.7C22.6 8.8 24.4 11.1 24.8 13.7C25.0 15.1 24.2 16.3 22.6 16.7M21.8 17.5C23.8 19.7 23.6 22.9 20.8 24.5C18.2 25.9 14.4 25.7 11.4 24.1C8.8 22.7 7.4 19.9 8.2 17.3C8.6 16.1 9.4 15.3 10.4 15.1"
+      fill="none"
+    />
+    {# Front ribbon: clear overpass at the twist #}
+    <path
+      class="brand-mark-stroke brand-mark-band-front"
+      d="M10.4 14.8C13.0 16.2 16.8 17.8 21.8 17.4"
+      fill="none"
+    />
+  </g>
+  {# Gold node on upper-right rim #}
+  <circle
+    class="brand-mark-gold{% if mark_orbit %} brand-mark-gold-orbit{% endif %}"
+    cx="24.5"
+    cy="9.0"
+    r="1.6"
   />
-  {# Gold node at the twist lead — header: pulse only, no orbit path #}
-  <circle class="brand-mark-gold" cx="23.4" cy="11.1" r="1.75"/>
-  <circle class="brand-mark-gold-hi" cx="23.95" cy="10.55" r="0.5"/>
+  <circle
+    class="brand-mark-gold-hi{% if mark_orbit %} brand-mark-gold-orbit-hi{% endif %}"
+    cx="25.0"
+    cy="8.5"
+    r="0.45"
+  />
 </svg>

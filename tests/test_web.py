@@ -787,11 +787,13 @@ def test_brand_svg_mobius_mark(client, tmp_path):
     assert home.status_code == 200
     home_html = home.data.decode("utf-8")
     assert "乐学" in home_html and "Joy" in home_html
-    # Möbius loop mark inside the seal; no crest / glyph seal.
+    # Möbius ribbon mark inside the seal; no crest / glyph seal / bleed fog.
     assert "brand-seal" in home_html
     assert '<svg class="brand-mark"' in home_html
-    assert "brand-mark-mobius" in home_html
-    assert "brand-mark-bleed" in home_html
+    assert "brand-mark-band-back" in home_html
+    assert "brand-mark-band-front" in home_html
+    assert "brand-mark-orbit-path" in home_html
+    assert "brand-mark-bleed" not in home_html
     assert "brand-mark-stroke" in home_html
     assert "brand-mark-gold" in home_html
     assert "brand-mark-ink" not in home_html
@@ -814,6 +816,11 @@ def test_brand_svg_mobius_mark(client, tmp_path):
         assert "landing-mesh" in landing_html
         assert "把学习过程记清楚" in landing_html
         assert "brand-text-only" in landing_html
+        assert "landing-mobius" in landing_html
+        assert "brand-mark-hero" in landing_html
+        assert "brand-mark-band-front" in landing_html
+        assert "brand-mark-gold-orbit" in landing_html
+        assert "brand-mark-bleed" not in landing_html
         assert "lxgw-wenkai" not in landing_html
         assert "Newsreader" in landing_html or "DM+Sans" in landing_html or "DM Sans" in landing_html
         login = c.get("/login")
@@ -821,7 +828,7 @@ def test_brand_svg_mobius_mark(client, tmp_path):
         login_html = login.data.decode("utf-8")
         assert "乐学" in login_html and "Joy" in login_html
         assert '<svg class="brand-mark"' in login_html
-        assert "brand-mark-mobius" in login_html
+        assert "brand-mark-band-front" in login_html
         assert "lxgw-wenkai" not in login_html
 
 
@@ -836,11 +843,15 @@ def test_style_css_uses_modern_display_font(client):
     assert "LXGW" not in display_line
     assert "Newsreader" in display_line
     assert "PingFang SC" in display_line or "Songti SC" in display_line or "Noto Serif SC" in display_line
-    # Möbius: ink stroke + gold node; no crest leftovers.
+    # Möbius: ink ribbon + gold node; structural shadows; no crest leftovers.
     assert "--logo-ink:" in css
     assert "--logo-gold:" in css
-    assert ".brand-mark-mobius" in css
+    assert "--logo-shadow-sm:" in css
+    assert "--logo-shadow-hero:" in css
+    assert ".brand-mark-band-back" in css
+    assert ".brand-mark-band-front" in css
     assert ".brand-mark-gold" in css
+    assert "brand-mark-bleed" not in css
     assert "gold-dot-pulse" in css
     assert "brand-crest" not in css
     assert "Outfit" not in css

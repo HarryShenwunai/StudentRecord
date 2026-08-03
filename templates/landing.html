@@ -38,13 +38,9 @@
         <rect width="480" height="420" fill="url(#landing-mesh-fade)"/>
       </svg>
       <div class="landing-mobius-wrap" data-parallax="mobius" data-mobius-orbit>
-        <svg class="landing-mobius" viewBox="0 0 32 32" focusable="false">
-          <ellipse class="brand-mark-bleed" cx="16" cy="16.5" rx="11.2" ry="8.4" transform="rotate(-18 16 16.5)"/>
-          <path class="brand-mark-stroke brand-mark-mobius" d="M8.2 20.8C6.4 18.6 6.2 15.4 8.1 13.1c1.9-2.3 5.1-3.2 8.2-2.2 2.1.7 3.6 1.9 5.1 1.6 1.8-.4 2.9-2.1 2.6-3.8-.3-1.8-1.9-2.9-3.8-2.7-1.6.2-2.7 1.2-3.4 2.4M23.8 11.2c1.8 2.2 2 5.4.1 7.7-1.9 2.3-5.1 3.2-8.2 2.2-2.1-.7-3.6-1.9-5.1-1.6-1.8.4-2.9 2.1-2.6 3.8.3 1.8 1.9 2.9 3.8 2.7 1.6-.2 2.7-1.2 3.4-2.4" fill="none"/>
-          <path class="brand-mark-stroke brand-mark-mobius-cross" d="M12.4 14.2c1.6 1.1 3.4 2.4 7.2 3.4" fill="none"/>
-          <circle class="brand-mark-gold brand-mark-gold-orbit" cx="23.4" cy="11.1" r="1.75"/>
-          <circle class="brand-mark-gold-hi brand-mark-gold-orbit-hi" cx="23.95" cy="10.55" r="0.5"/>
-        </svg>
+        {% with mark_class='brand-mark brand-mark-hero landing-mobius', mark_orbit=true %}
+          {% include "_brand_mark.html" %}
+        {% endwith %}
       </div>
       <div class="record-sheet landing-record-sheet" role="img" aria-label="{{ t('landing.sheet_aria') }}" data-parallax="sheet" data-landing-sheet>
         <div class="record-sheet-head" data-sheet-part="head">

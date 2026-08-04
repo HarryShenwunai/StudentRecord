@@ -142,9 +142,14 @@
       <p class="landing-stack-label">{{ t('landing.stack_review') }}</p>
       <div class="landing-stack-copy">
         <a href="{{ url_for('history') }}">{{ t('nav.history') }}</a>
-        <span>{{ t('landing.how_and') }}</span>
-        <a href="{{ url_for('summary') }}">{{ t('nav.summary') }}</a>
         <span>{{ t('landing.how_step3') }}</span>
+      </div>
+    </li>
+    <li data-stack-card>
+      <p class="landing-stack-label">{{ t('landing.stack_plan') }}</p>
+      <div class="landing-stack-copy">
+        <a href="{{ url_for('summary') }}">{{ t('nav.summary') }}</a>
+        <span>{{ t('landing.how_step4') }}</span>
       </div>
     </li>
   </ol>

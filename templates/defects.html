@@ -6,16 +6,15 @@
   <p class="lead">{{ t('defects.lead') }}</p>
 </section>
 
-{% if can_defect %}
 <section class="panel">
   <form method="post" class="form-grid" novalidate>
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="add_defect">
     <label>
-      <span>学号 <em>*</em></span>
+      <span>{{ t('common.stu_id') }} <em>*</em></span>
       {% if students %}
       <select name="stu_id" required>
-        <option value="">请选择学生</option>
+        <option value="">{{ t('common.select_student') }}</option>
         {% for s in students %}
         <option value="{{ s.id }}" {% if form_values.stu_id == s.id %}selected{% endif %}>
           {{ s.id }} — {{ s.name }}
@@ -23,17 +22,17 @@
         {% endfor %}
       </select>
       {% else %}
-      <input type="text" name="stu_id" required placeholder="请先新增学生" value="{{ form_values.stu_id }}">
+      <input type="text" name="stu_id" required placeholder="{{ t('common.add_student_first') }}" value="{{ form_values.stu_id }}">
       {% endif %}
     </label>
     <label>
-      <span>知识点 / 模块名 <em>*</em></span>
+      <span>{{ t('homework.module') }} <em>*</em></span>
       <input
         type="text"
         name="module_name"
         list="knowledge-point-options"
         required
-        placeholder="选择已有或输入新名称"
+        placeholder="{{ t('homework.module_ph') }}"
         value="{{ form_values.module_name }}"
         autocomplete="off"
       >
@@ -42,36 +41,36 @@
         <option value="{{ kp.name }}">{{ kp_paths.get(kp.id, kp.name) }}</option>
         {% endfor %}
       </datalist>
-      <span class="hint">联想列表显示层级路径，如「小学(加减) / 加减(G1)」；填入值为模块名本身。</span>
+      <span class="hint">{{ t('homework.module_hint') }} <a href="{{ url_for('knowledge_points') }}">{{ t('homework.module_hint_link') }}</a></span>
     </label>
     <label class="span-2">
-      <span>原因说明</span>
-      <input type="text" name="reason" placeholder="可空" value="{{ form_values.reason }}">
+      <span>{{ t('common.reason') }}</span>
+      <input type="text" name="reason" placeholder="{{ t('common.optional_empty') }}" value="{{ form_values.reason }}">
     </label>
     <label>
-      <span>错误频次 <em>*</em></span>
-      <input type="text" name="freq" required placeholder="非负整数" value="{{ form_values.freq }}">
+      <span>{{ t('common.freq') }} <em>*</em></span>
+      <input type="text" name="freq" required placeholder="{{ t('defects.freq_ph') }}" value="{{ form_values.freq }}">
     </label>
     <label>
-      <span>进度</span>
+      <span>{{ t('common.progress') }}</span>
       <select name="progress">
         {% for value in VALID_PROGRESS %}
         <option value="{{ value }}" {% if form_values.progress == value %}selected{% endif %}>
-          {{ PROGRESS_DISPLAY[value] }}
+          {{ t(PROGRESS_I18N_KEYS[value]) }}
         </option>
         {% endfor %}
       </select>
     </label>
     <label class="span-2">
-      <span>强化建议</span>
-      <input type="text" name="suggestion" placeholder="可空" value="{{ form_values.suggestion }}">
+      <span>{{ t('common.suggestion') }}</span>
+      <input type="text" name="suggestion" placeholder="{{ t('common.optional_empty') }}" value="{{ form_values.suggestion }}">
     </label>
     <div class="form-actions span-2">
       <button type="submit" class="btn btn-primary" data-loading-text="{{ t('common.saving') }}">{{ t('defects.save') }}</button>
     </div>
   </form>
   {% if not students %}
-  <p class="hint">尚无学生，请先到 <a href="{{ url_for('students') }}">学生</a> 新增。</p>
+  <p class="hint">{{ t('common.no_students_hint') }} <a href="{{ url_for('students') }}">{{ t('nav.students') }}</a> {{ t('common.no_students_hint_end') }}</p>
   {% endif %}
 </section>
 
@@ -82,11 +81,11 @@
     <table>
       <thead>
         <tr>
-          <th>学号</th>
-          <th>知识点</th>
-          <th>频次</th>
-          <th>进度</th>
-          <th>操作</th>
+          <th>{{ t('common.stu_id') }}</th>
+          <th>{{ t('common.module') }}</th>
+          <th>{{ t('common.freq') }}</th>
+          <th>{{ t('common.progress') }}</th>
+          <th>{{ t('common.actions') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -97,10 +96,10 @@
           <td>{{ d.freq }}</td>
           <td><span class="badge badge-{{ d.progress|replace(' ', '-')|lower }}" data-progress-chip="{{ d.progress|replace(' ', '-')|lower }}">{{ progress_label(d.progress) }}</span></td>
           <td class="row-actions">
-            <a class="btn btn-sm" href="{{ url_for('defect_edit', record_id=d.id) }}">编辑</a>
-            <form method="post" action="{{ url_for('defect_delete', record_id=d.id) }}" class="inline-form" onsubmit="return confirm('确认删除该缺漏记录？');">
+            <a class="btn btn-sm" href="{{ url_for('defect_edit', record_id=d.id) }}">{{ t('common.edit') }}</a>
+            <form method="post" action="{{ url_for('defect_delete', record_id=d.id) }}" class="inline-form" onsubmit="return confirm('{{ t('defects.confirm_delete') }}');">
               <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-              <button type="submit" class="btn btn-sm btn-danger">删除</button>
+              <button type="submit" class="btn btn-sm btn-danger">{{ t('common.delete') }}</button>
             </form>
           </td>
         </tr>
@@ -109,7 +108,6 @@
     </table>
   </div>
 </section>
-{% endif %}
 {% endif %}
 
 {% endblock %}

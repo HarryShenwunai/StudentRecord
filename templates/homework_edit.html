@@ -4,9 +4,9 @@
 <section class="page-head">
   <h1>{{ t('homework.edit_heading') }}</h1>
   <p class="lead">
-    记录编号 {{ record.id }} ·
-    {% if student %}{{ student.name }}（{{ record.stu_id }}）{% else %}学号 {{ record.stu_id }}{% endif %}
-    · <a href="{{ url_for('homework') }}">← 返回记作业</a>
+    {{ t('common.record_id', id=record.id) }} ·
+    {% if student %}{{ student.name }}（{{ record.stu_id }}）{% else %}{{ t('common.stu_id') }} {{ record.stu_id }}{% endif %}
+    · <a href="{{ url_for('homework') }}">{{ t('homework.edit_back') }}</a>
   </p>
 </section>
 
@@ -14,25 +14,25 @@
   <form method="post" class="form-grid" novalidate>
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <label>
-      <span>学号</span>
+      <span>{{ t('common.stu_id') }}</span>
       <input type="text" value="{{ form_values.stu_id }}" disabled>
     </label>
     <label>
-      <span>日期 <em>*</em></span>
+      <span>{{ t('common.date') }} <em>*</em></span>
       <input type="date" name="date" required value="{{ form_values.date }}">
     </label>
     <label class="span-2">
-      <span>作业内容 / 范围</span>
-      <input type="text" name="content" placeholder="可空" value="{{ form_values.content }}">
+      <span>{{ t('homework.content') }}</span>
+      <input type="text" name="content" placeholder="{{ t('common.optional_empty') }}" value="{{ form_values.content }}">
     </label>
     <label class="span-2">
-      <span>知识点 / 模块名 <em>*</em></span>
+      <span>{{ t('homework.module') }} <em>*</em></span>
       <input
         type="text"
         name="module_name"
         list="knowledge-point-options"
         required
-        placeholder="选择已有或输入新名称"
+        placeholder="{{ t('homework.module_ph') }}"
         value="{{ form_values.module_name }}"
         autocomplete="off"
       >
@@ -43,16 +43,16 @@
       </datalist>
     </label>
     <label>
-      <span>正确率（0~1，小数或分数） <em>*</em></span>
-      <input type="text" name="accuracy" required placeholder="如 0.8 或 3/4" value="{{ form_values.accuracy }}">
+      <span>{{ t('homework.accuracy') }} <em>*</em></span>
+      <input type="text" name="accuracy" required placeholder="{{ t('homework.accuracy_ph') }}" value="{{ form_values.accuracy }}">
     </label>
     <label>
-      <span>表现备注</span>
-      <input type="text" name="performance" placeholder="可空" value="{{ form_values.performance }}">
+      <span>{{ t('homework.performance') }}</span>
+      <input type="text" name="performance" placeholder="{{ t('common.optional_empty') }}" value="{{ form_values.performance }}">
     </label>
     <div class="form-actions span-2">
       <button type="submit" class="btn btn-primary" data-loading-text="{{ t('common.saving') }}">{{ t('students.save_edit') }}</button>
-      <a class="btn" href="{{ url_for('homework') }}">取消</a>
+      <a class="btn" href="{{ url_for('homework') }}">{{ t('common.cancel') }}</a>
     </div>
   </form>
 </section>

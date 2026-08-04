@@ -9,19 +9,19 @@
 <section class="panel">
   <form method="get" class="form-grid">
     <label>
-      <span>姓名或学号 <em>*</em></span>
-      <input type="text" name="name" required value="{{ name }}" placeholder="必填">
+      <span>{{ t('history.name') }} <em>*</em></span>
+      <input type="text" name="name" required value="{{ name }}" placeholder="{{ t('history.name_ph') }}">
     </label>
     <label>
-      <span>知识点关键字</span>
-      <input type="text" name="knowledge" value="{{ knowledge }}" placeholder="可空">
+      <span>{{ t('history.knowledge') }}</span>
+      <input type="text" name="knowledge" value="{{ knowledge }}" placeholder="{{ t('common.optional_empty') }}">
     </label>
     <label>
-      <span>起始日期</span>
+      <span>{{ t('history.date_from') }}</span>
       <input type="date" name="date_from" value="{{ date_from }}">
     </label>
     <label>
-      <span>结束日期</span>
+      <span>{{ t('history.date_to') }}</span>
       <input type="date" name="date_to" value="{{ date_to }}">
     </label>
     <div class="form-actions span-2">
@@ -33,37 +33,37 @@
 {% if searched and results %}
   {% for item in results %}
   <section class="panel">
-    <h2>{{ item.student.name }}（学号 {{ item.student.id }}）</h2>
+    <h2>{{ t('history.student_heading', name=item.student.name, id=item.student.id) }}</h2>
 
-    <h3>作业记录（{{ item.homeworks|length }} 条）</h3>
+    <h3>{{ t('history.hw_heading', count=item.homeworks|length) }}</h3>
     {% if item.homeworks %}
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>日期</th>
-            <th>知识点</th>
-            <th>内容</th>
-            <th>正确率</th>
-            <th>表现</th>
-            {% if can_homework_write %}<th>操作</th>{% endif %}
+            <th>{{ t('common.date') }}</th>
+            <th>{{ t('common.module') }}</th>
+            <th>{{ t('common.content') }}</th>
+            <th>{{ t('common.accuracy') }}</th>
+            <th>{{ t('common.performance') }}</th>
+            {% if can_homework_write %}<th>{{ t('common.actions') }}</th>{% endif %}
           </tr>
         </thead>
         <tbody>
           {% for h in item.homeworks %}
           <tr>
             <td>{{ h.date }}</td>
-            <td>{{ h.module_name or "—" }}</td>
-            <td>{{ h.content or "—" }}</td>
+            <td>{{ h.module_name or t('common.dash') }}</td>
+            <td>{{ h.content or t('common.dash') }}</td>
             <td>{{ format_accuracy_pct(h.accuracy) }}</td>
-            <td>{{ h.performance or "无" }}</td>
+            <td>{{ h.performance or t('common.none') }}</td>
             {% if can_homework_write %}
             <td class="row-actions">
-              <a class="btn btn-sm" href="{{ url_for('homework_edit', record_id=h.id) }}">编辑</a>
-              <form method="post" action="{{ url_for('homework_delete', record_id=h.id) }}" class="inline-form" onsubmit="return confirm('确认删除该作业记录？');">
+              <a class="btn btn-sm" href="{{ url_for('homework_edit', record_id=h.id) }}">{{ t('common.edit') }}</a>
+              <form method="post" action="{{ url_for('homework_delete', record_id=h.id) }}" class="inline-form" onsubmit="return confirm({{ t('homework.confirm_delete')|tojson }});">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="next" value="{{ request.full_path }}">
-                <button type="submit" class="btn btn-sm btn-danger">删除</button>
+                <button type="submit" class="btn btn-sm btn-danger">{{ t('common.delete') }}</button>
               </form>
             </td>
             {% endif %}
@@ -73,21 +73,21 @@
       </table>
     </div>
     {% else %}
-    <p class="empty">（无作业记录）</p>
+    <p class="empty">{{ t('history.empty_hw') }}</p>
     {% endif %}
 
-    <h3>知识缺漏（{{ item.defects|length }} 条）</h3>
+    <h3>{{ t('history.def_heading', count=item.defects|length) }}</h3>
     {% if item.defects %}
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>知识点</th>
-            <th>频次</th>
-            <th>进度</th>
-            <th>原因</th>
-            <th>建议</th>
-            {% if can_defect_write %}<th>操作</th>{% endif %}
+            <th>{{ t('common.module') }}</th>
+            <th>{{ t('common.freq') }}</th>
+            <th>{{ t('common.progress') }}</th>
+            <th>{{ t('common.reason') }}</th>
+            <th>{{ t('history.suggestion') }}</th>
+            {% if can_defect_write %}<th>{{ t('common.actions') }}</th>{% endif %}
           </tr>
         </thead>
         <tbody>
@@ -96,15 +96,15 @@
             <td>{{ d.module_name }}</td>
             <td>{{ d.freq }}</td>
             <td><span class="badge badge-{{ d.progress|replace(' ', '-')|lower }}" data-progress-chip="{{ d.progress|replace(' ', '-')|lower }}">{{ progress_label(d.progress) }}</span></td>
-            <td>{{ d.reason or "无" }}</td>
-            <td>{{ d.suggestion or "无" }}</td>
+            <td>{{ d.reason or t('common.none') }}</td>
+            <td>{{ d.suggestion or t('common.none') }}</td>
             {% if can_defect_write %}
             <td class="row-actions">
-              <a class="btn btn-sm" href="{{ url_for('defect_edit', record_id=d.id) }}">编辑</a>
-              <form method="post" action="{{ url_for('defect_delete', record_id=d.id) }}" class="inline-form" onsubmit="return confirm('确认删除该缺漏记录？');">
+              <a class="btn btn-sm" href="{{ url_for('defect_edit', record_id=d.id) }}">{{ t('common.edit') }}</a>
+              <form method="post" action="{{ url_for('defect_delete', record_id=d.id) }}" class="inline-form" onsubmit="return confirm({{ t('defects.confirm_delete')|tojson }});">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="next" value="{{ request.full_path }}">
-                <button type="submit" class="btn btn-sm btn-danger">删除</button>
+                <button type="submit" class="btn btn-sm btn-danger">{{ t('common.delete') }}</button>
               </form>
             </td>
             {% endif %}
@@ -114,7 +114,7 @@
       </table>
     </div>
     {% else %}
-    <p class="empty">（无缺漏记录）</p>
+    <p class="empty">{{ t('history.empty_def') }}</p>
     {% endif %}
   </section>
   {% endfor %}

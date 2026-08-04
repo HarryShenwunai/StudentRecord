@@ -68,6 +68,12 @@ def test_landing_when_logged_out(tmp_path):
         assert "brand-mark-lift" in html
         assert "brand-mark--hero" in html
         assert "如何记" in html
+        assert "完整覆盖 Record 教学跟进工作流" in html
+        assert "记作业 · 拍照判卷" in html
+        assert "data-theme-switch" in html
+        assert 'data-theme-set="light"' in html
+        assert 'data-theme-set="dark"' in html
+        assert "浅色" in html and "深色" in html
         assert "中文" in html and "English" in html
         assert "data-mobile-nav" not in html
         assert "data-landing-hero" in html
@@ -90,7 +96,10 @@ def test_landing_when_logged_out(tmp_path):
         assert "data-fluid-displacement" in html
         assert "data-fluid-turbulence" in html
         assert "data-scroll-stack" in html
-        assert html.count("data-stack-card") == 3
+        assert html.count("data-stack-card") == 4
+        # Four stack cards map 1:1 onto the four-step capability nav
+        assert "做复盘" in html and "定方向" in html
+        assert "梳理错题根源" in html and "沉淀阶段学习成果" in html
         assert "data-stack-meter" in html
         assert "data-mobius-orbit" not in html
         assert "data-scroll-reveal" in html
@@ -314,6 +323,143 @@ def test_add_knowledge_point_via_web(client):
     body = searched.data.decode("utf-8")
     assert "小学(加减)" in body
     assert "加减(G1)" in body
+
+
+def test_knowledge_page_en_i18n(client):
+    """Knowledge catalog EN chrome comes from knowledge.* keys, not defects.*."""
+    client.post(
+        "/knowledge-points",
+        data={
+            "action": "add_knowledge_point",
+            "kp_name": "EN Topic",
+            "kp_category": "",
+            "kp_note": "",
+            "kp_parent_id": "",
+        },
+        follow_redirects=True,
+    )
+    client.get("/lang/en")
+    page = client.get("/knowledge-points")
+    assert page.status_code == 200
+    html = page.data.decode("utf-8")
+    assert "Topic / module catalog" in html
+    assert "Hierarchy path" in html
+    assert "Create topic" in html
+    assert "Filter catalog" in html
+    assert "Supports parent/child topics" in html
+    assert "Actions" in html
+    assert "Edit" in html
+    assert "Delete" in html
+    # Must not still render via deprecated defects.catalog_hint Chinese copy.
+    assert "支持父子层级" not in html
+    assert "知识点 / 模块目录" not in html
+    client.get("/lang/zh")
+
+
+def test_defects_edit_kp_redirects_to_knowledge_points(client):
+    client.post(
+        "/knowledge-points",
+        data={
+            "action": "add_knowledge_point",
+            "kp_name": "旧链知识点",
+            "kp_category": "",
+            "kp_note": "",
+            "kp_parent_id": "",
+        },
+        follow_redirects=True,
+    )
+    page = client.get("/knowledge-points")
+    match = re.search(
+        r'<option value="(KP[^"]+)"[^>]*>\s*旧链知识点\s*</option>',
+        page.data.decode("utf-8"),
+    )
+    assert match, "knowledge point id not found"
+    kp_id = match.group(1)
+
+    resp = client.get("/defects?edit_kp={0}".format(kp_id), follow_redirects=False)
+    assert resp.status_code == 302
+    loc = resp.headers.get("Location") or ""
+    assert "/knowledge-points" in loc
+    assert "edit_kp={0}".format(kp_id) in loc
+
+    # Without edit_kp, /defects stays on the gaps page.
+    plain = client.get("/defects", follow_redirects=False)
+    assert plain.status_code == 200
+
+
+def test_knowledge_write_only_cannot_access_defects(tmp_path):
+    data_file = str(tmp_path / "kp_only_perm.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        svc = app.config["AUTH_SERVICE"]
+        ok, _, msg = svc.create_user(
+            "kp_only",
+            "Teacher12",
+            "teacher",
+            permissions=["knowledge.write"],
+        )
+        assert ok, msg
+        login = c.post(
+            "/login",
+            data={"username": "kp_only", "password": "Teacher12"},
+            follow_redirects=True,
+        )
+        assert login.status_code == 200
+
+        catalog = c.get("/knowledge-points")
+        assert catalog.status_code == 200
+        assert "知识点 / 模块目录".encode("utf-8") in catalog.data
+
+        denied = c.get("/defects", follow_redirects=False)
+        assert denied.status_code in (302, 303)
+        denied_follow = c.get("/defects", follow_redirects=True)
+        assert "权限不足".encode("utf-8") in denied_follow.data
+        assert "<h1>知识缺漏</h1>".encode("utf-8") not in denied_follow.data
+
+
+def test_defects_write_only_cannot_create_knowledge_point(tmp_path):
+    data_file = str(tmp_path / "defect_only_perm.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        svc = app.config["AUTH_SERVICE"]
+        ok, _, msg = svc.create_user(
+            "def_only",
+            "Teacher12",
+            "teacher",
+            permissions=["defects.write"],
+        )
+        assert ok, msg
+        login = c.post(
+            "/login",
+            data={"username": "def_only", "password": "Teacher12"},
+            follow_redirects=True,
+        )
+        assert login.status_code == 200
+
+        gaps = c.get("/defects")
+        assert gaps.status_code == 200
+        assert "<h1>知识缺漏</h1>".encode("utf-8") in gaps.data
+
+        blocked = c.get("/knowledge-points", follow_redirects=False)
+        assert blocked.status_code in (302, 303)
+
+        create_denied = c.post(
+            "/knowledge-points",
+            data={
+                "action": "add_knowledge_point",
+                "kp_name": "越权知识点",
+                "kp_category": "",
+                "kp_note": "",
+                "kp_parent_id": "",
+            },
+            follow_redirects=True,
+        )
+        assert create_denied.status_code == 200
+        assert "权限不足".encode("utf-8") in create_denied.data
+        assert "已新建知识点".encode("utf-8") not in create_denied.data
+        assert "<h1>知识点 / 模块目录</h1>".encode("utf-8") not in create_denied.data
 
 
 def test_validation_empty_student_id(client):
@@ -996,6 +1142,7 @@ def test_style_css_uses_modern_display_font(client):
     assert "#B8952C" not in css
     assert "#FFD700" not in css
     assert '[data-theme="dark"]' in css
+    assert ".theme-switch" in css
     assert ".section" in css
     assert ".landing-trust" in css
     assert ".landing-faq" in css
@@ -1401,6 +1548,7 @@ def test_pedagogy_styles_and_script_hooks(client):
         "initReadingProgress",
         "initNavMotion",
         "initLangSwitchFade",
+        "initThemeSwitch",
         "initEmptyBreath",
         "initChartDrawIn",
         "initDropzoneMotion",
@@ -1468,6 +1616,10 @@ def test_lang_switch_en_and_zh(client, tmp_path):
         assert "Get started" in en
         assert "Create account" in en
         assert "How it works" in en
+        assert "Record teaching follow-up workflow" in en
+        assert "Homework · Photo grade" in en
+        assert "data-theme-switch" in en
+        assert "Light" in en and "Dark" in en
 
         back = c.get("/lang/zh", follow_redirects=True)
         assert back.status_code == 200
@@ -1504,6 +1656,8 @@ def test_a11y_basics_focus_labels_and_motion(client, tmp_path):
     assert 'aria-haspopup="menu"' in home_html
     assert 'aria-expanded="false"' in home_html
     assert 'aria-live="polite"' in home_html
+    assert "data-theme-switch" in home_html
+    assert 'data-theme-set="dark"' in home_html
 
     data_file = str(tmp_path / "a11y_landing.json")
     app = create_app(data_path=data_file, database_url="memory://")

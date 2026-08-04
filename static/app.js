@@ -1313,6 +1313,52 @@
     } catch (e) {}
   }
 
+  /* ——— Color theme (light / dark) ——— */
+  function initThemeSwitch() {
+    var KEY = "lx-theme";
+    var root = document.documentElement;
+
+    function currentTheme() {
+      var attr = root.getAttribute("data-theme");
+      if (attr === "dark" || attr === "light") return attr;
+      try {
+        var stored = localStorage.getItem(KEY);
+        if (stored === "dark" || stored === "light") return stored;
+      } catch (e) {}
+      try {
+        if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          return "dark";
+        }
+      } catch (e2) {}
+      return "light";
+    }
+
+    function applyTheme(theme) {
+      var next = theme === "dark" ? "dark" : "light";
+      root.setAttribute("data-theme", next);
+      try {
+        localStorage.setItem(KEY, next);
+      } catch (e) {}
+      document.querySelectorAll("[data-theme-switch]").forEach(function (nav) {
+        nav.querySelectorAll("[data-theme-set]").forEach(function (btn) {
+          var on = btn.getAttribute("data-theme-set") === next;
+          if (on) btn.setAttribute("aria-current", "true");
+          else btn.removeAttribute("aria-current");
+        });
+      });
+    }
+
+    applyTheme(currentTheme());
+
+    document.querySelectorAll("[data-theme-switch]").forEach(function (nav) {
+      nav.querySelectorAll("[data-theme-set]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          applyTheme(btn.getAttribute("data-theme-set"));
+        });
+      });
+    });
+  }
+
   /* ——— Empty-state breath (CSS-driven; hook for presence) ——— */
   function initEmptyBreath() {
     document.querySelectorAll(".empty").forEach(function (el) {
@@ -1460,6 +1506,7 @@
     initStoryAccordion();
     initScrollBridge();
     initLangSwitchFade();
+    initThemeSwitch();
     initEmptyBreath();
     initDropzoneMotion();
     initStickyShadow();

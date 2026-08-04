@@ -9,24 +9,24 @@
 <section class="panel">
   <form method="get" class="form-grid">
     <label>
-      <span>姓名或学号 <em>*</em></span>
-      <input type="text" name="name" required value="{{ name }}" placeholder="必填">
+      <span>{{ t('history.name') }} <em>*</em></span>
+      <input type="text" name="name" required value="{{ name }}" placeholder="{{ t('history.name_ph') }}">
     </label>
     <label>
-      <span>知识点关键字</span>
-      <input type="text" name="knowledge" value="{{ knowledge }}" placeholder="可空">
+      <span>{{ t('history.knowledge') }}</span>
+      <input type="text" name="knowledge" value="{{ knowledge }}" placeholder="{{ t('common.optional_empty') }}">
     </label>
     <label>
-      <span>起始日期</span>
+      <span>{{ t('history.date_from') }}</span>
       <input type="date" name="date_from" value="{{ date_from }}">
     </label>
     <label>
-      <span>结束日期</span>
+      <span>{{ t('history.date_to') }}</span>
       <input type="date" name="date_to" value="{{ date_to }}">
     </label>
     <label>
-      <span>趋势窗口（最近 n 次）</span>
-      <input type="number" name="n" min="2" max="20" value="{{ n }}" placeholder="默认 3">
+      <span>{{ t('summary.window') }}</span>
+      <input type="number" name="n" min="2" max="20" value="{{ n }}" placeholder="{{ t('summary.window_ph') }}">
     </label>
     <div class="form-actions span-2">
       <button type="submit" class="btn btn-primary" data-loading-text="{{ t('summary.generating') }}">{{ t('summary.generate') }}</button>
@@ -42,63 +42,63 @@
   {% for s in summaries %}
   {% set c = s.cohort or {} %}
   <section class="panel summary-block" data-summary-index="{{ loop.index0 }}">
-    <h2>{{ s.student.name }}（学号 {{ s.student.id }}）</h2>
+    <h2>{{ t('summary.student_heading', name=s.student.name, id=s.student.id) }}</h2>
     <p class="meta">
-      年级：{{ s.student.grade or "未设置" }}
-      · 性别：{{ s.student.gender or "未填" }}
+      {{ t('summary.meta_grade', grade=s.student.grade or t('common.unset')) }}
+      · {{ t('summary.meta_gender', gender=s.student.gender or t('common.blank')) }}
       {% if age_from_birth_date %}
         {% set age = age_from_birth_date(s.student.birth_date) %}
-        · 年龄：{% if age is not none %}{{ age }}{% else %}—{% endif %}
+        · {{ t('summary.meta_age', age=age if age is not none else t('common.dash')) }}
       {% endif %}
     </p>
 
-    <h3 class="summary-section-title">个体指标</h3>
+    <h3 class="summary-section-title">{{ t('summary.metrics') }}</h3>
     <dl class="summary-dl">
       <div>
-        <dt>作业条数</dt>
+        <dt>{{ t('summary.hw_count') }}</dt>
         <dd>{{ s.homework_count }}</dd>
       </div>
       <div>
-        <dt>缺漏条数</dt>
+        <dt>{{ t('summary.def_count') }}</dt>
         <dd>{{ s.defect_count }}</dd>
       </div>
       <div>
-        <dt>平均正确率</dt>
+        <dt>{{ t('summary.avg_accuracy') }}</dt>
         <dd>
           {% if s.average_accuracy is none %}
-            暂无作业数据
+            {{ t('summary.no_hw') }}
           {% else %}
             {{ format_accuracy_pct(s.average_accuracy) }}
           {% endif %}
         </dd>
       </div>
       <div>
-        <dt>掌握率</dt>
+        <dt>{{ t('summary.mastery') }}</dt>
         <dd>
           {% if s.mastery_rate is none %}
-            暂无缺漏数据
+            {{ t('summary.no_def') }}
           {% else %}
             {{ "%.0f"|format(s.mastery_rate * 100) }}%
           {% endif %}
         </dd>
       </div>
       <div>
-        <dt>最弱知识点</dt>
+        <dt>{{ t('summary.top_weak') }}</dt>
         <dd>
           {% if s.top_weak_module %}
-            {{ s.top_weak_module }}（累计频次 {{ s.top_weak_freq }}）
+            {{ t('summary.top_weak_val', module=s.top_weak_module, freq=s.top_weak_freq) }}
           {% else %}
-            暂无缺漏数据
+            {{ t('summary.no_def') }}
           {% endif %}
         </dd>
       </div>
     </dl>
 
     {% set trend = s.trend %}
-    <h3 class="trend-heading">正确率趋势</h3>
+    <h3 class="trend-heading">{{ t('summary.trend') }}</h3>
     <p class="trend-label trend-{{ trend.direction }}">{{ trend.label }}</p>
     {% if trend.accuracies %}
-    <div class="trend-chart" role="img" aria-label="正确率柱状示意">
+    <div class="trend-chart" role="img" aria-label="{{ t('summary.trend_aria') }}">
       {% for acc in trend.accuracies %}
       <div class="trend-bar-col">
         <div class="trend-bar" style="--bar-h: {{ (acc * 100)|round(1) }}%"></div>
@@ -112,7 +112,7 @@
     {% endif %}
     {% if trend.deltas %}
     <p class="trend-deltas">
-      逐次变化：
+      {{ t('summary.deltas') }}
       {% for d in trend.deltas %}
         <span class="{% if d > 0 %}delta-up{% elif d < 0 %}delta-down{% else %}delta-flat{% endif %}">{{ format_accuracy_delta_pct(d) }}</span>{% if not loop.last %} → {% endif %}
       {% endfor %}
@@ -123,18 +123,18 @@
       <table>
         <thead>
           <tr>
-            <th>日期</th>
-            <th>知识点</th>
-            <th>内容</th>
-            <th>正确率</th>
+            <th>{{ t('common.date') }}</th>
+            <th>{{ t('common.module') }}</th>
+            <th>{{ t('common.content') }}</th>
+            <th>{{ t('common.accuracy') }}</th>
           </tr>
         </thead>
         <tbody>
           {% for h in trend.records %}
           <tr>
             <td>{{ h.date }}</td>
-            <td>{{ h.module_name or "—" }}</td>
-            <td>{{ h.content or "—" }}</td>
+            <td>{{ h.module_name or t('common.dash') }}</td>
+            <td>{{ h.content or t('common.dash') }}</td>
             <td>{{ format_accuracy_pct(h.accuracy) }}</td>
           </tr>
           {% endfor %}
@@ -144,7 +144,7 @@
     {% endif %}
 
     {% if s.weak_top_k %}
-    <p class="meta"><strong>弱项 Top-{{ s.weak_top_k|length }}：</strong>
+    <p class="meta"><strong>{{ t('summary.weak_top', k=s.weak_top_k|length) }}</strong>
       {% for w in s.weak_top_k %}{{ w.module_name }}（{{ w.total_freq }}）{% if not loop.last %}、{% endif %}{% endfor %}
     </p>
     {% endif %}
@@ -153,7 +153,7 @@
     <div class="table-wrap">
       <table>
         <thead>
-          <tr><th>知识点</th><th>作业条数</th><th>平均正确率</th></tr>
+          <tr><th>{{ t('common.module') }}</th><th>{{ t('summary.module_hw_count') }}</th><th>{{ t('summary.avg_accuracy') }}</th></tr>
         </thead>
         <tbody>
           {% for m in s.module_accuracy %}
@@ -169,11 +169,11 @@
     {% endif %}
 
     <p class="meta">
-      <strong>关注标签：</strong>
+      <strong>{{ t('summary.attention_tags') }}</strong>
       {% if s.attention_tags %}
-        {% for t in s.attention_tags %}<span class="tag">{{ t }}</span>{% endfor %}
+        {% for tag in s.attention_tags %}<span class="tag">{{ tag }}</span>{% endfor %}
       {% else %}
-        无
+        {{ t('common.none') }}
       {% endif %}
     </p>
     {% if s.strategy_hints %}
@@ -182,70 +182,70 @@
     </ul>
     {% endif %}
 
-    <h3 class="summary-section-title">同年级对比（匿名）</h3>
+    <h3 class="summary-section-title">{{ t('summary.cohort') }}</h3>
     {% if c.cohort_status == 'ok' %}
     <dl class="summary-dl">
       <div>
-        <dt>年级有效人数</dt>
+        <dt>{{ t('summary.cohort_size') }}</dt>
         <dd>{{ c.cohort_size }}</dd>
       </div>
       <div>
-        <dt>年级平均正确率</dt>
+        <dt>{{ t('summary.cohort_avg') }}</dt>
         <dd>
-          {% if c.cohort_avg_accuracy is none %}—
+          {% if c.cohort_avg_accuracy is none %}{{ t('common.dash') }}
           {% else %}{{ format_accuracy_pct(c.cohort_avg_accuracy) }}{% endif %}
         </dd>
       </div>
       <div>
-        <dt>相对均值差</dt>
+        <dt>{{ t('summary.vs_cohort') }}</dt>
         <dd>
-          {% if c.vs_cohort_delta is none %}—
+          {% if c.vs_cohort_delta is none %}{{ t('common.dash') }}
           {% else %}{{ format_accuracy_delta_pct(c.vs_cohort_delta) }}{% endif %}
         </dd>
       </div>
       <div>
-        <dt>分位档</dt>
-        <dd>{{ c.cohort_band or "—" }}</dd>
+        <dt>{{ t('summary.cohort_band') }}</dt>
+        <dd>{{ c.cohort_band or t('common.dash') }}</dd>
       </div>
       {% if c.cohort_attention_ratio is not none %}
       <div>
-        <dt>年级需关注占比</dt>
-        <dd>{{ "%.0f"|format(c.cohort_attention_ratio * 100) }}%（{{ c.cohort_attention_count }} 人）</dd>
+        <dt>{{ t('summary.cohort_attention') }}</dt>
+        <dd>{{ t('summary.cohort_attention_val', pct=("%.0f"|format(c.cohort_attention_ratio * 100)), count=c.cohort_attention_count) }}</dd>
       </div>
       {% endif %}
     </dl>
-    <p class="meta">不展示其他学生姓名或成绩排行。</p>
+    <p class="meta">{{ t('summary.cohort_privacy') }}</p>
     {% else %}
-    <p class="empty">{{ c.cohort_message or "暂不作同年级对比" }}</p>
+    <p class="empty">{{ c.cohort_message or t('summary.cohort_skip') }}</p>
     {% endif %}
 
-    <h3 class="summary-section-title">图表</h3>
+    <h3 class="summary-section-title">{{ t('summary.charts') }}</h3>
     <div class="chart-grid">
       {% if s.accuracy_series %}
       <div class="chart-panel">
-        <h4>正确率折线</h4>
-        <canvas id="chart-line-{{ loop.index0 }}" aria-label="正确率趋势图"></canvas>
+        <h4>{{ t('summary.chart_line') }}</h4>
+        <canvas id="chart-line-{{ loop.index0 }}" aria-label="{{ t('summary.chart_line_aria') }}"></canvas>
       </div>
       {% else %}
-      <p class="empty">暂无作业序列，无法绘制正确率折线。</p>
+      <p class="empty">{{ t('summary.chart_line_empty') }}</p>
       {% endif %}
 
       {% if c.cohort_status == 'ok' and s.average_accuracy is not none and c.cohort_avg_accuracy is not none %}
       <div class="chart-panel">
-        <h4>个人 vs 年级均值</h4>
-        <canvas id="chart-bar-{{ loop.index0 }}" aria-label="年级对照柱状图"></canvas>
+        <h4>{{ t('summary.chart_bar') }}</h4>
+        <canvas id="chart-bar-{{ loop.index0 }}" aria-label="{{ t('summary.chart_bar_aria') }}"></canvas>
       </div>
       {% elif c.cohort_status != 'ok' %}
-      <p class="empty">年级对照图不可用（{{ c.cohort_message or "无年级或样本不足" }}）。</p>
+      <p class="empty">{{ t('summary.chart_bar_empty', reason=c.cohort_message or t('summary.chart_bar_reason')) }}</p>
       {% endif %}
 
       {% if s.defect_count > 0 %}
       <div class="chart-panel">
-        <h4>缺漏进度分布</h4>
-        <canvas id="chart-doughnut-{{ loop.index0 }}" aria-label="缺漏进度环形图"></canvas>
+        <h4>{{ t('summary.chart_doughnut') }}</h4>
+        <canvas id="chart-doughnut-{{ loop.index0 }}" aria-label="{{ t('summary.chart_doughnut_aria') }}"></canvas>
       </div>
       {% else %}
-      <p class="empty">暂无缺漏数据，无法绘制进度分布。</p>
+      <p class="empty">{{ t('summary.chart_doughnut_empty') }}</p>
       {% endif %}
     </div>
   </section>
@@ -254,6 +254,6 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script id="summary-chart-data" type="application/json">{{ summaries_chart|tojson }}</script>
 {% elif searched %}
-  <p class="empty">无总结结果。</p>
+  <p class="empty">{{ t('summary.empty') }}</p>
 {% endif %}
 {% endblock %}

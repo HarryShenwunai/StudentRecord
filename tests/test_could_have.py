@@ -27,7 +27,7 @@ def test_batch_import_students_success_and_duplicate():
     assert fail_count == 1
     assert len(added) == 2
     assert len(data.students) == 2
-    assert any("已存在" in m for m in messages)
+    assert any("已存在" in r.message for r in messages)
 
 
 def test_batch_import_from_file(tmp_path):

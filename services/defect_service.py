@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import List, Optional, Tuple
 
+from i18n.msg import Msg
 from models import (
     PROGRESS_DISPLAY,
     VALID_PROGRESS,
@@ -16,6 +17,10 @@ from services.student_service import find_student_by_id
 from utils import generate_id, is_non_empty, require_non_empty
 
 
+def _progress_options_zh() -> str:
+    return " / ".join(PROGRESS_DISPLAY[p] for p in VALID_PROGRESS)
+
+
 def add_defect(
     data: AppData,
     stu_id: str,
@@ -25,7 +30,7 @@ def add_defect(
     suggestion: str = "",
     progress: str = "Not started",
     record_id: Optional[str] = None,
-) -> Tuple[bool, str, Optional[DefectModule]]:
+) -> Tuple[bool, Msg, Optional[DefectModule]]:
     """
     Add a knowledge-gap record for an existing student.
 
@@ -36,29 +41,28 @@ def add_defect(
     """
     ok, err = require_non_empty(stu_id, "学号")
     if not ok:
-        return False, err, None
+        return False, Msg("svc.stu_id_required"), None
     stu_id = stu_id.strip()
 
     if find_student_by_id(data, stu_id) is None:
-        return False, "学号不存在：{0}".format(stu_id), None
+        return False, Msg("svc.stu_id_missing", {"id": stu_id}), None
 
     ok, err, canonical_name = knowledge_point_service.resolve_module_name(
         data, module_name
     )
     if not ok:
-        return False, err, None
+        return False, Msg("svc.module_required"), None
 
     try:
         frequency = int(freq)
     except (TypeError, ValueError):
-        return False, "错误频次格式无效", None
+        return False, Msg("svc.freq_invalid"), None
     if frequency < 0:
-        return False, "错误频次不能为负数", None
+        return False, Msg("svc.freq_negative"), None
 
     progress_value = normalize_progress(progress if progress is not None else "Not started")
     if progress_value not in VALID_PROGRESS:
-        chinese_opts = " / ".join(PROGRESS_DISPLAY[p] for p in VALID_PROGRESS)
-        return False, "进度必须是：{0}".format(chinese_opts), None
+        return False, Msg("svc.progress_invalid", {"options": _progress_options_zh()}), None
 
     record = DefectModule(
         id=record_id or generate_id("DF"),
@@ -70,7 +74,7 @@ def add_defect(
         progress=progress_value,
     )
     data.defects.append(record)
-    return True, "已记录知识缺漏 {0}".format(record.id), record
+    return True, Msg("svc.defect_added", {"id": record.id}), record
 
 
 def find_defect_by_id(data: AppData, record_id: str) -> Optional[DefectModule]:
@@ -92,7 +96,7 @@ def update_defect(
     freq: int,
     suggestion: str = "",
     progress: str = "Not started",
-) -> Tuple[bool, str, Optional[DefectModule]]:
+) -> Tuple[bool, Msg, Optional[DefectModule]]:
     """
     Update an existing defect record.
 
@@ -101,48 +105,47 @@ def update_defect(
     """
     ok, err = require_non_empty(record_id, "缺漏记录编号")
     if not ok:
-        return False, err, None
+        return False, Msg("svc.defect_id_required"), None
     record = find_defect_by_id(data, record_id.strip())
     if record is None:
-        return False, "缺漏记录不存在：{0}".format(record_id.strip()), None
+        return False, Msg("svc.defect_missing", {"id": record_id.strip()}), None
 
     ok, err, canonical_name = knowledge_point_service.resolve_module_name(
         data, module_name
     )
     if not ok:
-        return False, err, None
+        return False, Msg("svc.module_required"), None
 
     try:
         frequency = int(freq)
     except (TypeError, ValueError):
-        return False, "错误频次格式无效", None
+        return False, Msg("svc.freq_invalid"), None
     if frequency < 0:
-        return False, "错误频次不能为负数", None
+        return False, Msg("svc.freq_negative"), None
 
     progress_value = normalize_progress(progress if progress is not None else "Not started")
     if progress_value not in VALID_PROGRESS:
-        chinese_opts = " / ".join(PROGRESS_DISPLAY[p] for p in VALID_PROGRESS)
-        return False, "进度必须是：{0}".format(chinese_opts), None
+        return False, Msg("svc.progress_invalid", {"options": _progress_options_zh()}), None
 
     record.module_name = canonical_name
     record.reason = (reason or "").strip()
     record.freq = frequency
     record.suggestion = (suggestion or "").strip()
     record.progress = progress_value
-    return True, "已更新知识缺漏 {0}".format(record.id), record
+    return True, Msg("svc.defect_updated", {"id": record.id}), record
 
 
-def delete_defect(data: AppData, record_id: str) -> Tuple[bool, str]:
+def delete_defect(data: AppData, record_id: str) -> Tuple[bool, Msg]:
     """Delete a defect record by id. Returns (success, message)."""
     ok, err = require_non_empty(record_id, "缺漏记录编号")
     if not ok:
-        return False, err
+        return False, Msg("svc.defect_id_required")
     target = record_id.strip()
     before = len(data.defects)
     data.defects = [d for d in data.defects if d.id != target]
     if len(data.defects) == before:
-        return False, "缺漏记录不存在：{0}".format(target)
-    return True, "已删除知识缺漏 {0}".format(target)
+        return False, Msg("svc.defect_missing", {"id": target})
+    return True, Msg("svc.defect_deleted", {"id": target})
 
 
 def list_defects_for_student(data: AppData, stu_id: str) -> List[DefectModule]:

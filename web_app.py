@@ -34,7 +34,6 @@ from flask import (
 from auth.permissions import (
     ALL_PERMISSIONS,
     PERMISSION_GROUPS,
-    PERMISSION_LABELS,
     VALID_ROLES,
     defaults_for_role,
 )
@@ -53,7 +52,7 @@ from db.json_bridge import (
     import_app_data_from_fileobj,
     sync_json_into_backend_if_empty,
 )
-from models import PROGRESS_DISPLAY, VALID_PROGRESS, AppData, normalize_progress, progress_label
+from models import PROGRESS_DISPLAY, VALID_PROGRESS, AppData, normalize_progress
 from services import (
     defect_service,
     export_service,
@@ -67,6 +66,7 @@ from services import (
 from services.photo_grade_service import PhotoGradeResult
 from storage import DEFAULT_DATA_FILE, ensure_data_file, load_data
 from i18n import get_lang, html_lang, make_t, set_lang, translate
+from i18n.msg import Msg, as_text
 from utils import (
     format_accuracy_delta_pct,
     format_accuracy_pct,
@@ -74,6 +74,34 @@ from utils import (
     parse_freq,
     today_str,
 )
+
+PROGRESS_I18N_KEYS = {
+    "Not started": "progress.not_started",
+    "Improving": "progress.improving",
+    "Mastered": "progress.mastered",
+}
+
+PERM_I18N_KEYS = {
+    "students.read": "perm.students.read",
+    "students.write": "perm.students.write",
+    "students.edit": "perm.students.edit",
+    "students.import": "perm.students.import",
+    "homework.write": "perm.homework.write",
+    "defects.write": "perm.defects.write",
+    "knowledge.write": "perm.knowledge.write",
+    "history.read": "perm.history.read",
+    "summary.read": "perm.summary.read",
+    "summary.export": "perm.summary.export",
+    "users.manage": "perm.users.manage",
+    "data.sync": "perm.data.sync",
+}
+
+PERM_GROUP_I18N_KEYS = {
+    "学生": "users.group.students",
+    "作业与缺漏": "users.group.records",
+    "查询与统计": "users.group.query",
+    "系统": "users.group.system",
+}
 
 
 def _setup_console_encoding() -> None:
@@ -231,6 +259,19 @@ def create_app(
     def flash_t(key: str, category: str = "message", **kwargs: Any) -> None:
         flash(t(key, **kwargs), category)
 
+    def flash_msg(message: Any, category: str = "message") -> None:
+        """Flash a service ``Msg`` (active lang) or plain string."""
+        flash(as_text(message) if isinstance(message, (Msg, str)) else str(message), category)
+
+    def progress_label_i18n(value: str) -> str:
+        key = PROGRESS_I18N_KEYS.get(value)
+        if key:
+            return t(key)
+        return t("progress.not_started") if not value else value
+
+    def progress_options_i18n() -> str:
+        return " / ".join(t(PROGRESS_I18N_KEYS[p]) for p in VALID_PROGRESS)
+
     @app.context_processor
     def inject_globals() -> Dict[str, Any]:
         user = getattr(g, "current_user", None)
@@ -254,8 +295,9 @@ def create_app(
             "parent": t("role.parent"),
         }
         return {
-            "progress_label": progress_label,
+            "progress_label": progress_label_i18n,
             "PROGRESS_DISPLAY": PROGRESS_DISPLAY,
+            "PROGRESS_I18N_KEYS": PROGRESS_I18N_KEYS,
             "VALID_PROGRESS": VALID_PROGRESS,
             "today": today_str(),
             "current_user": user,
@@ -303,7 +345,7 @@ def create_app(
                 if backend_obj is not None:
                     ok, msg = dual_write(backend_obj, data, json_path)
                     if not ok:
-                        flash(msg, "error")
+                        flash_msg(msg, "error")
                 else:
                     from storage import save_data
 
@@ -498,12 +540,12 @@ def create_app(
                 session.clear()
                 session["user_id"] = user.id
                 session["username"] = user.username
-                flash(msg, "ok")
+                flash_msg(msg, "ok")
                 nxt = (request.args.get("next") or request.form.get("next") or "").strip()
                 if nxt.startswith("/") and not nxt.startswith("//"):
                     return redirect(nxt)
                 return redirect(url_for("index"))
-            flash(msg, "error")
+            flash_msg(msg, "error")
         return render_template("login.html")
 
     @app.route("/register", methods=["GET", "POST"])
@@ -540,9 +582,9 @@ def create_app(
                 session.clear()
                 session["user_id"] = user.id
                 session["username"] = user.username
-                flash(msg, "ok")
+                flash_msg(msg, "ok")
                 return redirect(url_for("index"))
-            flash(msg, "error")
+            flash_msg(msg, "error")
         return render_template("register.html", form_values=form_values)
 
     @app.route("/logout", methods=["POST", "GET"])
@@ -566,7 +608,7 @@ def create_app(
             ok, msg = svc.change_own_password(
                 user, current_pw, new_pw, confirm_password=confirm
             )
-            flash(msg, "ok" if ok else "error")
+            flash_msg(msg, "ok" if ok else "error")
             if ok:
                 # Refresh session user hash is not stored; re-fetch for greetings.
                 refreshed = svc.backend.get_user_by_id(user.id)
@@ -667,9 +709,9 @@ def create_app(
                 )
                 if ok:
                     autosave()
-                    flash(msg, "ok")
+                    flash_msg(msg, "ok")
                     return redirect(url_for("students"))
-                flash(msg, "error")
+                flash_msg(msg, "error")
             elif action == "edit":
                 user = current_user()
                 if not (
@@ -712,9 +754,9 @@ def create_app(
                 )
                 if ok:
                     autosave()
-                    flash(msg, "ok")
+                    flash_msg(msg, "ok")
                     return redirect(url_for("students"))
-                flash(msg, "error")
+                flash_msg(msg, "error")
             elif action == "delete":
                 user = current_user()
                 if not (
@@ -737,9 +779,9 @@ def create_app(
                 if ok:
                     svc.unlink_student(stu_id)
                     autosave()
-                    flash(msg, "ok")
+                    flash_msg(msg, "ok")
                     return redirect(url_for("students"))
-                flash(msg, "error")
+                flash_msg(msg, "error")
 
         keyword = (request.values.get("q") or "").strip()
         if keyword:
@@ -837,9 +879,9 @@ def create_app(
             if ok:
                 session.pop("photo_grade_draft", None)
                 autosave()
-                flash(msg, "ok")
+                flash_msg(msg, "ok")
                 return redirect(url_for("homework"))
-            flash(msg, "error")
+            flash_msg(msg, "error")
         else:
             draft = session.pop("photo_grade_draft", None)
             if isinstance(draft, dict):
@@ -915,9 +957,9 @@ def create_app(
             )
             if ok:
                 autosave()
-                flash(msg, "ok")
+                flash_msg(msg, "ok")
                 return redirect(url_for("homework"))
-            flash(msg, "error")
+            flash_msg(msg, "error")
 
         all_kps = knowledge_point_service.list_knowledge_points(data)
         kp_paths = {
@@ -942,7 +984,7 @@ def create_app(
         ok, msg = homework_service.delete_homework(data, record_id)
         if ok:
             autosave()
-        flash(msg, "ok" if ok else "error")
+        flash_msg(msg, "ok" if ok else "error")
         nxt = (request.form.get("next") or "").strip()
         if nxt.startswith("/") and not nxt.startswith("//"):
             return redirect(nxt)
@@ -1109,7 +1151,7 @@ def create_app(
                 request.form.get("api_model") or "",
                 request.form.get("api_key") or "",
             )
-            flash(msg, "ok" if ok else "error")
+            flash_msg(msg, "ok" if ok else "error")
             if ok:
                 return redirect(url_for("photo_grade_settings"))
 
@@ -1156,11 +1198,11 @@ def create_app(
                 )
                 if ok:
                     autosave()
-                    flash(msg, "ok")
+                    flash_msg(msg, "ok")
                     return redirect(
                         url_for("knowledge_points", kp_q=kp_keyword or None)
                     )
-                flash(msg, "error")
+                flash_msg(msg, "error")
             elif action == "edit_knowledge_point":
                 kp_id = (request.form.get("kp_id") or "").strip()
                 kp_form = {
@@ -1181,21 +1223,21 @@ def create_app(
                 )
                 if ok:
                     autosave()
-                    flash(msg, "ok")
+                    flash_msg(msg, "ok")
                     return redirect(
                         url_for("knowledge_points", kp_q=kp_keyword or None)
                     )
-                flash(msg, "error")
+                flash_msg(msg, "error")
             elif action == "delete_knowledge_point":
                 kp_id = (request.form.get("kp_id") or "").strip()
                 ok, msg = knowledge_point_service.delete_knowledge_point(data, kp_id)
                 if ok:
                     autosave()
-                    flash(msg, "ok")
+                    flash_msg(msg, "ok")
                     return redirect(
                         url_for("knowledge_points", kp_q=kp_keyword or None)
                     )
-                flash(msg, "error")
+                flash_msg(msg, "error")
             else:
                 flash_t("flash.forbidden", "error")
 
@@ -1227,6 +1269,15 @@ def create_app(
 
     @app.route("/defects", methods=["GET", "POST"])
     def defects():
+        # Legacy deep-link: catalog edit lived under /defects?edit_kp=…
+        if request.method == "GET":
+            edit_kp = (request.args.get("edit_kp") or "").strip()
+            if edit_kp:
+                return redirect(
+                    url_for("knowledge_points", **request.args.to_dict(flat=True)),
+                    code=302,
+                )
+
         data = get_data()
         form_values: Dict[str, str] = {
             "stu_id": "",
@@ -1262,10 +1313,11 @@ def create_app(
             else:
                 progress = normalize_progress(prog_raw) if prog_raw else "Not started"
                 if progress not in VALID_PROGRESS:
-                    chinese_opts = " / ".join(
-                        PROGRESS_DISPLAY[p] for p in VALID_PROGRESS
+                    flash_t(
+                        "flash.progress_invalid",
+                        "error",
+                        options=progress_options_i18n(),
                     )
-                    flash_t("flash.progress_invalid", "error", options=chinese_opts)
                 else:
                     ok, msg, _ = defect_service.add_defect(
                         data,
@@ -1278,9 +1330,9 @@ def create_app(
                     )
                     if ok:
                         autosave()
-                        flash(msg, "ok")
+                        flash_msg(msg, "ok")
                         return redirect(url_for("defects"))
-                    flash(msg, "error")
+                    flash_msg(msg, "error")
 
         all_kps = knowledge_point_service.list_knowledge_points(data)
         kp_paths = {
@@ -1293,7 +1345,6 @@ def create_app(
             knowledge_points=all_kps,
             kp_paths=kp_paths,
             form_values=form_values,
-            can_defect=True,
             recent_defects=recent,
         )
 
@@ -1337,10 +1388,11 @@ def create_app(
             else:
                 progress = normalize_progress(prog_raw) if prog_raw else "Not started"
                 if progress not in VALID_PROGRESS:
-                    chinese_opts = " / ".join(
-                        PROGRESS_DISPLAY[p] for p in VALID_PROGRESS
+                    flash_t(
+                        "flash.progress_invalid",
+                        "error",
+                        options=progress_options_i18n(),
                     )
-                    flash_t("flash.progress_invalid", "error", options=chinese_opts)
                 else:
                     ok, msg, _ = defect_service.update_defect(
                         data,
@@ -1353,9 +1405,9 @@ def create_app(
                     )
                     if ok:
                         autosave()
-                        flash(msg, "ok")
+                        flash_msg(msg, "ok")
                         return redirect(url_for("defects"))
-                    flash(msg, "error")
+                    flash_msg(msg, "error")
 
         all_kps = knowledge_point_service.list_knowledge_points(data)
         kp_paths = {
@@ -1380,7 +1432,7 @@ def create_app(
         ok, msg = defect_service.delete_defect(data, record_id)
         if ok:
             autosave()
-        flash(msg, "ok" if ok else "error")
+        flash_msg(msg, "ok" if ok else "error")
         nxt = (request.form.get("next") or "").strip()
         if nxt.startswith("/") and not nxt.startswith("//"):
             return redirect(nxt)
@@ -1571,19 +1623,16 @@ def create_app(
             ok_count, fail_count, messages, _ = student_service.batch_import_students(
                 data, import_text, created_by=current_user().id
             )
-            for m in messages[:20]:
-                flash(m, "ok" if "已新增" in m or "跳过" in m else "error")
-            if len(messages) > 20:
-                flash(
-                    "……另有 {0} 条详细信息未全部显示".format(len(messages) - 20),
-                    "error",
+            for item in messages[:20]:
+                flash_msg(
+                    item.message,
+                    "ok" if item.kind in ("ok", "skip") else "error",
                 )
+            if len(messages) > 20:
+                flash_t("flash.import_more", "error", count=len(messages) - 20)
             if ok_count:
                 autosave()
-                flash(
-                    "成功导入 {0} 人（失败/无效 {1} 条）".format(ok_count, fail_count),
-                    "ok",
-                )
+                flash_t("flash.import_ok", "ok", ok=ok_count, fail=fail_count)
                 return redirect(url_for("students"))
             flash_t("flash.import_none", "error", count=fail_count)
 
@@ -1648,7 +1697,7 @@ def create_app(
                 linked_student_ids=links,
                 confirm_password=confirm,
             )
-            flash(msg, "ok" if ok else "error")
+            flash_msg(msg, "ok" if ok else "error")
             if ok:
                 return redirect(url_for("users"))
 
@@ -1662,8 +1711,14 @@ def create_app(
                 "teacher": t("role.teacher"),
                 "parent": t("role.parent"),
             },
-            permission_groups=PERMISSION_GROUPS,
-            permission_labels=PERMISSION_LABELS,
+            permission_groups=[
+                (t(PERM_GROUP_I18N_KEYS.get(name, name)), codes)
+                for name, codes in PERMISSION_GROUPS
+            ],
+            permission_labels={
+                code: t(PERM_I18N_KEYS.get(code, code))
+                for code in ALL_PERMISSIONS
+            },
             all_permissions=ALL_PERMISSIONS,
             defaults_for_role=defaults_for_role,
             form_role="teacher",
@@ -1705,7 +1760,7 @@ def create_app(
             action = (request.form.get("action") or "save").strip()
             if action == "delete":
                 ok, msg = svc.delete_user_account(actor, user_id)
-                flash(msg, "ok" if ok else "error")
+                flash_msg(msg, "ok" if ok else "error")
                 if ok:
                     return redirect(url_for("users"))
                 target = svc.backend.get_user_by_id(user_id) or target
@@ -1727,7 +1782,7 @@ def create_app(
                     new_password=new_password or None,
                     confirm_password=confirm if new_password else None,
                 )
-                flash(msg, "ok" if ok else "error")
+                flash_msg(msg, "ok" if ok else "error")
                 if ok:
                     return redirect(url_for("users"))
                 target = svc.backend.get_user_by_id(user_id) or target
@@ -1743,8 +1798,14 @@ def create_app(
                 "teacher": t("role.teacher"),
                 "parent": t("role.parent"),
             },
-            permission_groups=PERMISSION_GROUPS,
-            permission_labels=PERMISSION_LABELS,
+            permission_groups=[
+                (t(PERM_GROUP_I18N_KEYS.get(name, name)), codes)
+                for name, codes in PERMISSION_GROUPS
+            ],
+            permission_labels={
+                code: t(PERM_I18N_KEYS.get(code, code))
+                for code in ALL_PERMISSIONS
+            },
             lock_manage=lock_manage,
             is_self=target.id == actor.id,
         )
@@ -1791,7 +1852,7 @@ def create_app(
             ok, msg, data = import_app_data_from_fileobj(backend_obj, BytesIO(raw))
             if ok:
                 app.config["APP_DATA"] = data
-            flash(msg, "ok" if ok else "error")
+            flash_msg(msg, "ok" if ok else "error")
             return redirect(url_for("data_sync"))
 
         data = get_data()
@@ -1815,7 +1876,7 @@ def create_app(
 
         ok, msg, raw = export_app_data_to_bytes(backend_obj)
         if not ok:
-            flash(msg, "error")
+            flash_msg(msg, "error")
             return redirect(url_for("data_sync"))
 
         download_name = "homework_backup_{0}.json".format(

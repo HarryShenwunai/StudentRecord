@@ -66,7 +66,7 @@
       </label>
       <div class="form-actions span-2">
         <button type="submit" class="btn btn-primary" data-loading-text="{{ t('common.saving') }}">
-          {{ t('defects.save_kp') if editing_kp else t('knowledge.create') }}
+          {{ t('knowledge.save') if editing_kp else t('knowledge.create') }}
         </button>
       </div>
     </form>
@@ -78,7 +78,7 @@
         <p class="page-eyebrow">{{ t('knowledge.hierarchy') }}</p>
         <h2>{{ t('knowledge.catalog') }}</h2>
       </div>
-      <p class="hint">{{ t('defects.catalog_hint') }}</p>
+      <p class="hint">{{ t('knowledge.catalog_hint') }}</p>
     </div>
 
     {% if filtered_knowledge_points %}
@@ -105,7 +105,7 @@
             <td>{{ kp.create_time or "—" }}</td>
             <td class="row-actions">
               <a class="btn btn-sm" href="{{ url_for('knowledge_points', kp_q=kp_keyword or none, edit_kp=kp.id) }}">{{ t('common.edit') }}</a>
-              <form method="post" class="inline-form" onsubmit="return confirm('{{ t('defects.confirm_delete_kp', name=kp.name) }}');">
+              <form method="post" class="inline-form" onsubmit="return confirm('{{ t('knowledge.confirm_delete', name=kp.name) }}');">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="delete_knowledge_point">
                 <input type="hidden" name="kp_id" value="{{ kp.id }}">

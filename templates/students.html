@@ -13,38 +13,38 @@
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="add">
     <label>
-      <span>学号 <em>*</em></span>
-      <input type="text" name="stu_id" required placeholder="如 S001" value="{{ form_values.get('stu_id', '') }}">
+      <span>{{ t('common.stu_id') }} <em>*</em></span>
+      <input type="text" name="stu_id" required placeholder="{{ t('students.stu_id_ph') }}" value="{{ form_values.get('stu_id', '') }}">
     </label>
     <label>
-      <span>姓名 <em>*</em></span>
-      <input type="text" name="name" required placeholder="学生姓名" value="{{ form_values.get('name', '') }}">
+      <span>{{ t('common.name') }} <em>*</em></span>
+      <input type="text" name="name" required placeholder="{{ t('students.name_ph') }}" value="{{ form_values.get('name', '') }}">
     </label>
     <label>
-      <span>年级</span>
+      <span>{{ t('common.grade') }}</span>
       <select name="grade">
-        <option value="">未设置</option>
+        <option value="">{{ t('common.unset') }}</option>
         {% for g in grade_options %}
         <option value="{{ g }}" {% if form_values.get('grade', '') == g %}selected{% endif %}>{{ g }}</option>
         {% endfor %}
       </select>
     </label>
     <label>
-      <span>生日</span>
+      <span>{{ t('common.birth') }}</span>
       <input type="date" name="birth_date" value="{{ form_values.get('birth_date', '') }}">
     </label>
     <label>
-      <span>性别</span>
+      <span>{{ t('common.gender') }}</span>
       <select name="gender">
-        <option value="">未填</option>
+        <option value="">{{ t('common.blank') }}</option>
         {% for gen in gender_options %}
         <option value="{{ gen }}" {% if form_values.get('gender', '') == gen %}selected{% endif %}>{{ gen }}</option>
         {% endfor %}
       </select>
     </label>
     <label class="span-2">
-      <span>备注</span>
-      <input type="text" name="comment" placeholder="可空" value="{{ form_values.get('comment', '') }}">
+      <span>{{ t('common.comment') }}</span>
+      <input type="text" name="comment" placeholder="{{ t('common.optional_empty') }}" value="{{ form_values.get('comment', '') }}">
     </label>
     <div class="form-actions span-2">
       <button type="submit" class="btn btn-primary" data-loading-text="{{ t('common.saving') }}">{{ t('students.add_btn') }}</button>
@@ -61,42 +61,42 @@
     <input type="hidden" name="action" value="edit">
     <input type="hidden" name="stu_id" value="{{ edit_values.stu_id }}">
     <label>
-      <span>学号</span>
+      <span>{{ t('common.stu_id') }}</span>
       <input type="text" value="{{ edit_values.stu_id }}" disabled>
     </label>
     <label>
-      <span>姓名 <em>*</em></span>
+      <span>{{ t('common.name') }} <em>*</em></span>
       <input type="text" name="name" required value="{{ edit_values.get('name', '') }}">
     </label>
     <label>
-      <span>年级</span>
+      <span>{{ t('common.grade') }}</span>
       <select name="grade">
-        <option value="">未设置</option>
+        <option value="">{{ t('common.unset') }}</option>
         {% for g in grade_options %}
         <option value="{{ g }}" {% if edit_values.get('grade', '') == g %}selected{% endif %}>{{ g }}</option>
         {% endfor %}
       </select>
     </label>
     <label>
-      <span>生日</span>
+      <span>{{ t('common.birth') }}</span>
       <input type="date" name="birth_date" value="{{ edit_values.get('birth_date', '') }}">
     </label>
     <label>
-      <span>性别</span>
+      <span>{{ t('common.gender') }}</span>
       <select name="gender">
-        <option value="">未填</option>
+        <option value="">{{ t('common.blank') }}</option>
         {% for gen in gender_options %}
         <option value="{{ gen }}" {% if edit_values.get('gender', '') == gen %}selected{% endif %}>{{ gen }}</option>
         {% endfor %}
       </select>
     </label>
     <label class="span-2">
-      <span>备注</span>
-      <input type="text" name="comment" placeholder="可空" value="{{ edit_values.get('comment', '') }}">
+      <span>{{ t('common.comment') }}</span>
+      <input type="text" name="comment" placeholder="{{ t('common.optional_empty') }}" value="{{ edit_values.get('comment', '') }}">
     </label>
     <div class="form-actions span-2">
       <button type="submit" class="btn btn-primary" data-loading-text="{{ t('common.saving') }}">{{ t('students.save_edit') }}</button>
-      <a class="btn" href="{{ url_for('students', q=keyword or none) }}">取消</a>
+      <a class="btn" href="{{ url_for('students', q=keyword or none) }}">{{ t('common.cancel') }}</a>
     </div>
   </form>
 </section>
@@ -106,8 +106,8 @@
   <h2>{{ t('students.list_heading') }}</h2>
   <form method="get" class="form-inline">
     <label>
-      <span>姓名关键字</span>
-      <input type="text" name="q" value="{{ keyword }}" placeholder="留空 = 列出全部">
+      <span>{{ t('students.keyword') }}</span>
+      <input type="text" name="q" value="{{ keyword }}" placeholder="{{ t('students.keyword_ph') }}">
     </label>
     <button type="submit" class="btn">{{ t('common.query') }}</button>
   </form>
@@ -117,14 +117,14 @@
     <table>
       <thead>
         <tr>
-          <th>学号</th>
-          <th>姓名</th>
-          <th>年级</th>
-          <th>年龄</th>
-          <th>性别</th>
-          <th>创建时间</th>
-          <th>备注</th>
-          {% if can_edit %}<th>操作</th>{% endif %}
+          <th>{{ t('common.stu_id') }}</th>
+          <th>{{ t('common.name') }}</th>
+          <th>{{ t('common.grade') }}</th>
+          <th>{{ t('students.age') }}</th>
+          <th>{{ t('common.gender') }}</th>
+          <th>{{ t('students.created_at') }}</th>
+          <th>{{ t('common.comment') }}</th>
+          {% if can_edit %}<th>{{ t('common.actions') }}</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -132,26 +132,26 @@
         <tr>
           <td>{{ s.id }}</td>
           <td>{{ s.name }}</td>
-          <td>{{ s.grade or "未设置" }}</td>
+          <td>{{ s.grade or t('common.unset') }}</td>
           <td>
             {% set age = age_from_birth_date(s.birth_date) %}
-            {% if age is not none %}{{ age }}{% else %}—{% endif %}
+            {% if age is not none %}{{ age }}{% else %}{{ t('common.dash') }}{% endif %}
           </td>
-          <td>{{ s.gender or "未填" }}</td>
+          <td>{{ s.gender or t('common.blank') }}</td>
           <td>{{ s.create_time }}</td>
-          <td>{{ s.comment or "无" }}</td>
+          <td>{{ s.comment or t('common.none') }}</td>
           {% if can_edit %}
           <td class="row-actions">
             {% if s.id in editable_ids %}
-            <a class="btn btn-sm" href="{{ url_for('students', q=keyword or none, edit=s.id) }}">编辑</a>
-            <form method="post" class="inline-form" onsubmit="return confirm('确认删除学生 {{ s.name }}？将同时删除其作业与缺漏记录。');">
+            <a class="btn btn-sm" href="{{ url_for('students', q=keyword or none, edit=s.id) }}">{{ t('common.edit') }}</a>
+            <form method="post" class="inline-form" onsubmit="return confirm({{ t('students.confirm_delete', name=s.name)|tojson }});">
               <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="action" value="delete">
               <input type="hidden" name="stu_id" value="{{ s.id }}">
               <button type="submit" class="btn btn-sm btn-danger">{{ t('common.delete') }}</button>
             </form>
             {% else %}
-            <span class="meta">只读</span>
+            <span class="meta">{{ t('students.readonly') }}</span>
             {% endif %}
           </td>
           {% endif %}
@@ -160,9 +160,9 @@
       </tbody>
     </table>
   </div>
-  <p class="meta">共 {{ students|length }} 人{% if keyword %}（关键字：{{ keyword }}）{% endif %}。年级/生日/性别仅创建者或管理员可改。</p>
+  <p class="meta">{{ t('students.count_meta', count=students|length) }}{% if keyword %}{{ t('students.count_keyword', keyword=keyword) }}{% endif %}{{ t('students.count_owner_hint') }}</p>
   {% else %}
-  <p class="empty" data-empty-breath>{% if keyword %}未找到匹配学生。{% else %}当前没有学生记录。{% endif %}</p>
+  <p class="empty" data-empty-breath>{% if keyword %}{{ t('students.empty_keyword') }}{% else %}{{ t('students.empty') }}{% endif %}</p>
   {% endif %}
 </section>
 {% endblock %}

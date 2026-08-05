@@ -140,6 +140,62 @@ CLI **不登录**，直接读写本机路径上的 JSON。菜单 **11** 可在�
 
 流程：识别结果页点「填入记作业」（分张或汇总）→ 会话一次性草稿 `photo_grade_draft` → 记作业页回显并提示「来自拍照判卷，请核对后保存」→ 选学号/知识点后保存。预览页数字可由教师修正后再填入，属于人工核对路径。
 
+## 错题本（Wrong Notebook）
+
+异步错题本：浏览器压缩图片后直传 Cloudflare R2，PostgreSQL 行级队列 + 独立 Worker 做视觉识别，页面保留原图与可编辑 Markdown 双源。
+
+### 功能开关
+
+| 变量 | 说明 |
+|------|------|
+| `WRONG_NOTEBOOK_ENABLED` | 设为 `1`/`true` 才启用路由与导航入口；关闭时 `/wrong-notebook*` 返回 404，且首页/导航不显示入口 |
+
+### 对象存储（Cloudflare R2）
+
+| 变量 | 说明 |
+|------|------|
+| `R2_ENDPOINT_URL` | S3 兼容 endpoint（含账户 ID） |
+| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | API Token 密钥 |
+| `R2_BUCKET` | 私有桶名 |
+| `R2_REGION` | 可选，默认 `auto` |
+
+**CORS（桶必须允许浏览器直传 PUT）：** 在 R2 桶 CORS 中允许站点 Origin，方法含 `PUT`/`HEAD`/`GET`，暴露 `ETag`，允许请求头 `Content-Type`、`If-None-Match`。本地开发 Origin 形如 `http://127.0.0.1:5000`。
+
+图片正文不经过 Flask；服务端仅做预签名、HEAD + 32 字节魔数校验。
+
+### 识别模型
+
+复用拍照判卷设置（`app_settings` / `PHOTO_GRADE_API_*`）。Worker 以短时预签名 URL 调用 vision 模型（URL 模式，不走 base64）。
+
+### 存量权限迁移
+
+角色默认值包含 `wrong_notebook.read` / `wrong_notebook.write`（家长仅 read）。**已有账号不会因改默认值自动获得新权限**。PostgreSQL 启动 `ensure_schema()` 会一次性、可审计地为现有 `admin`/`teacher`/`parent` 补齐 `wrong_notebook.read`，并为 `admin`/`teacher` 补齐 `wrong_notebook.write`（`INSERT … ON CONFLICT DO NOTHING`，日志 `wrong_notebook.perm_migration`）。也可调用 `backend.migrate_wrong_notebook_permissions()`。
+
+### 独立 Worker 服务（Railway）
+
+`Procfile` 含 `worker:` 条目，但 **Railway 的 Web `startCommand`（`railway.toml`）不会启动 Procfile 的 worker**。必须另建一个服务：
+
+1. 新建 Railway Service，与 Web **共享同一** PostgreSQL（`DATABASE_URL`）与 R2 / 功能开关 / 拍照判卷 API 环境变量。
+2. 启动命令（仓库根为 Root Directory 时）：
+   ```bash
+   sh -c "cd student_homework_system && python -m services.wrong_notebook_worker"
+   ```
+   若 Root Directory 已是 `student_homework_system`：
+   ```bash
+   python -m services.wrong_notebook_worker
+   ```
+3. Worker 无 HTTP 端口；负责认领队列、AI、租约恢复与对象清理。
+
+本地调试：
+
+```powershell
+cd student_homework_system
+$env:DATABASE_URL = "postgresql://..."
+$env:WRONG_NOTEBOOK_ENABLED = "1"
+# …R2 与 PHOTO_GRADE_* …
+python -m services.wrong_notebook_worker
+```
+
 ## 数据说明
 
 - JSON 键：`students` / `homeworks` / `defects` / `knowledge_points`（不含账号、不含 `app_settings`）

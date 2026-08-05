@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}{{ t('wn.detail_title') }} · {{ t('brand.short') }}{% endblock %}
+{% block body_class %}wrong-notebook-body{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='wrong_notebook.css') }}?v={{ static_version }}">
+{% endblock %}
+{% block content %}
+<article class="wrong-notebook-detail">
+  <header class="page-head wn-detail-head">
+    <p class="wn-back"><a href="{{ url_for('wrong_notebook') }}">{{ t('wn.back_list') }}</a></p>
+    <h1>{{ t('wn.detail_heading') }}</h1>
+    <ul class="wn-meta" aria-label="{{ t('wn.meta_aria') }}">
+      <li><strong>{{ entry.student_name or entry.stu_id }}</strong></li>
+      <li>
+        <span class="wn-status" data-status="{{ entry.ai_status }}">
+          {% if entry.ai_status == 'waiting_upload' %}{{ t('wn.status_uploading') }}
+          {% elif entry.ai_status == 'pending' %}{{ t('wn.status_pending') }}
+          {% elif entry.ai_status == 'processing' %}{{ t('wn.status_processing') }}
+          {% elif entry.ai_status == 'done' %}{{ t('wn.status_done') }}
+          {% elif entry.ai_status == 'failed' %}{{ t('wn.status_failed') }}
+          {% elif entry.ai_status == 'cancelled' %}{{ t('wn.status_deleting') }}
+          {% else %}{{ entry.ai_status }}{% endif %}
+        </span>
+      </li>
+      {% if entry.error %}<li class="wn-row-error">{{ entry.error }}</li>{% endif %}
+    </ul>
+    {% if conflict %}
+    <p class="flash flash-info" role="alert">{{ flash_message or t('wn.version_conflict') }}</p>
+    {% endif %}
+    {% if entry.has_unapplied_ai %}
+    <p class="flash flash-info" role="status">{{ t('wn.unapplied_ai_notice') }}</p>
+    {% endif %}
+  </header>
+
+  <div class="wn-mobile-tabs" role="tablist" aria-label="{{ t('wn.mobile_tabs_aria') }}" data-wn-tabs="mobile">
+    <button type="button" class="wn-tab is-active" role="tab" aria-selected="true" tabindex="0" data-wn-tab="image">{{ t('wn.tab_image') }}</button>
+    <button type="button" class="wn-tab" role="tab" aria-selected="false" tabindex="-1" data-wn-tab="content">{{ t('wn.tab_content') }}</button>
+    {% if can_write %}
+    <button type="button" class="wn-tab" role="tab" aria-selected="false" tabindex="-1" data-wn-tab="edit">{{ t('wn.tab_edit') }}</button>
+    {% endif %}
+  </div>
+
+  <div class="wn-proof" data-wn-proof data-mobile-view="image">
+    <section class="wn-proof-image" data-wn-panel="image">
+      <figure class="wn-figure">
+        {% if entry.upload_status == 'ready' %}
+        <img
+          class="wn-archive-img"
+          src="{{ url_for('wrong_notebook_image', entry_id=entry.id) }}"
+          alt="{{ t('wn.image_alt') }}"
+          decoding="async"
+        >
+        <figcaption>{{ t('wn.image_caption') }}</figcaption>
+        {% else %}
+        <p class="hint">{{ t('wn.image_unavailable') }}</p>
+        {% endif %}
+      </figure>
+    </section>
+
+    <div class="wn-proof-rule" aria-hidden="true"></div>
+
+    <section class="wn-proof-body">
+      <div class="wn-desktop-tabs" role="tablist" aria-label="{{ t('wn.content_tabs_aria') }}" data-wn-tabs="desktop">
+        <button type="button" class="wn-tab is-active" role="tab" aria-selected="true" tabindex="0" data-wn-tab="render">{{ t('wn.tab_render') }}</button>
+        {% if can_write %}
+        <button type="button" class="wn-tab" role="tab" aria-selected="false" tabindex="-1" data-wn-tab="edit">{{ t('wn.tab_edit_md') }}</button>
+        {% endif %}
+        {% if entry.has_unapplied_ai %}
+        <button type="button" class="wn-tab" role="tab" aria-selected="false" tabindex="-1" data-wn-tab="ai">{{ t('wn.tab_new_ai') }}</button>
+        {% endif %}
+      </div>
+
+      <div class="wn-tab-panel is-active" data-wn-panel="render" role="tabpanel">
+        {% if entry.markdown_html %}
+        <div class="wn-markdown">{{ entry.markdown_html|safe }}</div>
+        {% elif entry.markdown %}
+        <pre class="wn-markdown-fallback">{{ entry.markdown }}</pre>
+        {% else %}
+        <p class="hint">{{ t('wn.empty_markdown') }}</p>
+        {% endif %}
+        <dl class="wn-tech-meta">
+          <div>
+            <dt>{{ t('wn.meta_updated') }}</dt>
+            <dd class="wn-mono">{% if entry.updated_at %}{{ entry.updated_at.strftime('%Y-%m-%d %H:%M') }}{% else %}—{% endif %}</dd>
+          </div>
+          <div>
+            <dt>{{ t('wn.meta_model') }}</dt>
+            <dd class="wn-mono">{{ entry.ai_model or '—' }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('wn.meta_prompt') }}</dt>
+            <dd class="wn-mono">{{ entry.prompt_version or '—' }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('wn.meta_version') }}</dt>
+            <dd class="wn-mono">{{ entry.version }}</dd>
+          </div>
+        </dl>
+      </div>
+
+      {% if can_write %}
+      <div class="wn-tab-panel" data-wn-panel="edit" role="tabpanel" hidden>
+        <form
+          class="wn-edit-form"
+          method="post"
+          action="{{ url_for('wrong_notebook_edit', entry_id=entry.id) }}"
+          data-wn-edit-form
+        >
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="version" value="{{ entry.version }}">
+          <label>
+            <span>{{ t('wn.edit_label') }}</span>
+            <textarea
+              name="markdown"
+              maxlength="50000"
+              rows="18"
+              data-wn-markdown
+            >{{ entry.markdown }}</textarea>
+          </label>
+          <p class="wn-char-count"><span data-wn-char-value>0</span> / 50000</p>
+          <div class="wn-actions-row">
+            <button type="submit" class="btn btn-primary" data-loading-text="{{ t('common.saving') }}">{{ t('wn.save_edit') }}</button>
+          </div>
+        </form>
+      </div>
+      {% endif %}
+
+      {% if entry.has_unapplied_ai %}
+      <div class="wn-tab-panel" data-wn-panel="ai" role="tabpanel" hidden>
+        <div class="wn-markdown">{{ entry.ai_markdown_html|safe }}</div>
+        {% if can_write %}
+        <form
+          method="post"
+          action="{{ url_for('wrong_notebook_apply_ai', entry_id=entry.id) }}"
+          onsubmit="return confirm({{ t('wn.confirm_apply_ai')|tojson }});"
+        >
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="version" value="{{ entry.version }}">
+          <button type="submit" class="btn btn-primary">{{ t('wn.apply_ai') }}</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  {% if can_write %}
+  <section class="panel wn-actions" aria-label="{{ t('wn.actions_aria') }}">
+    <div class="wn-actions-row">
+      {% if entry.ai_status in ('failed', 'done') and entry.upload_status == 'ready' %}
+      <form method="post" action="{{ url_for('wrong_notebook_retry', entry_id=entry.id) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn" data-loading-text="{{ t('wn.retrying') }}">{{ t('wn.retry') }}</button>
+      </form>
+      {% endif %}
+      <form
+        method="post"
+        action="{{ url_for('wrong_notebook_delete', entry_id=entry.id) }}"
+        onsubmit="return confirm({{ t('wn.confirm_delete')|tojson }});"
+      >
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-danger" data-loading-text="{{ t('wn.deleting') }}">{{ t('common.delete') }}</button>
+      </form>
+    </div>
+    <p class="hint">{{ t('wn.delete_hint') }}</p>
+  </section>
+  {% endif %}
+</article>
+
+<script type="application/json" id="wn-detail-config">{{ {
+  "entryId": entry.id,
+  "unsavedPrompt": t('wn.js.unsaved')
+}|tojson }}</script>
+{% endblock %}
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='wrong_notebook.js') }}?v={{ static_version }}"></script>
+{% endblock %}

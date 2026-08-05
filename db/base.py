@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Protocol, Sequence
 
-from models import AppData
+from models import AppData, WrongNotebookEntry
 
 
 @dataclass
@@ -36,7 +36,7 @@ class UserRecord:
 
 
 class StoreBackend(Protocol):
-    """Persistence for AppData + auth tables."""
+    """Persistence for AppData + auth tables + wrong-notebook rows."""
 
     def ensure_schema(self) -> None: ...
 
@@ -90,3 +90,131 @@ class StoreBackend(Protocol):
     def set_setting(self, key: str, value: str) -> None: ...
 
     def close(self) -> None: ...
+
+    # --- Wrong notebook (row-level; not part of AppData) ---
+
+    def create_wrong_notebook_upload(
+        self,
+        *,
+        entry_id: str,
+        stu_id: str,
+        created_by: str,
+        client_request_id: str,
+        object_key: str,
+        original_filename: str,
+        image_bytes: int,
+        image_width: int = 0,
+        image_height: int = 0,
+    ) -> WrongNotebookEntry: ...
+
+    def get_wrong_notebook_entry(
+        self, entry_id: str
+    ) -> Optional[WrongNotebookEntry]: ...
+
+    def list_wrong_notebook_entries(
+        self,
+        *,
+        stu_ids: Optional[Sequence[str]] = None,
+        ai_status: Optional[str] = None,
+        include_deleted: bool = False,
+        limit: int = 20,
+        offset: int = 0,
+        light: bool = False,
+    ) -> List[WrongNotebookEntry]: ...
+
+    def count_wrong_notebook_entries(
+        self,
+        *,
+        stu_ids: Optional[Sequence[str]] = None,
+        ai_status: Optional[str] = None,
+        include_deleted: bool = False,
+        created_by: Optional[str] = None,
+        active_only: bool = False,
+    ) -> int: ...
+
+    def get_wrong_notebook_statuses(
+        self, entry_ids: Sequence[str]
+    ) -> List[WrongNotebookEntry]: ...
+
+    def confirm_wrong_notebook_upload(
+        self,
+        entry_id: str,
+        *,
+        success: bool = True,
+        object_etag: str = "",
+        image_bytes: Optional[int] = None,
+    ) -> Optional[WrongNotebookEntry]: ...
+
+    def update_wrong_notebook_markdown(
+        self,
+        entry_id: str,
+        *,
+        markdown: str,
+        version: int,
+    ) -> Optional[WrongNotebookEntry]: ...
+
+    def retry_wrong_notebook_ai(
+        self, entry_id: str
+    ) -> Optional[WrongNotebookEntry]: ...
+
+    def apply_wrong_notebook_ai(
+        self,
+        entry_id: str,
+        *,
+        version: int,
+    ) -> Optional[WrongNotebookEntry]: ...
+
+    def soft_delete_wrong_notebook_entry(
+        self, entry_id: str
+    ) -> Optional[WrongNotebookEntry]: ...
+
+    def claim_wrong_notebook_job(
+        self, lease_token: str
+    ) -> Optional[WrongNotebookEntry]: ...
+
+    def complete_wrong_notebook_job(
+        self,
+        entry_id: str,
+        *,
+        generation: int,
+        lease_token: str,
+        ai_markdown: str,
+        ai_model: str,
+        prompt_version: str,
+    ) -> Optional[WrongNotebookEntry]: ...
+
+    def fail_wrong_notebook_job(
+        self,
+        entry_id: str,
+        *,
+        generation: int,
+        lease_token: str,
+        error_code: str,
+        error_message: str,
+        retryable: bool = False,
+        retry_delay_seconds: int = 10,
+    ) -> Optional[WrongNotebookEntry]: ...
+
+    def recover_wrong_notebook_leases(self) -> int: ...
+
+    def claim_wrong_notebook_cleanup(
+        self,
+        lease_token: str,
+        *,
+        issued_max_age_hours: int = 24,
+    ) -> Optional[WrongNotebookEntry]: ...
+
+    def finish_wrong_notebook_cleanup(
+        self,
+        entry_id: str,
+        *,
+        success: bool,
+        lease_token: str = "",
+        retry_delay_seconds: int = 60,
+    ) -> bool: ...
+
+    def mark_orphaned_wrong_notebook_entries(
+        self, stu_ids: Optional[Sequence[str]] = None
+    ) -> int: ...
+
+    def migrate_wrong_notebook_permissions(self) -> int: ...

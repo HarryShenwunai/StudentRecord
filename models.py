@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field, fields
-from typing import Any, Dict, List
+from datetime import datetime
+from typing import Any, Dict, List, Optional
 
 
 # Stored values (JSON / internal) stay English for README compatibility.
@@ -166,8 +167,70 @@ class KnowledgePoint:
 
 
 @dataclass
+class WrongNotebookEntry:
+    """Wrong-notebook row stored outside AppData / JSON backup.
+
+    Persisted only via row-level store methods (PostgreSQL table or
+    MemoryBackend). Never add this type to ``AppData``, ``to_dict()``,
+    ``clean_data()``, or the JSON bridge — ``save_app_data`` rebuilds
+    students and must not cascade-delete notebook rows.
+    """
+
+    id: str
+    stu_id: str
+    created_by: str
+    client_request_id: str
+    object_key: str
+    image_bytes: int
+    original_filename: str = ""
+    image_mime: str = "image/webp"
+    image_width: int = 0
+    image_height: int = 0
+    object_etag: str = ""
+    upload_status: str = "issued"
+    ai_status: str = "waiting_upload"
+    ai_generation: int = 1
+    ai_attempts: int = 0
+    lease_token: str = ""
+    lease_until: Optional[datetime] = None
+    next_attempt_at: Optional[datetime] = None
+    ai_markdown: str = ""
+    markdown: str = ""
+    markdown_source: str = "none"
+    ai_model: str = ""
+    prompt_version: str = ""
+    ai_error_code: str = ""
+    ai_error_message: str = ""
+    version: int = 1
+    ai_started_at: Optional[datetime] = None
+    ai_completed_at: Optional[datetime] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    deleted_at: Optional[datetime] = None
+    object_delete_attempts: int = 0
+    next_cleanup_at: Optional[datetime] = None
+    cleanup_lease_token: str = ""
+    cleanup_lease_until: Optional[datetime] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Serialize for service/view use (not JSON business backup)."""
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "WrongNotebookEntry":
+        """Build from a dict, ignoring unknown keys."""
+        allowed = {f.name for f in fields(cls)}
+        cleaned = {k: v for k, v in data.items() if k in allowed}
+        return cls(**cleaned)
+
+
+@dataclass
 class AppData:
-    """In-memory container for all persisted records."""
+    """In-memory container for all persisted records.
+
+    Wrong-notebook entries are intentionally excluded; they live in a
+    separate table and must not participate in full-dataset save/load.
+    """
 
     students: List[Student] = field(default_factory=list)
     homeworks: List[HomeWorkRecord] = field(default_factory=list)

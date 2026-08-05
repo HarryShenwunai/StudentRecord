@@ -31,6 +31,9 @@
       <li><a class="home-entry" href="{{ url_for('homework') }}"><strong>{{ t('nav.homework') }}</strong><span>{{ t('home.homework_desc') }}</span></a></li>
       <li><a class="home-entry" href="{{ url_for('photo_grade') }}"><strong>{{ t('nav.photo_grade') }}</strong><span>{{ t('home.photo_desc') }}</span></a></li>
       {% endif %}
+      {% if wrong_notebook_enabled and has_perm('wrong_notebook.read') %}
+      <li><a class="home-entry" href="{{ url_for('wrong_notebook') }}"><strong>{{ t('nav.wrong_notebook') }}</strong><span>{{ t('home.wrong_notebook_desc') }}</span></a></li>
+      {% endif %}
       {% if has_perm('defects.write') %}
       <li><a class="home-entry" href="{{ url_for('defects') }}"><strong>{{ t('nav.defects') }}</strong><span>{{ t('home.defects_desc') }}</span></a></li>
       {% endif %}

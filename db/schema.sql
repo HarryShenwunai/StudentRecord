@@ -72,3 +72,76 @@ CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL DEFAULT ''
 );
+
+-- Wrong-notebook entries: independent of AppData / students FK.
+-- No stu_id REFERENCES students — save_app_data() deletes/rebuilds students.
+CREATE TABLE IF NOT EXISTS wrong_notebook_entries (
+    id TEXT PRIMARY KEY,
+    stu_id TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    client_request_id TEXT NOT NULL,
+    object_key TEXT NOT NULL UNIQUE,
+    original_filename TEXT NOT NULL DEFAULT '',
+    image_mime TEXT NOT NULL DEFAULT 'image/webp',
+    image_bytes INTEGER NOT NULL,
+    image_width INTEGER NOT NULL DEFAULT 0,
+    image_height INTEGER NOT NULL DEFAULT 0,
+    object_etag TEXT NOT NULL DEFAULT '',
+    upload_status TEXT NOT NULL DEFAULT 'issued',
+    ai_status TEXT NOT NULL DEFAULT 'waiting_upload',
+    ai_generation INTEGER NOT NULL DEFAULT 1,
+    ai_attempts INTEGER NOT NULL DEFAULT 0,
+    lease_token TEXT NOT NULL DEFAULT '',
+    lease_until TIMESTAMPTZ,
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ai_markdown TEXT NOT NULL DEFAULT '',
+    markdown TEXT NOT NULL DEFAULT '',
+    markdown_source TEXT NOT NULL DEFAULT 'none',
+    ai_model TEXT NOT NULL DEFAULT '',
+    prompt_version TEXT NOT NULL DEFAULT '',
+    ai_error_code TEXT NOT NULL DEFAULT '',
+    ai_error_message TEXT NOT NULL DEFAULT '',
+    version INTEGER NOT NULL DEFAULT 1,
+    ai_started_at TIMESTAMPTZ,
+    ai_completed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ,
+    object_delete_attempts INTEGER NOT NULL DEFAULT 0,
+    next_cleanup_at TIMESTAMPTZ,
+    cleanup_lease_token TEXT NOT NULL DEFAULT '',
+    cleanup_lease_until TIMESTAMPTZ,
+    UNIQUE (created_by, client_request_id),
+    CHECK (image_mime = 'image/webp'),
+    CHECK (image_bytes > 0 AND image_bytes <= 5242880),
+    CHECK (upload_status IN ('issued', 'ready', 'failed')),
+    CHECK (ai_status IN (
+        'waiting_upload', 'pending', 'processing',
+        'done', 'failed', 'cancelled'
+    )),
+    CHECK (markdown_source IN ('none', 'ai', 'user')),
+    CHECK (ai_generation > 0),
+    CHECK (ai_attempts >= 0),
+    CHECK (version > 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_wrong_notebook_list
+    ON wrong_notebook_entries (stu_id, created_at DESC)
+    WHERE deleted_at IS NULL;
+
+-- Global list ordering (all students / admin view).
+CREATE INDEX IF NOT EXISTS idx_wrong_notebook_created
+    ON wrong_notebook_entries (created_at DESC, id DESC)
+    WHERE deleted_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_wrong_notebook_queue
+    ON wrong_notebook_entries (next_attempt_at, created_at)
+    WHERE ai_status = 'pending' AND deleted_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_wrong_notebook_lease
+    ON wrong_notebook_entries (lease_until)
+    WHERE ai_status = 'processing' AND deleted_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_wrong_notebook_cleanup
+    ON wrong_notebook_entries (next_cleanup_at, created_at)
+    WHERE deleted_at IS NOT NULL OR upload_status = 'issued';

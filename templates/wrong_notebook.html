@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% block title %}{{ t('wn.title') }} · {{ t('brand.short') }}{% endblock %}
+{% block body_class %}wrong-notebook-body{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='wrong_notebook.css') }}?v={{ static_version }}">
+{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>{{ t('wn.heading') }}</h1>
+  <p class="lead">{{ t('wn.lead') }}</p>
+  <details class="help-tip">
+    <summary>{{ t('wn.help_aria') }}</summary>
+    <div class="help-tip-body">
+      <p>{{ t('wn.help_privacy') }}</p>
+      <p>{{ t('wn.help_archive') }}</p>
+      <p>{{ t('wn.help_limits') }}</p>
+    </div>
+  </details>
+</section>
+
+{% if can_write %}
+<section class="panel wn-upload-panel">
+  <h2>{{ t('wn.upload_heading') }}</h2>
+  <form class="form-grid" data-wn-upload novalidate>
+    <label>
+      <span>{{ t('common.select_student') }} <em>*</em></span>
+      <select data-wn-student required>
+        <option value="">{{ t('common.select_student') }}</option>
+        {% for s in students %}
+        <option value="{{ s.id }}" {% if s.id == selected_student_id %}selected{% endif %}>
+          {{ s.id }} — {{ s.name }}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="span-2">
+      <span>{{ t('wn.images_label') }} <em>*</em></span>
+      <details class="help-tip">
+        <summary>{{ t('wn.images_help_aria') }}</summary>
+        <div class="help-tip-body"><p>{{ t('wn.images_help') }}</p></div>
+      </details>
+      <input
+        type="file"
+        data-wn-files
+        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+        multiple
+        capture="environment"
+      >
+      <span class="hint">{{ t('wn.images_hint') }}</span>
+    </label>
+    <div class="form-actions span-2">
+      <button type="submit" class="btn btn-primary">{{ t('wn.start_upload') }}</button>
+    </div>
+  </form>
+  <div class="wn-queue" data-wn-queue hidden>
+    <h3 class="wn-queue-title">{{ t('wn.queue_heading') }}</h3>
+    <div class="wn-current-preview" data-wn-preview hidden>
+      <img data-wn-preview-img alt="">
+      <p class="wn-mono" data-wn-preview-meta></p>
+    </div>
+    <ul class="wn-file-list" data-wn-file-list role="list"></ul>
+  </div>
+  <p class="wn-live" data-wn-live role="status" aria-live="polite"></p>
+</section>
+{% else %}
+<section class="panel">
+  <p class="hint">{{ t('wn.readonly_hint') }}</p>
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>{{ t('wn.filter_heading') }}</h2>
+  <form method="get" class="form-grid wn-filter-form" action="{{ url_for('wrong_notebook') }}">
+    <label>
+      <span>{{ t('wn.filter_student') }}</span>
+      <select name="student_id">
+        <option value="">{{ t('wn.filter_all_students') }}</option>
+        {% for s in students %}
+        <option value="{{ s.id }}" {% if s.id == selected_student_id %}selected{% endif %}>
+          {{ s.id }} — {{ s.name }}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      <span>{{ t('wn.filter_status') }}</span>
+      <select name="status">
+        <option value="">{{ t('wn.filter_all_status') }}</option>
+        {% for st, label_key in [
+          ('waiting_upload', 'wn.status_uploading'),
+          ('pending', 'wn.status_pending'),
+          ('processing', 'wn.status_processing'),
+          ('done', 'wn.status_done'),
+          ('failed', 'wn.status_failed')
+        ] %}
+        <option value="{{ st }}" {% if st == selected_status %}selected{% endif %}>{{ t(label_key) }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="form-actions">
+      <button type="submit" class="btn">{{ t('wn.filter_heading') }}</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>{{ t('wn.list_heading') }}</h2>
+  {% if not worker_online %}
+  <p class="flash flash-info" role="status">{{ t('wn.worker_offline') }}</p>
+  {% endif %}
+  <p class="wn-live wn-visually-hidden" data-wn-list-live role="status" aria-live="polite"></p>
+  <div class="table-wrap">
+    <table class="wn-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('wn.col_time') }}</th>
+          <th scope="col">{{ t('wn.col_student') }}</th>
+          <th scope="col">{{ t('wn.col_status') }}</th>
+          <th scope="col">{{ t('wn.col_source') }}</th>
+          <th scope="col">{{ t('common.actions') }}</th>
+        </tr>
+      </thead>
+      <tbody data-wn-tbody>
+        {% for e in entries %}
+        <tr
+          data-wn-row
+          data-entry-id="{{ e.id }}"
+          data-ai-status="{{ e.ai_status }}"
+          data-upload-status="{{ e.upload_status }}"
+          class="{% if e.ai_status in ('pending', 'processing', 'waiting_upload') %}wn-row-active{% endif %}"
+        >
+          <td class="wn-mono">
+            {% if e.created_at %}{{ e.created_at.strftime('%Y-%m-%d %H:%M') }}{% else %}—{% endif %}
+          </td>
+          <td>{{ e.student_name or e.stu_id }}</td>
+          <td>
+            <span class="wn-status" data-wn-status data-status="{{ e.ai_status }}">
+              <span class="wn-status-text" data-wn-status-text>
+                {% if e.ai_status == 'waiting_upload' %}{{ t('wn.status_uploading') }}
+                {% elif e.ai_status == 'pending' %}{{ t('wn.status_pending') }}
+                {% elif e.ai_status == 'processing' %}{{ t('wn.status_processing') }}
+                {% elif e.ai_status == 'done' %}{{ t('wn.status_done') }}
+                {% elif e.ai_status == 'failed' %}{{ t('wn.status_failed') }}
+                {% elif e.ai_status == 'cancelled' %}{{ t('wn.status_deleting') }}
+                {% else %}{{ e.ai_status }}{% endif %}
+              </span>
+            </span>
+            {% if e.error %}<span class="wn-row-error" data-wn-error>{{ e.error }}</span>{% endif %}
+            {% if e.worker_offline_hint %}<span class="wn-row-error">{{ t('wn.worker_offline') }}</span>{% endif %}
+          </td>
+          <td class="wn-mono" data-wn-source>
+            {% if e.markdown_source == 'user' %}{{ t('wn.source_user') }}
+            {% elif e.markdown_source == 'ai' %}{{ t('wn.source_ai') }}
+            {% else %}{{ t('wn.source_none') }}{% endif %}
+          </td>
+          <td class="row-actions">
+            <a class="btn btn-sm" data-wn-detail-link href="{{ url_for('wrong_notebook_detail', entry_id=e.id) }}">{{ t('wn.open_detail') }}</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if entries %}
+  <nav class="wn-pager" aria-label="{{ t('wn.pager_aria') }}">
+    {% if page > 1 %}
+    <a class="btn btn-sm" href="{{ url_for('wrong_notebook', student_id=selected_student_id or None, status=selected_status or None, page=page-1) }}">{{ t('wn.pager_prev') }}</a>
+    {% endif %}
+    <span>{{ t('wn.pager_page', page=page, total=total_pages) }}</span>
+    {% if page < total_pages %}
+    <a class="btn btn-sm" href="{{ url_for('wrong_notebook', student_id=selected_student_id or None, status=selected_status or None, page=page+1) }}">{{ t('wn.pager_next') }}</a>
+    {% endif %}
+  </nav>
+  {% else %}
+  <p class="empty">{{ t('wn.empty') }}</p>
+  {% endif %}
+</section>
+
+<script type="application/json" id="wn-config">{{ {
+  "canWrite": can_write,
+  "uploadsUrl": url_for('wrong_notebook_api_uploads'),
+  "statusUrl": url_for('wrong_notebook_api_status'),
+  "uploadCompletePath": "/api/wrong-notebook/{id}/upload-complete",
+  "detailPath": "/wrong-notebook/{id}",
+  "csrfToken": csrf_token(),
+  "activeIds": active_ids,
+  "maxFiles": 5,
+  "maxSourceBytes": 15728640,
+  "maxOutputBytes": 1572864,
+  "hardOutputBytes": 5242880,
+  "maxEdge": 2048,
+  "qualities": [0.82, 0.76, 0.7],
+  "i18n": {
+    "statusCompressing": t('wn.js.status_compressing'),
+    "statusUploading": t('wn.js.status_uploading'),
+    "statusConfirming": t('wn.js.status_confirming'),
+    "statusUploadingUi": t('wn.status_uploading'),
+    "statusPending": t('wn.status_pending'),
+    "statusProcessing": t('wn.status_processing'),
+    "statusDone": t('wn.status_done'),
+    "statusFailed": t('wn.status_failed'),
+    "statusDeleting": t('wn.status_deleting'),
+    "sourceNone": t('wn.source_none'),
+    "sourceAi": t('wn.source_ai'),
+    "sourceUser": t('wn.source_user'),
+    "openDetail": t('wn.open_detail'),
+    "errNoStudent": t('wn.js.err_no_student'),
+    "errNoFiles": t('wn.js.err_no_files'),
+    "errTooMany": t('wn.js.err_too_many'),
+    "errHeic": t('wn.js.err_heic'),
+    "errType": t('wn.js.err_type'),
+    "errSourceSize": t('wn.js.err_source_size'),
+    "errDecode": t('wn.js.err_decode'),
+    "errWebpLimit": t('wn.js.err_webp_limit'),
+    "errSign": t('wn.js.err_sign'),
+    "errPut": t('wn.js.err_put'),
+    "errConfirm": t('wn.js.err_confirm'),
+    "errAuth": t('wn.js.err_auth'),
+    "errOffline": t('wn.js.err_offline'),
+    "errGeneric": t('wn.js.err_generic'),
+    "progressPct": t('wn.js.progress_pct'),
+    "previewMeta": t('wn.js.preview_meta'),
+    "liveStarted": t('wn.js.live_started'),
+    "liveFileDone": t('wn.js.live_file_done'),
+    "liveFileFail": t('wn.js.live_file_fail'),
+    "liveStatus": t('wn.js.live_status'),
+    "retry": t('wn.js.retry')
+  }
+}|tojson }}</script>
+{% endblock %}
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='wrong_notebook.js') }}?v={{ static_version }}"></script>
+{% endblock %}

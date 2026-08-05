@@ -62,8 +62,10 @@ from services import (
     settings_service,
     stats_service,
     student_service,
+    wrong_notebook_service,
 )
 from services.photo_grade_service import PhotoGradeResult
+from services.wrong_notebook_service import WrongNotebookError
 from storage import DEFAULT_DATA_FILE, ensure_data_file, load_data
 from i18n import get_lang, html_lang, make_t, set_lang, translate
 from i18n.msg import Msg, as_text
@@ -138,6 +140,16 @@ ENDPOINT_PERMS: Dict[str, str] = {
     "photo_grade_settings": "users.manage",
     "data_sync": "data.sync",
     "data_sync_download": "data.sync",
+    "wrong_notebook": "wrong_notebook.read",
+    "wrong_notebook_detail": "wrong_notebook.read",
+    "wrong_notebook_image": "wrong_notebook.read",
+    "wrong_notebook_api_uploads": "wrong_notebook.write",
+    "wrong_notebook_api_upload_complete": "wrong_notebook.write",
+    "wrong_notebook_api_status": "wrong_notebook.read",
+    "wrong_notebook_edit": "wrong_notebook.write",
+    "wrong_notebook_retry": "wrong_notebook.write",
+    "wrong_notebook_apply_ai": "wrong_notebook.write",
+    "wrong_notebook_delete": "wrong_notebook.write",
     # /account is available to any logged-in user (no code here).
 }
 
@@ -281,11 +293,13 @@ def create_app(
         def has_perm(code: str) -> bool:
             return bool(auth and user and auth.user_has_perm(user, code))
 
+        wn_enabled = wrong_notebook_service.is_enabled()
         nav_record = (
             has_perm("students.read")
             or has_perm("homework.write")
             or has_perm("defects.write")
             or has_perm("knowledge.write")
+            or (wn_enabled and has_perm("wrong_notebook.read"))
         )
         nav_view = has_perm("history.read") or has_perm("summary.read")
         nav_manage = has_perm("users.manage") or has_perm("data.sync")
@@ -310,6 +324,7 @@ def create_app(
             "nav_view": nav_view,
             "nav_manage": nav_manage,
             "can_summary": has_perm("summary.read"),
+            "wrong_notebook_enabled": wn_enabled,
             "greeting_name": greeting_name(user) if user else "",
             "truncate_analysis": photo_grade_service.truncate_analysis,
             "format_accuracy_pct": format_accuracy_pct,
@@ -475,12 +490,16 @@ def create_app(
 
         if g.current_user is None or not g.current_user.is_active:
             session.clear()
+            if (request.path or "").startswith("/api/"):
+                return jsonify({"error": "unauthorized", "message": "请先登录"}), 401
             flash_t("flash.login_required", "error")
             return redirect(url_for("login", next=request.path))
 
         # Route-level permission (POST students add checked inside view).
         needed = ENDPOINT_PERMS.get(ep or "")
         if needed and not svc.user_has_perm(g.current_user, needed):
+            if (request.path or "").startswith("/api/"):
+                return jsonify({"error": "forbidden", "message": "无权限"}), 403
             flash_t("flash.forbidden", "error")
             return redirect(url_for("index"))
         return None
@@ -505,6 +524,8 @@ def create_app(
         if expected and supplied and secrets.compare_digest(expected, supplied):
             return None
         _logger.warning("CSRF 校验失败：%s %s", request.method, request.path)
+        if (request.path or "").startswith("/api/"):
+            return jsonify({"error": "csrf", "message": "CSRF 校验失败"}), 403
         flash_t("flash.csrf", "error")
         referrer = request.referrer or ""
         if referrer.startswith(request.host_url):
@@ -778,6 +799,17 @@ def create_app(
                 ok, msg = student_service.delete_student(data, stu_id)
                 if ok:
                     svc.unlink_student(stu_id)
+                    backend_obj = app.config["DB_BACKEND"]
+                    if backend_obj is not None:
+                        try:
+                            wrong_notebook_service.mark_student_notebook_deleted(
+                                backend_obj, stu_id
+                            )
+                        except Exception:  # noqa: BLE001
+                            _logger.warning(
+                                "wrong_notebook.student_delete_mark_failed stu_id=%s",
+                                stu_id,
+                            )
                     autosave()
                     flash_msg(msg, "ok")
                     return redirect(url_for("students"))
@@ -1852,6 +1884,10 @@ def create_app(
             ok, msg, data = import_app_data_from_fileobj(backend_obj, BytesIO(raw))
             if ok:
                 app.config["APP_DATA"] = data
+                try:
+                    wrong_notebook_service.reconcile_orphans(backend_obj)
+                except Exception:  # noqa: BLE001
+                    _logger.warning("wrong_notebook.orphan_reconcile_after_import_failed")
             flash_msg(msg, "ok" if ok else "error")
             return redirect(url_for("data_sync"))
 
@@ -1888,6 +1924,354 @@ def create_app(
             as_attachment=True,
             download_name=download_name,
         )
+
+    def _wn_json_error(exc: WrongNotebookError) -> Response:
+        return jsonify({"error": exc.code, "message": exc.message}), exc.status
+
+    def _wn_require_enabled() -> Optional[Response]:
+        if not wrong_notebook_service.is_enabled():
+            abort(404)
+        return None
+
+    def _wn_student_name(data: AppData, stu_id: str) -> str:
+        stu = student_service.find_student_by_id(data, stu_id)
+        return stu.name if stu is not None else stu_id
+
+    @app.route("/wrong-notebook")
+    def wrong_notebook():
+        denied = _wn_require_enabled()
+        if denied:
+            return denied
+        denied = require_perm("wrong_notebook.read")
+        if denied:
+            return denied
+        backend_obj = app.config["DB_BACKEND"]
+        if backend_obj is None:
+            flash_t("flash.no_db", "error")
+            return redirect(url_for("index"))
+
+        data = get_data()
+        scope = parent_scope_ids()
+        student_id = (request.args.get("student_id") or "").strip()
+        status = (request.args.get("status") or "").strip()
+        page = wrong_notebook_service.parse_page(request.args.get("page"))
+        try:
+            entries, active_ids, total = wrong_notebook_service.list_entries(
+                backend_obj,
+                scope_ids=scope,
+                student_id=student_id,
+                ai_status=status,
+                page=page,
+            )
+        except WrongNotebookError as exc:
+            flash(exc.message, "error")
+            return redirect(url_for("wrong_notebook"))
+
+        worker_online = wrong_notebook_service.worker_heartbeat_fresh(backend_obj)
+        cards = [
+            wrong_notebook_service.entry_view_model(
+                e,
+                student_name=_wn_student_name(data, e.stu_id),
+                worker_online=worker_online,
+            )
+            for e in entries
+        ]
+        students = filter_students_for_user(student_service.list_students(data))
+        can_write = False
+        user = current_user()
+        svc = app.config["AUTH_SERVICE"]
+        if user is not None and svc is not None:
+            can_write = svc.user_has_perm(user, "wrong_notebook.write")
+        page_size = wrong_notebook_service.DEFAULT_PAGE_SIZE
+        total_pages = max(1, (int(total) + page_size - 1) // page_size)
+        return render_template(
+            "wrong_notebook.html",
+            entries=cards,
+            students=students,
+            selected_student_id=student_id,
+            selected_status=status,
+            page=page,
+            total_pages=total_pages,
+            active_ids=active_ids,
+            can_write=can_write,
+            worker_online=worker_online,
+        )
+
+    @app.route("/wrong-notebook/<entry_id>")
+    def wrong_notebook_detail(entry_id: str):
+        denied = _wn_require_enabled()
+        if denied:
+            return denied
+        denied = require_perm("wrong_notebook.read")
+        if denied:
+            return denied
+        backend_obj = app.config["DB_BACKEND"]
+        if backend_obj is None:
+            flash_t("flash.no_db", "error")
+            return redirect(url_for("index"))
+        data = get_data()
+        try:
+            entry = wrong_notebook_service.get_entry_for_user(
+                backend_obj, entry_id, scope_ids=parent_scope_ids()
+            )
+        except WrongNotebookError:
+            abort(404)
+        worker_online = wrong_notebook_service.worker_heartbeat_fresh(backend_obj)
+        view = wrong_notebook_service.entry_view_model(
+            entry,
+            student_name=_wn_student_name(data, entry.stu_id),
+            worker_online=worker_online,
+        )
+        can_write = False
+        user = current_user()
+        svc = app.config["AUTH_SERVICE"]
+        if user is not None and svc is not None:
+            can_write = svc.user_has_perm(user, "wrong_notebook.write")
+        return render_template(
+            "wrong_notebook_detail.html",
+            entry=view,
+            can_write=can_write,
+            conflict=False,
+            conflict_entry=None,
+        )
+
+    @app.route("/wrong-notebook/<entry_id>/image")
+    def wrong_notebook_image(entry_id: str):
+        denied = _wn_require_enabled()
+        if denied:
+            return denied
+        denied = require_perm("wrong_notebook.read")
+        if denied:
+            return denied
+        backend_obj = app.config["DB_BACKEND"]
+        if backend_obj is None:
+            abort(404)
+        try:
+            url = wrong_notebook_service.image_redirect_url(
+                backend_obj, entry_id, scope_ids=parent_scope_ids()
+            )
+        except WrongNotebookError:
+            abort(404)
+        return redirect(url, code=302)
+
+    @app.route("/api/wrong-notebook/uploads", methods=["POST"])
+    def wrong_notebook_api_uploads():
+        denied = _wn_require_enabled()
+        if denied:
+            return denied
+        backend_obj = app.config["DB_BACKEND"]
+        if backend_obj is None:
+            return jsonify({"error": "db_unavailable", "message": "数据库不可用"}), 503
+        user = current_user()
+        if user is None:
+            return jsonify({"error": "unauthorized", "message": "请先登录"}), 401
+        payload = request.get_json(silent=True) or {}
+        try:
+            result = wrong_notebook_service.issue_upload(
+                backend_obj,
+                get_data(),
+                stu_id=str(payload.get("stu_id") or ""),
+                created_by=user.id,
+                client_request_id=str(payload.get("client_request_id") or ""),
+                original_filename=str(payload.get("original_filename") or ""),
+                image_bytes=payload.get("image_bytes") or 0,
+                image_width=payload.get("image_width") or 0,
+                image_height=payload.get("image_height") or 0,
+                scope_ids=parent_scope_ids(),
+            )
+        except WrongNotebookError as exc:
+            return _wn_json_error(exc)
+        return jsonify(result), 201
+
+    @app.route("/api/wrong-notebook/<entry_id>/upload-complete", methods=["POST"])
+    def wrong_notebook_api_upload_complete(entry_id: str):
+        denied = _wn_require_enabled()
+        if denied:
+            return denied
+        backend_obj = app.config["DB_BACKEND"]
+        if backend_obj is None:
+            return jsonify({"error": "db_unavailable", "message": "数据库不可用"}), 503
+        payload = request.get_json(silent=True) or {}
+        etag_hint = str(payload.get("etag") or payload.get("ETag") or "")
+        try:
+            result = wrong_notebook_service.confirm_upload(
+                backend_obj,
+                entry_id,
+                scope_ids=parent_scope_ids(),
+                etag_hint=etag_hint,
+            )
+        except WrongNotebookError as exc:
+            return _wn_json_error(exc)
+        return jsonify(result), 200
+
+    @app.route("/api/wrong-notebook/status")
+    def wrong_notebook_api_status():
+        denied = _wn_require_enabled()
+        if denied:
+            return denied
+        backend_obj = app.config["DB_BACKEND"]
+        if backend_obj is None:
+            return jsonify({"error": "db_unavailable", "message": "数据库不可用"}), 503
+        raw_ids = (request.args.get("ids") or "").strip()
+        ids = [x.strip() for x in raw_ids.split(",") if x.strip()]
+        try:
+            items = wrong_notebook_service.status_payloads(
+                backend_obj,
+                ids,
+                scope_ids=parent_scope_ids(),
+                detail_url_builder=lambda eid: url_for(
+                    "wrong_notebook_detail", entry_id=eid
+                ),
+            )
+        except WrongNotebookError as exc:
+            return _wn_json_error(exc)
+        resp = jsonify({"items": items})
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.route("/wrong-notebook/<entry_id>/edit", methods=["POST"])
+    def wrong_notebook_edit(entry_id: str):
+        denied = _wn_require_enabled()
+        if denied:
+            return denied
+        denied = require_perm("wrong_notebook.write")
+        if denied:
+            return denied
+        backend_obj = app.config["DB_BACKEND"]
+        if backend_obj is None:
+            flash_t("flash.no_db", "error")
+            return redirect(url_for("index"))
+        markdown = request.form.get("markdown") or ""
+        version_raw = request.form.get("version") or ""
+        try:
+            wrong_notebook_service.edit_markdown(
+                backend_obj,
+                entry_id,
+                markdown=markdown,
+                version=int(version_raw) if str(version_raw).strip() else -1,
+                scope_ids=parent_scope_ids(),
+            )
+        except WrongNotebookError as exc:
+            if exc.status == 409:
+                latest = backend_obj.get_wrong_notebook_entry(entry_id)
+                if latest is not None and latest.deleted_at is None:
+                    data = get_data()
+                    view = wrong_notebook_service.entry_view_model(
+                        latest,
+                        student_name=_wn_student_name(data, latest.stu_id),
+                    )
+                    return (
+                        render_template(
+                            "wrong_notebook_detail.html",
+                            entry=view,
+                            can_write=True,
+                            conflict=True,
+                            conflict_entry=view,
+                            flash_message=exc.message,
+                        ),
+                        409,
+                    )
+            flash(exc.message, "error")
+            if exc.status == 404:
+                return redirect(url_for("wrong_notebook"))
+            return redirect(url_for("wrong_notebook_detail", entry_id=entry_id))
+        flash("内容已保存", "ok")
+        return redirect(url_for("wrong_notebook_detail", entry_id=entry_id))
+
+    @app.route("/wrong-notebook/<entry_id>/retry", methods=["POST"])
+    def wrong_notebook_retry(entry_id: str):
+        denied = _wn_require_enabled()
+        if denied:
+            return denied
+        denied = require_perm("wrong_notebook.write")
+        if denied:
+            return denied
+        backend_obj = app.config["DB_BACKEND"]
+        if backend_obj is None:
+            flash_t("flash.no_db", "error")
+            return redirect(url_for("index"))
+        try:
+            wrong_notebook_service.retry_ai(
+                backend_obj, entry_id, scope_ids=parent_scope_ids()
+            )
+        except WrongNotebookError as exc:
+            flash(exc.message, "error")
+            if exc.status == 404:
+                return redirect(url_for("wrong_notebook"))
+            return redirect(url_for("wrong_notebook_detail", entry_id=entry_id))
+        flash("已重新排队识别", "ok")
+        return redirect(url_for("wrong_notebook_detail", entry_id=entry_id))
+
+    @app.route("/wrong-notebook/<entry_id>/apply-ai", methods=["POST"])
+    def wrong_notebook_apply_ai(entry_id: str):
+        denied = _wn_require_enabled()
+        if denied:
+            return denied
+        denied = require_perm("wrong_notebook.write")
+        if denied:
+            return denied
+        backend_obj = app.config["DB_BACKEND"]
+        if backend_obj is None:
+            flash_t("flash.no_db", "error")
+            return redirect(url_for("index"))
+        version_raw = request.form.get("version") or ""
+        try:
+            wrong_notebook_service.apply_ai(
+                backend_obj,
+                entry_id,
+                version=int(version_raw) if str(version_raw).strip() else -1,
+                scope_ids=parent_scope_ids(),
+            )
+        except WrongNotebookError as exc:
+            if exc.status == 409:
+                latest = backend_obj.get_wrong_notebook_entry(entry_id)
+                if latest is not None and latest.deleted_at is None:
+                    data = get_data()
+                    view = wrong_notebook_service.entry_view_model(
+                        latest,
+                        student_name=_wn_student_name(data, latest.stu_id),
+                    )
+                    return (
+                        render_template(
+                            "wrong_notebook_detail.html",
+                            entry=view,
+                            can_write=True,
+                            conflict=True,
+                            conflict_entry=view,
+                            flash_message=exc.message,
+                        ),
+                        409,
+                    )
+            flash(exc.message, "error")
+            if exc.status == 404:
+                return redirect(url_for("wrong_notebook"))
+            return redirect(url_for("wrong_notebook_detail", entry_id=entry_id))
+        flash("已采用 AI 稿", "ok")
+        return redirect(url_for("wrong_notebook_detail", entry_id=entry_id))
+
+    @app.route("/wrong-notebook/<entry_id>/delete", methods=["POST"])
+    def wrong_notebook_delete(entry_id: str):
+        denied = _wn_require_enabled()
+        if denied:
+            return denied
+        denied = require_perm("wrong_notebook.write")
+        if denied:
+            return denied
+        backend_obj = app.config["DB_BACKEND"]
+        if backend_obj is None:
+            flash_t("flash.no_db", "error")
+            return redirect(url_for("index"))
+        try:
+            wrong_notebook_service.soft_delete(
+                backend_obj, entry_id, scope_ids=parent_scope_ids()
+            )
+        except WrongNotebookError as exc:
+            flash(exc.message, "error")
+            if exc.status == 404:
+                return redirect(url_for("wrong_notebook"))
+            return redirect(url_for("wrong_notebook_detail", entry_id=entry_id))
+        flash("已删除（原图将在后台清理）", "ok")
+        return redirect(url_for("wrong_notebook"))
 
     @app.route("/pedagogy")
     def pedagogy():

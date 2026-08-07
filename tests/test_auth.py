@@ -171,9 +171,29 @@ def test_landing_public(client):
     assert "site-header-guest" in html
     assert "data-mobile-nav" not in html
     assert "record-sheet" in html
+    assert "data-paper-field" in html
+    assert "paper-field__wash" in html
+    assert "paper-field__light" in html
+    assert "paper-field__rule" in html
+    assert "paper-field__grain" in html
     # Policy copy on register, not hero.
     register = client.get("/register")
     assert "通行 Key".encode("utf-8") in register.data
+    reg_html = register.data.decode("utf-8")
+    assert "data-paper-field" in reg_html
+    assert 'data-field-intensity="quiet"' in reg_html
+    assert "paper-field__wash" in reg_html
+    assert "paper-field__light" in reg_html
+    assert "paper-field__rule" in reg_html
+    assert "paper-field__grain" in reg_html
+    login = client.get("/login")
+    login_html = login.data.decode("utf-8")
+    assert "data-paper-field" in login_html
+    assert 'data-field-intensity="quiet"' in login_html
+    assert "paper-field__wash" in login_html
+    assert "paper-field__light" in login_html
+    assert "paper-field__rule" in login_html
+    assert "paper-field__grain" in login_html
 
 
 def test_logout_post_to_landing(client):
@@ -398,6 +418,13 @@ def test_bad_postgres_url_does_not_crash(tmp_path):
     resp = client.get("/setup")
     assert resp.status_code == 200
     assert "数据库连接失败".encode("utf-8") in resp.data
+    setup_html = resp.data.decode("utf-8")
+    assert "data-paper-field" in setup_html
+    assert 'data-field-intensity="quiet"' in setup_html
+    assert "paper-field__wash" in setup_html
+    assert "paper-field__light" in setup_html
+    assert "paper-field__rule" in setup_html
+    assert "paper-field__grain" in setup_html
 
 
 def test_health_ok_without_database(tmp_path):
@@ -545,7 +572,8 @@ def test_csrf_skipped_under_testing_config(client):
 
 
 def test_secret_key_ephemeral_when_env_missing(tmp_path, monkeypatch):
-    monkeypatch.delenv("FLASK_SECRET_KEY", raising=False)
+    # Empty (not deleted): load_dotenv must not refill from local .env.
+    monkeypatch.setenv("FLASK_SECRET_KEY", "")
     app1 = create_app(data_path=str(tmp_path / "k1.json"), database_url="memory://")
     app2 = create_app(data_path=str(tmp_path / "k2.json"), database_url="memory://")
     assert app1.secret_key and app2.secret_key

@@ -519,8 +519,17 @@
 
     function schedulePoll(ms) {
       clearPoll();
+      if (document.hidden) return;
       pollTimer = setTimeout(runPoll, ms);
     }
+
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) {
+        clearPoll();
+      } else if (Object.keys(activeIds).length && !stoppedForAuth) {
+        schedulePoll(0);
+      }
+    });
 
     function updateTableRow(item) {
       if (!tbody || !item || !item.id) return;

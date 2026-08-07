@@ -12,6 +12,21 @@
 
   /* ——— 统一表单提交反馈：busy / 禁用重复提交 / 处理中文案 ——— */
   var pendingEntries = [];
+  var uiI18n = {};
+
+  function readUiI18n() {
+    var el = document.getElementById("ui-feedback-i18n");
+    if (!el) return;
+    try {
+      uiI18n = JSON.parse(el.textContent || "{}") || {};
+    } catch (e) {
+      uiI18n = {};
+    }
+  }
+
+  function tUi(key, fallback) {
+    return uiI18n[key] || fallback || key;
+  }
 
   function restorePending() {
     while (pendingEntries.length) {
@@ -25,6 +40,14 @@
       if (entry.note) {
         entry.note.hidden = true;
       }
+      if (entry.form) {
+        entry.form.removeAttribute("aria-busy");
+        entry.form.classList.remove("is-submitting");
+      }
+      if (entry.results) {
+        entry.results.removeAttribute("aria-busy");
+        entry.results.classList.remove("block-loading");
+      }
     }
   }
 
@@ -33,9 +56,15 @@
       if (form.hasAttribute("data-no-loading")) return;
       form.addEventListener("submit", function (ev) {
         if (ev.defaultPrevented) return;
+        if (form.getAttribute("aria-busy") === "true") {
+          ev.preventDefault();
+          return;
+        }
         var submitter = ev.submitter || form.querySelector('[type="submit"]');
         if (!submitter || submitter.disabled) return;
-        var entry = { buttons: [], note: null };
+        var entry = { buttons: [], note: null, form: form, results: null };
+        form.setAttribute("aria-busy", "true");
+        form.classList.add("is-submitting");
         form.querySelectorAll('[type="submit"]').forEach(function (btn) {
           entry.buttons.push({
             btn: btn,
@@ -45,9 +74,12 @@
           if (btn === submitter) {
             btn.classList.add("is-loading");
             btn.setAttribute("aria-busy", "true");
-            if (btn.dataset.loadingText) {
-              btn.textContent = btn.dataset.loadingText;
-            }
+            var loadingText =
+              btn.dataset.loadingText ||
+              (form.method && form.method.toLowerCase() === "get"
+                ? tUi("querying", "正在查询…")
+                : tUi("processing", "正在处理…"));
+            btn.textContent = loadingText;
           }
           btn.disabled = true;
         });
@@ -56,6 +88,15 @@
           if (note) {
             note.hidden = false;
             entry.note = note;
+          }
+        }
+        var resultsSel = form.getAttribute("data-results") || form.dataset.resultsTarget;
+        if (resultsSel) {
+          var results = document.querySelector(resultsSel);
+          if (results) {
+            results.setAttribute("aria-busy", "true");
+            results.classList.add("block-loading");
+            entry.results = results;
           }
         }
         pendingEntries.push(entry);
@@ -68,6 +109,262 @@
       }
     });
   }
+
+  /* ——— GET 筛选：结果区 busy（与表单提交共用 hooks） ——— */
+  function initFilterBusy() {
+    document.querySelectorAll("form.filter-bar, form[data-filter], .filter-bar form").forEach(function (form) {
+      if (!form.getAttribute("data-results") && !form.dataset.resultsTarget) {
+        var next = form.closest(".panel");
+        var results =
+          (next && next.parentElement && next.parentElement.querySelector("[data-results]")) ||
+          document.querySelector("[data-results]");
+        if (results && results.id) {
+          form.setAttribute("data-results", "#" + results.id);
+        }
+      }
+    });
+  }
+
+  /* ——— 删除确认：锁定行 + 返回页短 row-exit ——— */
+  function initDeleteRows() {
+    document.querySelectorAll("form[data-confirm-delete]").forEach(function (form) {
+      form.addEventListener("submit", function (ev) {
+        if (form.hasAttribute("data-delete-confirmed")) return;
+        var msg =
+          form.getAttribute("data-confirm-delete") ||
+          tUi("confirmDelete", "确定删除？此操作不可撤销。");
+        if (!window.confirm(msg)) {
+          ev.preventDefault();
+          restorePending();
+          return;
+        }
+        form.setAttribute("data-delete-confirmed", "1");
+        var row = form.closest("tr");
+        if (row) {
+          row.classList.add("is-deleting");
+          row.setAttribute("aria-busy", "true");
+          try {
+            sessionStorage.setItem("lx-row-exit", row.getAttribute("data-row-id") || "1");
+          } catch (e) {}
+        }
+      });
+    });
+
+    try {
+      if (sessionStorage.getItem("lx-row-exit")) {
+        sessionStorage.removeItem("lx-row-exit");
+        var flashOk = document.querySelector(".flash-ok, .flash-success");
+        if (flashOk && !prefersReducedMotion()) {
+          document.documentElement.classList.add("had-delete-success");
+        }
+      }
+    } catch (e) {}
+  }
+
+  /* ——— Flash：图标、关闭、错误聚焦、冲突恢复 ——— */
+  function initFlashEnhance() {
+    var list = document.querySelector("[data-flash-list]");
+    if (!list) return;
+    var flashes = Array.prototype.slice.call(list.querySelectorAll(".flash"));
+    flashes.forEach(function (flash, idx) {
+      if (flash.querySelector(".flash__body")) return;
+      var text = flash.textContent;
+      var isError = flash.classList.contains("flash-error");
+      var isOk = flash.classList.contains("flash-ok") || flash.classList.contains("flash-success");
+      flash.textContent = "";
+      var icon = document.createElement("span");
+      icon.className = "flash__icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = isError ? "!" : isOk ? "✓" : "·";
+      var body = document.createElement("div");
+      body.className = "flash__body";
+      body.textContent = text;
+      var dismiss = document.createElement("button");
+      dismiss.type = "button";
+      dismiss.className = "flash__dismiss";
+      dismiss.setAttribute("aria-label", tUi("dismiss", "关闭"));
+      dismiss.textContent = "×";
+      dismiss.addEventListener("click", function () {
+        flash.hidden = true;
+      });
+      flash.appendChild(icon);
+      flash.appendChild(body);
+      flash.appendChild(dismiss);
+      if (isError && idx === 0) {
+        flash.setAttribute("tabindex", "-1");
+        try {
+          flash.focus({ preventScroll: false });
+        } catch (e) {
+          flash.focus();
+        }
+      }
+    });
+
+    var conflict = document.querySelector("[data-conflict-banner]");
+    if (conflict) {
+      conflict.hidden = false;
+    }
+  }
+
+  /* ——— Classic/Evidence tabs：方向键 + 保持筛选 ——— */
+  function initAnalysisTabs() {
+    var tablist = document.querySelector(".analysis-tabs[role='tablist']");
+    if (!tablist) return;
+    var tabs = Array.prototype.slice.call(tablist.querySelectorAll('[role="tab"]'));
+    if (tabs.length < 2) return;
+
+    tabs.forEach(function (tab, i) {
+      tab.setAttribute("tabindex", tab.classList.contains("is-active") ? "0" : "-1");
+      tab.addEventListener("keydown", function (ev) {
+        var next = -1;
+        if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
+          next = (i + 1) % tabs.length;
+        } else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") {
+          next = (i - 1 + tabs.length) % tabs.length;
+        } else if (ev.key === "Home") {
+          next = 0;
+        } else if (ev.key === "End") {
+          next = tabs.length - 1;
+        }
+        if (next < 0) return;
+        ev.preventDefault();
+        tabs[next].focus();
+        if (ev.key === "Enter" || ev.key === " ") {
+          /* focus only for arrows; activate on Enter handled by link */
+        }
+        if (ev.key.indexOf("Arrow") === 0 || ev.key === "Home" || ev.key === "End") {
+          /* Move focus; activation is navigation via href click on Enter */
+          tabs.forEach(function (t, j) {
+            t.setAttribute("tabindex", j === next ? "0" : "-1");
+          });
+        }
+      });
+    });
+  }
+
+  /* ——— 409 冲突恢复条 ——— */
+  function initConflictRecovery() {
+    var banner = document.querySelector("[data-conflict]");
+    if (!banner) return;
+    banner.classList.add("conflict-banner");
+    var retry = banner.querySelector("[data-conflict-retry]");
+    var view = banner.querySelector("[data-conflict-view]");
+    if (retry) {
+      retry.addEventListener("click", function () {
+        var form = document.querySelector(retry.getAttribute("data-conflict-retry") || "form[data-version]");
+        if (form) {
+          var ver = form.querySelector('[name="expected_version"], [name="version"]');
+          if (ver && banner.dataset.latestVersion) {
+            ver.value = banner.dataset.latestVersion;
+          }
+          form.classList.add("is-dirty");
+          var submit = form.querySelector('[type="submit"]');
+          if (submit) submit.focus();
+        }
+      });
+    }
+    if (view && view.tagName === "BUTTON") {
+      view.addEventListener("click", function () {
+        window.location.reload();
+      });
+    }
+  }
+
+  /* ——— 共享状态轮询（供错题本 / 证据 / 拍照复用） ——— */
+  function createStatusPoller(options) {
+    var opts = options || {};
+    var timer = null;
+    var startedAt = 0;
+    var attempt = 0;
+    var stopped = false;
+    var hiddenPaused = false;
+    var baseMs = opts.baseMs || 1200;
+    var maxMs = opts.maxMs || 12000;
+    var tick = opts.tick || function () {};
+
+    function schedule() {
+      if (stopped || hiddenPaused) return;
+      var elapsed = Date.now() - startedAt;
+      var ms = Math.min(maxMs, baseMs * Math.pow(1.45, attempt));
+      if (elapsed > (opts.maxDuration || 180000)) {
+        stop();
+        if (opts.onTimeout) opts.onTimeout();
+        return;
+      }
+      timer = window.setTimeout(run, ms);
+    }
+
+    function run() {
+      timer = null;
+      if (stopped || document.hidden) {
+        hiddenPaused = !!document.hidden;
+        return;
+      }
+      attempt += 1;
+      Promise.resolve(tick())
+        .then(function (done) {
+          if (done === true) {
+            stop();
+            if (opts.onDone) opts.onDone();
+            return;
+          }
+          schedule();
+        })
+        .catch(function () {
+          schedule();
+        });
+    }
+
+    function start() {
+      stopped = false;
+      startedAt = Date.now();
+      attempt = 0;
+      if (timer) clearTimeout(timer);
+      run();
+    }
+
+    function stop() {
+      stopped = true;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    }
+
+    function onVisibility() {
+      if (document.hidden) {
+        hiddenPaused = true;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      } else if (hiddenPaused && !stopped) {
+        hiddenPaused = false;
+        schedule();
+      }
+    }
+
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return {
+      start: start,
+      stop: function () {
+        stop();
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
+    };
+  }
+
+  function setLiveText(sel, text) {
+    var el = typeof sel === "string" ? document.querySelector(sel) : sel;
+    if (el) el.textContent = text || "";
+  }
+
+  window.LxFeedback = {
+    createStatusPoller: createStatusPoller,
+    setLiveText: setLiveText,
+    tUi: tUi
+  };
 
   /* ——— 文件选择预览：缩略图或文件名列表 ——— */
   function formatSize(bytes) {
@@ -796,19 +1093,107 @@
     });
   }
 
+  /* ——— Persuade paper-field window light (pointer lag; landing only intensity) ——— */
+  function initPaperField() {
+    var field = document.querySelector("[data-paper-field]");
+    if (!field) return;
+    if (field.getAttribute("data-field-intensity") === "quiet") return;
+    if (prefersReducedMotion()) return;
+    if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
+      return;
+    }
+
+    var curX = 0.62;
+    var curY = 0.28;
+    var targetX = curX;
+    var targetY = curY;
+    var raf = 0;
+    var settling = false;
+
+    function setLight(x, y) {
+      field.style.setProperty("--light-x", (x * 100).toFixed(2) + "%");
+      field.style.setProperty("--light-y", (y * 100).toFixed(2) + "%");
+    }
+
+    function tick() {
+      curX += (targetX - curX) * 0.08;
+      curY += (targetY - curY) * 0.08;
+      setLight(curX, curY);
+      if (
+        Math.abs(targetX - curX) > 0.001 ||
+        Math.abs(targetY - curY) > 0.001
+      ) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        raf = 0;
+        settling = false;
+        field.style.removeProperty("will-change");
+      }
+    }
+
+    function schedule() {
+      if (document.hidden) return;
+      if (!settling) {
+        settling = true;
+        field.style.willChange = "transform";
+      }
+      if (!raf) raf = requestAnimationFrame(tick);
+    }
+
+    window.addEventListener(
+      "pointermove",
+      function (ev) {
+        var w = window.innerWidth || 1;
+        var h = window.innerHeight || 1;
+        targetX = Math.max(0, Math.min(1, ev.clientX / w));
+        targetY = Math.max(0, Math.min(1, ev.clientY / h));
+        schedule();
+      },
+      { passive: true }
+    );
+
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        settling = false;
+        field.style.removeProperty("will-change");
+      } else if (
+        Math.abs(targetX - curX) > 0.001 ||
+        Math.abs(targetY - curY) > 0.001
+      ) {
+        schedule();
+      }
+    });
+  }
+
+  function isLowEndDevice() {
+    var mem = navigator.deviceMemory;
+    var cores = navigator.hardwareConcurrency;
+    if (typeof mem === "number" && mem <= 4) return true;
+    if (typeof cores === "number" && cores <= 4) return true;
+    return false;
+  }
+
   /* ——— Landing interactive fluid distortion (SVG mesh only) ——— */
   function initLandingFluid() {
     if (!isLandingPage() || isHomePage() || prefersReducedMotion()) return;
     if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
       return;
     }
+    if (isLowEndDevice()) return;
+
     var surface = document.querySelector("[data-fluid-surface]");
     if (!surface) return;
+    var layer = surface.querySelector("[data-fluid-layer]");
     var displacement = surface.querySelector("[data-fluid-displacement]");
     var turbulence = surface.querySelector("[data-fluid-turbulence]");
     if (!displacement || !turbulence) return;
 
-    var currentScale = 0;
+    var filterUrl = "url(#landing-fluid-filter)";
+    var currentScale = 10;
     var targetScale = 0;
     var currentFx = 0.008;
     var currentFy = 0.012;
@@ -819,16 +1204,42 @@
     var lastTime = 0;
     var settleTimer = 0;
     var raf = 0;
+    var filterActive = true;
+    var opening = true;
+
+    if (layer) {
+      layer.setAttribute("filter", filterUrl);
+    }
+    displacement.setAttribute("scale", "10");
+
+    function ensureFilter() {
+      if (filterActive || !layer) return;
+      layer.setAttribute("filter", filterUrl);
+      filterActive = true;
+    }
+
+    function clearFilter() {
+      if (!filterActive || !layer) return;
+      layer.removeAttribute("filter");
+      filterActive = false;
+      displacement.setAttribute("scale", "0");
+    }
 
     function render() {
+      if (document.hidden) {
+        raf = 0;
+        return;
+      }
       currentScale += (targetScale - currentScale) * 0.18;
       currentFx += (targetFx - currentFx) * 0.14;
       currentFy += (targetFy - currentFy) * 0.14;
-      displacement.setAttribute("scale", currentScale.toFixed(2));
-      turbulence.setAttribute(
-        "baseFrequency",
-        currentFx.toFixed(4) + " " + currentFy.toFixed(4)
-      );
+      if (filterActive) {
+        displacement.setAttribute("scale", currentScale.toFixed(2));
+        turbulence.setAttribute(
+          "baseFrequency",
+          currentFx.toFixed(4) + " " + currentFy.toFixed(4)
+        );
+      }
 
       if (
         Math.abs(targetScale - currentScale) > 0.08 ||
@@ -838,14 +1249,27 @@
         raf = requestAnimationFrame(render);
       } else {
         raf = 0;
+        if (opening && targetScale === 0 && currentScale < 0.1) {
+          opening = false;
+          clearFilter();
+        } else if (!opening && targetScale === 0 && currentScale < 0.1) {
+          clearFilter();
+        }
       }
     }
 
     function schedule() {
+      if (document.hidden) return;
+      ensureFilter();
       if (!raf) raf = requestAnimationFrame(render);
     }
 
+    // Focal settle: ink bloom from scale 10 → 0 once on first paint
+    schedule();
+
     surface.addEventListener("pointerenter", function () {
+      opening = false;
+      window.clearTimeout(settleTimer);
       surface.classList.add("is-fluid-active");
       targetScale = 2.5;
       schedule();
@@ -863,9 +1287,10 @@
         : 0;
       var edge = Math.hypot(nx - 0.5, ny - 0.5);
 
-      targetScale = Math.min(22, 4 + speed * 16 + edge * 7);
-      targetFx = 0.0068 + nx * 0.0048;
-      targetFy = 0.0095 + ny * 0.006;
+      opening = false;
+      targetScale = Math.min(12, 3 + speed * 8 + edge * 4);
+      targetFx = 0.0074 + nx * 0.0024;
+      targetFy = 0.0105 + ny * 0.003;
       lastX = ev.clientX;
       lastY = ev.clientY;
       lastTime = now;
@@ -874,9 +1299,9 @@
 
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(function () {
-        targetScale = 2.5;
+        targetScale = 0;
         schedule();
-      }, 110);
+      }, 400);
     });
 
     surface.addEventListener("pointerleave", function () {
@@ -887,6 +1312,18 @@
       targetFy = 0.012;
       lastTime = 0;
       schedule();
+    });
+
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        window.clearTimeout(settleTimer);
+      } else if (filterActive && (targetScale > 0 || currentScale > 0.1)) {
+        schedule();
+      }
     });
   }
 
@@ -1185,30 +1622,10 @@
       return;
     }
 
-    // Landing how-steps
+    // Landing how-steps only — never batch-reveal business panels/rows
     var howItems = Array.prototype.slice.call(
       document.querySelectorAll(".landing-how-steps [data-scroll-reveal]")
     );
-
-    // Biz panels / table rows — never on home
-    if (!isHomePage()) {
-      var panels = Array.prototype.slice.call(
-        document.querySelectorAll("main .panel")
-      );
-      panels.forEach(function (panel, i) {
-        if (i > 7) return;
-        panel.setAttribute("data-scroll-reveal", "");
-        panel.style.transitionDelay = i * 40 + "ms";
-      });
-
-      var rows = Array.prototype.slice.call(
-        document.querySelectorAll("main tbody tr")
-      );
-      rows.slice(0, 8).forEach(function (row, i) {
-        row.setAttribute("data-scroll-reveal", "");
-        row.style.transitionDelay = i * 40 + "ms";
-      });
-    }
 
     var targets = Array.prototype.slice.call(
       document.querySelectorAll("[data-scroll-reveal]")
@@ -1238,7 +1655,6 @@
       io.observe(el);
     });
 
-    // Stagger how-steps slightly when they enter as a group
     howItems.forEach(function (el, i) {
       el.style.transitionDelay = i * 80 + "ms";
     });
@@ -1463,7 +1879,7 @@
     });
   }
 
-  /* ——— Progress chip motion (CSS; ensure hooks) ——— */
+  /* ——— Progress chip hooks (no endless motion) ——— */
   function initProgressChipMotion() {
     document
       .querySelectorAll(".badge-improving, .badge-mastered")
@@ -1481,7 +1897,7 @@
 
   /* ——— Flash focus land ——— */
   function initFlashLand() {
-    var flash = document.querySelector(".flash-list .flash");
+    var flash = document.querySelector(".flash-list .flash-error, .flash-list .flash");
     if (!flash) return;
     var behavior = prefersReducedMotion() ? "auto" : "smooth";
     try {
@@ -1491,9 +1907,28 @@
     }
   }
 
+  /* ——— Dirty form tracking ——— */
+  function initDirtyForms() {
+    document.querySelectorAll("form[data-track-dirty]").forEach(function (form) {
+      var mark = function () {
+        form.classList.add("is-dirty");
+        var panel = form.closest(".panel");
+        if (panel) panel.classList.add("is-dirty");
+      };
+      form.addEventListener("input", mark);
+      form.addEventListener("change", mark);
+    });
+  }
+
   ready(function () {
+    readUiI18n();
     initMotionSystem();
     initFormLoading();
+    initFilterBusy();
+    initDeleteRows();
+    initFlashEnhance();
+    initAnalysisTabs();
+    initConflictRecovery();
     initFilePreview();
     initPhotoGradeTabs();
     initRoleForms();
@@ -1512,7 +1947,9 @@
     initStickyShadow();
     initProgressChipMotion();
     initFlashLand();
+    initDirtyForms();
     initScrollReveal();
+    initPaperField();
 
     // Landing-only marketing motion — never on Home
     if (isLandingPage() && !isHomePage()) {

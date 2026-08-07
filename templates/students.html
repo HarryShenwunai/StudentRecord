@@ -1,9 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{{ t('students.title') }}{% endblock %}
+{% block body_class %}operate-workbench{% endblock %}
 {% block content %}
-<section class="page-head">
-  <h1>{{ t('students.heading') }}</h1>
-  <p class="lead">{{ t('students.lead') }}{% if has_perm('students.import') %}{{ t('students.lead_import') }}<a href="{{ url_for('students_import') }}">{{ t('students.lead_import_link') }}</a>{{ t('students.lead_import_end') }}{% endif %}</p>
+<section class="workbench-head">
+  <div>
+    <h1>{{ t('students.heading') }}</h1>
+    <p class="lead">{{ t('students.lead') }}{% if has_perm('students.import') %}{{ t('students.lead_import') }}<a href="{{ url_for('students_import') }}">{{ t('students.lead_import_link') }}</a>{{ t('students.lead_import_end') }}{% endif %}</p>
+  </div>
 </section>
 
 {% if can_write %}
@@ -102,19 +105,21 @@
 </section>
 {% endif %}
 
-<section class="panel">
-  <h2>{{ t('students.list_heading') }}</h2>
-  <form method="get" class="form-inline">
+<section class="panel" id="students-results" data-results>
+  <div class="panel__head">
+    <h2>{{ t('students.list_heading') }}</h2>
+  </div>
+  <form method="get" class="form-inline filter-bar" data-filter data-results="#students-results">
     <label>
       <span>{{ t('students.keyword') }}</span>
       <input type="text" name="q" value="{{ keyword }}" placeholder="{{ t('students.keyword_ph') }}">
     </label>
-    <button type="submit" class="btn">{{ t('common.query') }}</button>
+    <button type="submit" class="btn" data-loading-text="{{ t('ui.querying') }}">{{ t('common.query') }}</button>
   </form>
 
   {% if students %}
   <div class="table-wrap">
-    <table>
+    <table class="data-table">
       <thead>
         <tr>
           <th>{{ t('common.stu_id') }}</th>
@@ -129,7 +134,7 @@
       </thead>
       <tbody>
         {% for s in students %}
-        <tr>
+        <tr data-row-id="{{ s.id }}">
           <td>{{ s.id }}</td>
           <td>{{ s.name }}</td>
           <td>{{ s.grade or t('common.unset') }}</td>
@@ -144,11 +149,11 @@
           <td class="row-actions">
             {% if s.id in editable_ids %}
             <a class="btn btn-sm" href="{{ url_for('students', q=keyword or none, edit=s.id) }}">{{ t('common.edit') }}</a>
-            <form method="post" class="inline-form" onsubmit="return confirm({{ t('students.confirm_delete', name=s.name)|tojson }});">
+            <form method="post" class="inline-form" data-confirm-delete="{{ t('students.confirm_delete', name=s.name) }}">
               <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="action" value="delete">
               <input type="hidden" name="stu_id" value="{{ s.id }}">
-              <button type="submit" class="btn btn-sm btn-danger">{{ t('common.delete') }}</button>
+              <button type="submit" class="btn btn-sm btn-danger" data-loading-text="{{ t('ui.deleting') }}">{{ t('common.delete') }}</button>
             </form>
             {% else %}
             <span class="meta">{{ t('students.readonly') }}</span>
@@ -161,8 +166,17 @@
     </table>
   </div>
   <p class="meta">{{ t('students.count_meta', count=students|length) }}{% if keyword %}{{ t('students.count_keyword', keyword=keyword) }}{% endif %}{{ t('students.count_owner_hint') }}</p>
+  {% elif keyword %}
+  <div class="empty-state" data-empty="filter">
+    <p class="empty-state__title">{{ t('students.empty_keyword') }}</p>
+    <div class="empty-state__actions">
+      <a class="btn btn-sm" href="{{ url_for('students') }}">{{ t('attention.clear_filter') }}</a>
+    </div>
+  </div>
   {% else %}
-  <p class="empty" data-empty-breath>{% if keyword %}{{ t('students.empty_keyword') }}{% else %}{{ t('students.empty') }}{% endif %}</p>
+  <div class="empty-state" data-empty="system">
+    <p class="empty-state__title">{{ t('students.empty') }}</p>
+  </div>
   {% endif %}
 </section>
 {% endblock %}

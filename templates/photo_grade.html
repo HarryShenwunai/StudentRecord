@@ -114,8 +114,15 @@
 
   <div id="photo-grade-per" class="photo-grade-view" data-view-panel="per"{% if aggregate %} role="tabpanel" aria-labelledby="photo-grade-tab-per" tabindex="0"{% endif %}>
     {% for item in results %}
-    <article class="photo-grade-item">
-      <h3 class="photo-grade-filename">{{ item.filename }}</h3>
+    <article class="photo-grade-item" data-photo-status="{{ 'ready' if item.ok else 'failed' }}">
+      <div class="async-status-line">
+        <h3 class="photo-grade-filename">{{ item.filename }}</h3>
+        {% if item.ok %}
+        <span class="status-pill status-pill--success" role="status">就绪</span>
+        {% else %}
+        <span class="status-pill status-pill--danger" role="status">失败</span>
+        {% endif %}
+      </div>
       {% if item.ok and item.result %}
       <ul class="plain-list photo-grade-result">
         <li>对：<strong>{{ item.result.correct }}</strong></li>

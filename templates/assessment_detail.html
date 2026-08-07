@@ -61,7 +61,7 @@
   <h2>{{ t('assessments.attempts') }}</h2>
   {% if attempts %}
   <div class="table-wrap">
-    <table>
+    <table class="data-table">
       <thead>
         <tr>
           <th>{{ t('common.stu_id') }}</th>
@@ -75,7 +75,7 @@
           <td>{{ a.student_id }}</td>
           <td>{{ a.support_context }}</td>
           <td>
-            <a class="btn btn-small" href="{{ url_for('assessment_score', assessment_id=assessment.id, attempt_id=a.id) }}">{{ t('assessments.score') }}</a>
+            <a class="btn btn-sm" href="{{ url_for('assessment_score', assessment_id=assessment.id, attempt_id=a.id) }}">{{ t('assessments.score') }}</a>
           </td>
         </tr>
         {% endfor %}
@@ -83,7 +83,9 @@
     </table>
   </div>
   {% else %}
-  <p class="empty">{{ t('assessments.no_attempts') }}</p>
+  <div class="empty-state" data-empty="system">
+    <p class="empty-state__title">{{ t('assessments.no_attempts') }}</p>
+  </div>
   {% endif %}
 </section>
 {% endblock %}

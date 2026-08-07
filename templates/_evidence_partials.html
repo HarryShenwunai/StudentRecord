@@ -11,7 +11,7 @@
   <p class="empty">{{ t('evidence.empty') }}</p>
   {% else %}
   <div class="table-wrap">
-    <table class="evidence-table">
+    <table class="data-table evidence-table">
       <thead>
         <tr>
           <th>{{ t('common.module') }}</th>
@@ -78,6 +78,9 @@
         {{ t('parent_report.no_update') }}
       {% endif %}
     </p>
+    {% if report.range_label %}
+    <p class="meta">{{ report.range_label }}</p>
+    {% endif %}
   </header>
 
   <section class="parent-section">

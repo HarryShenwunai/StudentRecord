@@ -1,9 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{{ t('users.title') }}{% endblock %}
+{% block body_class %}operate-workbench{% endblock %}
 {% block content %}
-<section class="page-head">
-  <h1>{{ t('users.heading') }}</h1>
-  <p class="lead">{{ t('users.lead') }}</p>
+<section class="workbench-head">
+  <div>
+    <h1>{{ t('users.heading') }}</h1>
+    <p class="lead">{{ t('users.lead') }}</p>
+  </div>
 </section>
 
 <section class="panel teacher-key-panel" aria-label="{{ t('users.key_aria') }}">
@@ -45,14 +48,16 @@
           <td>{% if u.is_active %}{{ t('users.active') }}{% else %}{{ t('users.inactive') }}{% endif %}</td>
           <td>{{ u.permissions|length }}</td>
           <td>{% if u.role == 'parent' %}{{ u.linked_student_ids|join(', ') or t('common.dash') }}{% else %}{{ t('common.dash') }}{% endif %}</td>
-          <td><a href="{{ url_for('user_edit', user_id=u.id) }}">{{ t('common.edit') }}</a></td>
+          <td class="row-actions"><a class="btn btn-sm" href="{{ url_for('user_edit', user_id=u.id) }}">{{ t('common.edit') }}</a></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-  <p class="muted">{{ t('users.empty') }}</p>
+  <div class="empty-state" data-empty="system">
+    <p class="empty-state__title">{{ t('users.empty') }}</p>
+  </div>
   {% endif %}
 </section>
 

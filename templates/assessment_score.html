@@ -13,7 +13,16 @@
 </section>
 
 <section class="panel workbench-panel">
-  <form method="post" class="form-grid">
+  {% if conflict %}
+  <div class="conflict-banner" data-conflict data-latest-version="{{ conflict.latest_version|default('') }}">
+    <p>{{ t('assessments.conflict') }}</p>
+    <div class="flash__actions">
+      <button type="button" class="btn btn-sm" data-conflict-view>{{ t('ui.view_latest') }}</button>
+      <button type="button" class="btn btn-sm btn-primary" data-conflict-retry="form[data-track-dirty]">{{ t('ui.keep_retry') }}</button>
+    </div>
+  </div>
+  {% endif %}
+  <form method="post" class="form-grid" data-track-dirty data-version>
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     {% for item in items %}
     {% set resp = responses.get(item.id) %}
@@ -39,8 +48,11 @@
     </fieldset>
     {% endfor %}
     <div class="form-actions span-2 sticky-actions">
-      <button type="submit" class="btn btn-primary">{{ t('assessments.save_scores') }}</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="{{ t('common.saving') }}">{{ t('assessments.save_scores') }}</button>
     </div>
   </form>
+  <p class="async-status-line meta" role="status">
+    <span class="status-chip status-queued">{{ t('evidence.pipeline_hint') }}</span>
+  </p>
 </section>
 {% endblock %}

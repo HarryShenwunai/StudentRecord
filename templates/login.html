@@ -2,6 +2,14 @@
 {% block title %}{{ t('login.title') }}{% endblock %}
 {% block body_class %}auth-body{% endblock %}
 {% block main_class %}auth-main{% endblock %}
+{% block backdrop %}
+  <div class="paper-field" data-paper-field data-field-intensity="quiet" aria-hidden="true">
+    <span class="paper-field__wash"></span>
+    <span class="paper-field__light"></span>
+    <span class="paper-field__rule"></span>
+    <span class="paper-field__grain"></span>
+  </div>
+{% endblock %}
 {% block content %}
 <section class="auth-shell" aria-label="{{ t('login.aria') }}">
   <div class="login-card">

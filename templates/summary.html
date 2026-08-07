@@ -11,7 +11,7 @@
 </section>
 
 <section class="panel">
-  <form method="get" class="form-grid" id="summary-filter-form">
+  <form method="get" class="form-grid filter-bar" id="summary-filter-form" data-filter data-results="#summary-results">
     <label>
       <span>{{ t('history.name') }} <em>*</em></span>
       <input type="text" name="name" required value="{{ name }}" placeholder="{{ t('history.name_ph') }}">
@@ -44,6 +44,8 @@
     </div>
   </form>
 </section>
+
+<div id="summary-results" data-results>
 
 {% if evidence_view_enabled %}
 <div class="analysis-tabs" role="tablist" aria-label="{{ t('summary.analysis_tabs') }}">
@@ -264,6 +266,19 @@
       <div class="chart-panel">
         <h4>{{ t('summary.chart_line') }}</h4>
         <canvas id="chart-line-{{ loop.index0 }}" aria-label="{{ t('summary.chart_line_aria') }}"></canvas>
+        <details class="chart-data-table">
+          <summary>{{ t('ui.chart_data') }}</summary>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>{{ t('summary.chart_table_date') }}</th><th>{{ t('summary.chart_table_value') }}</th></tr></thead>
+              <tbody>
+                {% for p in s.accuracy_series %}
+                <tr><td>{{ p.date }}</td><td>{{ format_accuracy_pct(p.accuracy) }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
       </div>
       {% else %}
       <p class="empty">{{ t('summary.chart_line_empty') }}</p>
@@ -273,6 +288,18 @@
       <div class="chart-panel">
         <h4>{{ t('summary.chart_bar') }}</h4>
         <canvas id="chart-bar-{{ loop.index0 }}" aria-label="{{ t('summary.chart_bar_aria') }}"></canvas>
+        <details class="chart-data-table">
+          <summary>{{ t('ui.chart_data') }}</summary>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>{{ t('summary.chart_table_label') }}</th><th>{{ t('summary.chart_table_value') }}</th></tr></thead>
+              <tbody>
+                <tr><td>{{ s.student.name }}</td><td>{{ format_accuracy_pct(s.average_accuracy) }}</td></tr>
+                <tr><td>{{ t('summary.cohort_avg') }}</td><td>{{ format_accuracy_pct(c.cohort_avg_accuracy) }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
       </div>
       {% elif c.cohort_status != 'ok' %}
       <p class="empty">{{ t('summary.chart_bar_empty', reason=c.cohort_message or t('summary.chart_bar_reason')) }}</p>
@@ -282,6 +309,21 @@
       <div class="chart-panel">
         <h4>{{ t('summary.chart_doughnut') }}</h4>
         <canvas id="chart-doughnut-{{ loop.index0 }}" aria-label="{{ t('summary.chart_doughnut_aria') }}"></canvas>
+        {% if s.progress_distribution %}
+        <details class="chart-data-table">
+          <summary>{{ t('ui.chart_data') }}</summary>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>{{ t('summary.chart_table_label') }}</th><th>{{ t('summary.chart_table_count') }}</th></tr></thead>
+              <tbody>
+                {% for key, count in s.progress_distribution.items() %}
+                <tr><td>{{ s.progress_distribution_labels.get(key, key) if s.progress_distribution_labels else key }}</td><td>{{ count }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
+        {% endif %}
       </div>
       {% else %}
       <p class="empty">{{ t('summary.chart_doughnut_empty') }}</p>
@@ -293,6 +335,9 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script id="summary-chart-data" type="application/json">{{ summaries_chart|tojson }}</script>
 {% elif searched %}
-  <p class="empty">{{ t('summary.empty') }}</p>
+  <div class="empty-state" data-empty="filter">
+    <p class="empty-state__title">{{ t('summary.empty') }}</p>
+  </div>
 {% endif %}
+</div>
 {% endblock %}

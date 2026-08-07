@@ -29,6 +29,7 @@
   <script src="{{ url_for('static', filename='app.js') }}?v={{ static_version }}" defer></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
+  {% block backdrop %}{% endblock %}
   {% if auth_enabled and current_user %}
   {# Mobile nav: one nav + user-bar DOM only (AC3/AC4). Shell wraps for drawer; no duplicated links/logout. #}
   <header class="site-header" data-mobile-nav>
@@ -207,11 +208,21 @@
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
           {% for category, message in messages %}
-            <p class="flash flash-{{ category }}">{{ message }}</p>
+            <p class="flash flash-{{ category }}"{% if category == 'error' %} role="alert"{% endif %}>{{ message }}</p>
           {% endfor %}
         {% endif %}
       {% endwith %}
     </div>
+    <div class="sr-only" aria-live="polite" data-ui-live></div>
+    <script type="application/json" id="ui-feedback-i18n">{{ {
+      'processing': t('ui.processing'),
+      'querying': t('ui.querying'),
+      'deleting': t('ui.deleting'),
+      'confirmDelete': t('ui.confirm_delete'),
+      'dismiss': t('ui.dismiss'),
+      'viewLatest': t('ui.view_latest'),
+      'keepRetry': t('ui.keep_retry')
+    }|tojson }}</script>
 
     {% block content %}{% endblock %}
   </main>

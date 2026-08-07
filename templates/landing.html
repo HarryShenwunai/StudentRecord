@@ -2,6 +2,14 @@
 {% block title %}{{ t('landing.title') }}{% endblock %}
 {% block body_class %}landing-body{% endblock %}
 {% block main_class %}landing-main{% endblock %}
+{% block backdrop %}
+  <div class="paper-field" data-paper-field aria-hidden="true">
+    <span class="paper-field__wash"></span>
+    <span class="paper-field__light"></span>
+    <span class="paper-field__rule"></span>
+    <span class="paper-field__grain"></span>
+  </div>
+{% endblock %}
 {% block content %}
 <section class="landing-hero" aria-label="{{ t('landing.hero_aria') }}" data-landing-hero>
   <div class="landing-hero-copy" data-reveal="copy">
@@ -36,7 +44,7 @@
             <feTurbulence
               type="fractalNoise"
               baseFrequency="0.008 0.012"
-              numOctaves="2"
+              numOctaves="1"
               seed="7"
               result="fluid-noise"
               data-fluid-turbulence

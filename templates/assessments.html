@@ -58,7 +58,7 @@
   <h2>{{ t('assessments.list') }}</h2>
   {% if assessments %}
   <div class="table-wrap">
-    <table>
+    <table class="data-table">
       <thead>
         <tr>
           <th>{{ t('assessments.title_label') }}</th>
@@ -71,14 +71,16 @@
         <tr>
           <td>{{ a.title }}</td>
           <td>{{ a.item_ids|length }}</td>
-          <td><a class="btn btn-small" href="{{ url_for('assessment_detail', assessment_id=a.id) }}">{{ t('assessments.open') }}</a></td>
+          <td><a class="btn btn-sm" href="{{ url_for('assessment_detail', assessment_id=a.id) }}">{{ t('assessments.open') }}</a></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-  <p class="empty">{{ t('assessments.empty') }}</p>
+  <div class="empty-state" data-empty="system">
+    <p class="empty-state__title">{{ t('assessments.empty') }}</p>
+  </div>
   {% endif %}
 </section>
 {% endblock %}

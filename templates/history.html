@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 {% block title %}{{ t('history.title') }}{% endblock %}
+{% block body_class %}operate-workbench{% endblock %}
 {% block content %}
-<section class="page-head">
-  <h1>{{ t('history.heading') }}</h1>
-  <p class="lead">{{ t('history.lead') }}</p>
+<section class="workbench-head">
+  <div>
+    <h1>{{ t('history.heading') }}</h1>
+    <p class="lead">{{ t('history.lead') }}</p>
+  </div>
 </section>
 
 <section class="panel">
-  <form method="get" class="form-grid">
+  <form method="get" class="form-grid filter-bar" data-filter data-results="#history-results">
     <label>
       <span>{{ t('history.name') }} <em>*</em></span>
       <input type="text" name="name" required value="{{ name }}" placeholder="{{ t('history.name_ph') }}">
@@ -25,11 +28,12 @@
       <input type="date" name="date_to" value="{{ date_to }}">
     </label>
     <div class="form-actions span-2">
-      <button type="submit" class="btn btn-primary">{{ t('common.query') }}</button>
+      <button type="submit" class="btn btn-primary" data-loading-text="{{ t('ui.querying') }}">{{ t('common.query') }}</button>
     </div>
   </form>
 </section>
 
+<div id="history-results" data-results>
 {% if searched and results %}
   {% for item in results %}
   <section class="panel">
@@ -38,7 +42,7 @@
     <h3>{{ t('history.hw_heading', count=item.homeworks|length) }}</h3>
     {% if item.homeworks %}
     <div class="table-wrap">
-      <table>
+      <table class="data-table">
         <thead>
           <tr>
             <th>{{ t('common.date') }}</th>
@@ -51,7 +55,7 @@
         </thead>
         <tbody>
           {% for h in item.homeworks %}
-          <tr>
+          <tr data-row-id="hw-{{ h.id }}">
             <td>{{ h.date }}</td>
             <td>{{ h.module_name or t('common.dash') }}</td>
             <td>{{ h.content or t('common.dash') }}</td>
@@ -60,10 +64,10 @@
             {% if can_homework_write %}
             <td class="row-actions">
               <a class="btn btn-sm" href="{{ url_for('homework_edit', record_id=h.id) }}">{{ t('common.edit') }}</a>
-              <form method="post" action="{{ url_for('homework_delete', record_id=h.id) }}" class="inline-form" onsubmit="return confirm({{ t('homework.confirm_delete')|tojson }});">
+              <form method="post" action="{{ url_for('homework_delete', record_id=h.id) }}" class="inline-form" data-confirm-delete="{{ t('homework.confirm_delete') }}">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="next" value="{{ request.full_path }}">
-                <button type="submit" class="btn btn-sm btn-danger">{{ t('common.delete') }}</button>
+                <button type="submit" class="btn btn-sm btn-danger" data-loading-text="{{ t('ui.deleting') }}">{{ t('common.delete') }}</button>
               </form>
             </td>
             {% endif %}
@@ -79,7 +83,7 @@
     <h3>{{ t('history.def_heading', count=item.defects|length) }}</h3>
     {% if item.defects %}
     <div class="table-wrap">
-      <table>
+      <table class="data-table">
         <thead>
           <tr>
             <th>{{ t('common.module') }}</th>
@@ -92,7 +96,7 @@
         </thead>
         <tbody>
           {% for d in item.defects %}
-          <tr>
+          <tr data-row-id="def-{{ d.id }}">
             <td>{{ d.module_name }}</td>
             <td>{{ d.freq }}</td>
             <td><span class="badge badge-{{ d.progress|replace(' ', '-')|lower }}" data-progress-chip="{{ d.progress|replace(' ', '-')|lower }}">{{ progress_label(d.progress) }}</span></td>
@@ -101,10 +105,10 @@
             {% if can_defect_write %}
             <td class="row-actions">
               <a class="btn btn-sm" href="{{ url_for('defect_edit', record_id=d.id) }}">{{ t('common.edit') }}</a>
-              <form method="post" action="{{ url_for('defect_delete', record_id=d.id) }}" class="inline-form" onsubmit="return confirm({{ t('defects.confirm_delete')|tojson }});">
+              <form method="post" action="{{ url_for('defect_delete', record_id=d.id) }}" class="inline-form" data-confirm-delete="{{ t('defects.confirm_delete') }}">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="next" value="{{ request.full_path }}">
-                <button type="submit" class="btn btn-sm btn-danger">{{ t('common.delete') }}</button>
+                <button type="submit" class="btn btn-sm btn-danger" data-loading-text="{{ t('ui.deleting') }}">{{ t('common.delete') }}</button>
               </form>
             </td>
             {% endif %}
@@ -119,6 +123,9 @@
   </section>
   {% endfor %}
 {% elif searched %}
-  <p class="empty">{{ t('history.empty') }}</p>
+  <div class="empty-state" data-empty="filter">
+    <p class="empty-state__title">{{ t('history.empty') }}</p>
+  </div>
 {% endif %}
+</div>
 {% endblock %}

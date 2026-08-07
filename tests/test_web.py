@@ -115,12 +115,35 @@ def test_landing_when_logged_out(tmp_path):
         assert "is-drawn" not in html
         assert "常见问题" in html
         assert "为学校场景而设计" in html
+        # Persuade paper-field backdrop (logged-out only)
+        assert 'class="paper-field"' in html or "paper-field" in html
+        assert "data-paper-field" in html
+        assert "paper-field__wash" in html
+        assert "paper-field__light" in html
+        assert "paper-field__rule" in html
+        assert "paper-field__grain" in html
+        assert 'data-field-intensity="quiet"' not in html
         # Key / parent policy lives on register, not hero.
         register = c.get("/register")
         assert register.status_code == 200
         reg_html = register.data.decode("utf-8")
         assert "通行 Key" in reg_html
         assert "家长" in reg_html
+        assert "data-paper-field" in reg_html
+        assert 'data-field-intensity="quiet"' in reg_html
+        assert "paper-field__wash" in reg_html
+        assert "paper-field__light" in reg_html
+        assert "paper-field__rule" in reg_html
+        assert "paper-field__grain" in reg_html
+        login = c.get("/login")
+        assert login.status_code == 200
+        login_html = login.data.decode("utf-8")
+        assert "data-paper-field" in login_html
+        assert 'data-field-intensity="quiet"' in login_html
+        assert "paper-field__wash" in login_html
+        assert "paper-field__light" in login_html
+        assert "paper-field__rule" in login_html
+        assert "paper-field__grain" in login_html
 
 
 def test_home_stays_flat_no_marketing_hero(client):
@@ -139,6 +162,8 @@ def test_home_stays_flat_no_marketing_hero(client):
     assert "record-sheet" not in html
     assert "开始使用" not in html
     assert "注册账号" not in html
+    assert "paper-field" not in html
+    assert "data-paper-field" not in html
     # Home must not mount landing marketing hooks
     assert "data-landing-hero" not in html
     assert "data-landing-sheet" not in html
@@ -981,8 +1006,78 @@ def test_style_css_design_tokens_and_form_types(client):
         ".record-sheet",
         ".nav-text-link",
         "--touch-min:",
+        "--table-head:",
+        "--input-bg:",
+        ".data-table",
+        ".filter-bar",
+        ".status-pill",
+        ".empty-state",
+        ".block-loading",
+        ".btn-small",
+        '[data-theme="dark"]',
     ):
-        assert token in css
+        assert token in css, token
+    assert "background: var(--input-bg)" in css
+    # Table headers must use tokens (no light-only slate wash left on th)
+    assert "th {" in css
+    assert "--table-head" in css
+    dark_block = css.split('[data-theme="dark"]', 1)[-1][:2500]
+    assert "--table-head:" in dark_block
+    assert "--input-bg:" in dark_block
+
+
+def test_interaction_feedback_layer_and_attention_i18n(client):
+    """Shared feedback hooks, attention i18n, unified table classes."""
+    home = client.get("/").data.decode("utf-8")
+    assert "data-flash-list" in home
+    assert 'id="ui-feedback-i18n"' in home
+    assert "data-ui-live" in home
+    assert "ui.processing" not in home or '"processing"' in home
+
+    js = client.get("/static/app.js").data.decode("utf-8")
+    for fn in (
+        "initFilterBusy",
+        "initDeleteRows",
+        "initFlashEnhance",
+        "initAnalysisTabs",
+        "initConflictRecovery",
+        "createStatusPoller",
+        "LxFeedback",
+        "initDirtyForms",
+    ):
+        assert fn in js, fn
+    assert "main .panel" not in js or "never batch-reveal" in js or "Landing how-steps only" in js
+
+    att = client.get("/attention").data.decode("utf-8")
+    assert "全部年级" in att
+    assert "筛选" in att
+    assert "年级" in att
+    assert "option value=\"\">年级</option>" not in att
+    assert "filter-bar" in att
+    assert "data-results" in att
+    assert ">年级</span>" in att or "common.grade" not in att
+
+    students = client.get("/students").data.decode("utf-8")
+    assert "filter-bar" in students
+    assert "data-results" in students
+    assert "empty-state" in students or "data-table" in students
+    assert "btn-small" not in students
+    assert "workbench-head" in students
+
+    assessments = client.get("/assessments")
+    if assessments.status_code == 200:
+        ahtml = assessments.data.decode("utf-8")
+        assert "btn-small" not in ahtml
+        assert "btn-sm" in ahtml or "assessments" in ahtml
+
+    summary = client.get("/summary").data.decode("utf-8")
+    assert "filter-bar" in summary
+    assert "data-results" in summary
+
+    css = client.get("/static/style.css").data.decode("utf-8")
+    assert ".empty-state" in css
+    assert "skeleton-shine" in css
+    assert "--table-zebra:" in css
 
 
 def test_brand_svg_isometric_mark(client, tmp_path):
@@ -1521,14 +1616,44 @@ def test_pedagogy_styles_and_script_hooks(client):
         "reading-progress",
         "is-dragover",
         "data-empty-breath",
+        "@property --wash-x1",
+        "ink-spread",
+        "--field-grain-opacity",
+        "var(--header-guest-bg)",
+        ".paper-field",
     ):
         assert token in css, token
+    # Quiet intensity: theme-relative grain (light ~60% of 0.085; dark ~60% of 0.14)
+    assert '[data-field-intensity="quiet"]' in css
+    assert "[data-theme=\"dark\"] .paper-field[data-field-intensity=\"quiet\"]" in css or (
+        '[data-theme="dark"] .paper-field[data-field-intensity="quiet"]' in css
+    )
+    assert "--field-grain-opacity: 0.084" in css
+    # No-JS rule grid stays visible (opacity 1 base; fade is js-ready enhancement only)
+    rule_idx = css.find(".paper-field__rule {")
+    assert rule_idx != -1
+    rule_block = css[rule_idx : rule_idx + 500]
+    assert "opacity: 1" in rule_block or "opacity:1" in rule_block
+    # reduced-motion block must cover paper-field
+    reduce_idx = css.find("@media (prefers-reduced-motion: reduce)")
+    assert reduce_idx != -1
+    reduce_slice = css[reduce_idx : reduce_idx + 4500]
+    assert ".paper-field" in reduce_slice
     js = client.get("/static/app.js").data.decode("utf-8")
     assert "initBookHero" not in js
     assert "initBaySlider" not in js
     assert "initLandingGlow" not in js
     assert "initCountUp" not in js
     assert "initLandingParallax" in js
+    assert "initPaperField" in js
+    # visibility resume when tab becomes visible (mirror fluid)
+    assert "visibilitychange" in js
+    paper_idx = js.find("function initPaperField")
+    assert paper_idx != -1
+    paper_slice = js[paper_idx : js.find("function isLowEndDevice", paper_idx)]
+    assert "document.hidden" in paper_slice
+    assert "schedule()" in paper_slice
+    assert "targetX" in paper_slice and "curX" in paper_slice
     assert "initMagneticButton" not in js
     assert "initStoryAccordion" in js
     assert "initMobileNav" in js
@@ -1538,6 +1663,7 @@ def test_pedagogy_styles_and_script_hooks(client):
         "initLandingReveal",
         "initLandingParallax",
         "initLandingFluid",
+        "initPaperField",
         "initInkBridge",
         "initLandingSheetPlay",
         "initLandingCapSheetLink",
@@ -1554,13 +1680,20 @@ def test_pedagogy_styles_and_script_hooks(client):
         "initDropzoneMotion",
         "initStickyShadow",
         "initProgressChipMotion",
+        "initFilterBusy",
+        "initDeleteRows",
+        "initFlashEnhance",
+        "initAnalysisTabs",
+        "createStatusPoller",
     ):
         assert fn in js, fn
+    assert "LxFeedback" in js
     assert "isLandingPage" in js
     assert "isHomePage" in js
     assert "initInkBridge();" in js
     assert "initLandingParallax();" in js
     assert "initLandingFluid();" in js
+    assert "initPaperField();" in js
     assert "initCapRipple();" in js
     assert "initLandingScrollStack();" in js
     assert "initLandingFaq();" in js
@@ -1573,6 +1706,8 @@ def test_pedagogy_styles_and_script_hooks(client):
     assert "is-sprint" not in js
     assert '[data-parallax="mark"]' in js
     assert '[data-parallax="mesh"]' in js
+    assert "deviceMemory" in js
+    assert "Math.min(12," in js
 
     ped = client.get("/pedagogy")
     assert ped.status_code == 200

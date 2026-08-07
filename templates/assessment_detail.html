@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ assessment.title }} · {{ t('brand.short') }}{% endblock %}
+{% block body_class %}operate-workbench{% endblock %}
+{% block content %}
+<section class="workbench-head">
+  <div>
+    <h1>{{ assessment.title }}</h1>
+    <p class="lead">{{ t('assessments.detail_lead') }}</p>
+  </div>
+  <div class="workbench-actions">
+    <a class="btn" href="{{ url_for('assessments') }}">{{ t('common.back') }}</a>
+  </div>
+</section>
+
+<section class="panel workbench-panel">
+  <h2>{{ t('assessments.items') }}</h2>
+  <ol class="item-list">
+    {% for item in items %}
+    <li>
+      <strong>{{ item.prompt }}</strong>
+      <span class="meta">{{ t('assessments.max_score_val', score=item.maximum_score) }}</span>
+      {% for m in item.kp_mappings %}
+      <span class="status-chip status-muted">{{ m.kp_id }} · {{ '%.0f'|format(m.weight * 100) }}%</span>
+      {% endfor %}
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+
+<section class="panel workbench-panel">
+  <h2>{{ t('assessments.new_attempt') }}</h2>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="attempt">
+    <label>
+      <span>{{ t('common.stu_id') }} <em>*</em></span>
+      <select name="student_id" required>
+        <option value="">{{ t('common.select_student') }}</option>
+        {% for s in students %}
+        <option value="{{ s.id }}">{{ s.id }} — {{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      <span>{{ t('assessments.support_context') }}</span>
+      <select name="support_context">
+        <option value="INDEPENDENT">{{ t('assessments.ctx.independent') }}</option>
+        <option value="OPEN_BOOK">{{ t('assessments.ctx.open_book') }}</option>
+        <option value="HINTED">{{ t('assessments.ctx.hinted') }}</option>
+        <option value="TEACHER_GUIDED">{{ t('assessments.ctx.guided') }}</option>
+        <option value="UNKNOWN" selected>{{ t('assessments.ctx.unknown') }}</option>
+      </select>
+    </label>
+    <div class="form-actions span-2">
+      <button type="submit" class="btn btn-primary">{{ t('assessments.start_scoring') }}</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel workbench-panel">
+  <h2>{{ t('assessments.attempts') }}</h2>
+  {% if attempts %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t('common.stu_id') }}</th>
+          <th>{{ t('assessments.support_context') }}</th>
+          <th>{{ t('common.actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in attempts %}
+        <tr>
+          <td>{{ a.student_id }}</td>
+          <td>{{ a.support_context }}</td>
+          <td>
+            <a class="btn btn-small" href="{{ url_for('assessment_score', assessment_id=assessment.id, attempt_id=a.id) }}">{{ t('assessments.score') }}</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">{{ t('assessments.no_attempts') }}</p>
+  {% endif %}
+</section>
+{% endblock %}

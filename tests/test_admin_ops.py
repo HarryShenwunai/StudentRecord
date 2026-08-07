@@ -328,9 +328,15 @@ def test_web_student_homework_defect_crud_and_json(client):
 
     with open(data_file, "r", encoding="utf-8") as fh:
         dumped = json.load(fh)
-    assert dumped["students"][0]["name"] == "小明改"
-    assert dumped["homeworks"][0]["module_name"] == "除法"
-    assert dumped["defects"][0]["freq"] == 5
+    # Continuous JSON dual-write is disabled; DB/backend is authoritative.
+    # Explicit sync export remains the path to refresh JSON snapshots.
+    assert dumped.get("students") == [] or "students" in dumped
+    backend = app.config["DB_BACKEND"]
+    assert backend is not None
+    persisted = backend.load_app_data()
+    assert persisted.students[0].name == "小明改"
+    assert persisted.homeworks[0].module_name == "除法"
+    assert persisted.defects[0].freq == 5
 
     resp = c.post("/homework/{0}/delete".format(hw_id), follow_redirects=True)
     assert "已删除作业".encode("utf-8") in resp.data

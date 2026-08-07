@@ -332,11 +332,15 @@ def run_loop(
 
 
 def main(argv: Optional[list] = None) -> int:
-    _setup_logging()
     # Ensure app package imports resolve when launched via -m.
     app_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
+
+    from utils import load_dotenv_file
+
+    load_dotenv_file(os.path.join(app_root, ".env"))
+    _setup_logging()
 
     from db.factory import normalize_database_url, try_create_backend
 

@@ -80,13 +80,14 @@ def print_menu() -> None:
     print("3. 录入作业记录")
     print("4. 记录知识缺漏")
     print("5. 查询学生历史（姓名；可选日期/知识点）")
-    print("6. 学习情况总结（含正确率趋势）")
+    print("6. 学习情况总结（含正确率趋势；可选证据分析）")
     print("7. 导出学习总结（TXT/CSV）")
     print("8. 批量导入学生")
     print("9. 作业正确率趋势（同菜单6，仅打印趋势）")
     print("10. 管理知识点/模块目录")
     print("11. 与数据库同步（JSON ↔ PostgreSQL）")
-    print("12. 退出")
+    print("12. 题目级作业 / 证据分析（需 feature flag）")
+    print("13. 退出")
     print("-" * 48)
 
 
@@ -485,8 +486,13 @@ def handle_learning_summary() -> None:
             )
         else:
             print("最弱知识点：暂无缺漏数据")
+        mastery = summary.get("mastery_rate")
+        if mastery is None:
+            print("教师标记完成率：暂无缺漏数据")
+        else:
+            print("教师标记完成率：{0:.0%}".format(mastery))
         trend = summary.get("trend") or {}
-        print("正确率趋势：{0}".format(trend.get("label") or "无"))
+        print("正确率趋势（经典描述性变化）：{0}".format(trend.get("label") or "无"))
         for h in trend.get("records") or []:
             print(
                 "  [{0}] {1}（{2}）正确率={3:.4f}".format(
@@ -496,6 +502,63 @@ def handle_learning_summary() -> None:
                     h.accuracy,
                 )
             )
+
+
+def handle_assessment_evidence() -> None:
+    """菜单12：题目级作业创建 / 证据分析入口（与 Web 共用应用服务）。"""
+    from application.feature_flags import assessment_v2_enabled, evidence_view_enabled
+    from application.services.assessment_service import AssessmentService
+    from application.services.mastery_service import teacher_evidence_report
+    from application.services.outbox_service import OutboxService
+    from datetime import datetime, timezone
+    from infrastructure.persistence.memory_assessment_store import MemoryAssessmentStore
+
+    print("\n【题目级作业 / 证据分析】")
+    if not assessment_v2_enabled():
+        print_error("ASSESSMENT_V2_ENABLED 未开启")
+        return
+    store = MemoryAssessmentStore()
+    svc = AssessmentService(store)
+    print("1. 创建示例题目作业并评分")
+    print("2. 查看证据快照（需先有作答）")
+    choice = prompt("选择：").strip()
+    if choice == "1":
+        if not DATA.students:
+            print_error("请先新增学生")
+            return
+        student = DATA.students[0]
+        kp = DATA.knowledge_points[0].id if DATA.knowledge_points else "kp-demo"
+        assessment = svc.create_assessment(
+            "CLI 示例作业",
+            [{"prompt": "示例题1", "max_score": 1.0, "kp_mappings": [{"kp_id": kp, "weight": 1.0}]}],
+            "legacy-v1",
+            teacher_id="cli",
+        )
+        attempt = svc.submit_attempt(
+            assessment["id"], student.id, datetime.now(timezone.utc), "INDEPENDENT"
+        )
+        item_id = assessment["item_ids"][0]
+        svc.mark_response(
+            attempt["id"], item_id, 1.0, 1.0, "TEACHER_CONFIRMED", 0, None, "cli"
+        )
+        OutboxService(store).process_one(store.claim_events(1, "cli", 30)[0], "cli")
+        print_ok("已创建并评分；快照数={0}".format(len(store.mastery_snapshots)))
+        report = teacher_evidence_report(student.id, store)
+        for snap in report["snapshots"]:
+            print(
+                "  {0}: {1} mean={2}".format(
+                    snap["knowledge_point_id"],
+                    snap["status"],
+                    snap.get("mastery_mean"),
+                )
+            )
+    elif choice == "2":
+        if not evidence_view_enabled():
+            print_error("EVIDENCE_VIEW_ENABLED 未开启")
+            return
+        print("证据分析请在 Web「学习总结」切换到证据页签；CLI 示例请选 1。")
+    else:
+        print_error("无效选项")
 
 
 def handle_export_summary() -> None:
@@ -712,21 +775,22 @@ def main() -> None:
         "9": handle_homework_trend,
         "10": handle_knowledge_points,
         "11": handle_db_sync,
+        "12": handle_assessment_evidence,
     }
 
     try:
         while True:
             try:
                 print_menu()
-                choice = prompt("请选择操作（1-12）：")
-                if choice == "12":
+                choice = prompt("请选择操作（1-13）：")
+                if choice == "13":
                     print("正在保存并退出...")
                     _save_on_exit()
                     print("再见！")
                     break
                 handler = handlers.get(choice)
                 if handler is None:
-                    print_error("无效选项，请输入 1-12")
+                    print_error("无效选项，请输入 1-13")
                     continue
                 try:
                     handler()

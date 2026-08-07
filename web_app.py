@@ -1,6 +1,6 @@
 """学生作业与知识缺漏管理系统 – Web 入口（Flask）。
 
-PostgreSQL（或 memory://）为权威库；业务变更后双写导出同构 data.json。
+PostgreSQL（或 memory://）为权威库；JSON 仅保留显式导入/导出，不再持续双写。
 """
 
 from __future__ import annotations
@@ -46,12 +46,21 @@ from auth.service import (
 from auth.teacher_key import current_code, seconds_remaining
 from db.base import UserRecord
 from db.factory import normalize_database_url, try_create_backend
+from application.feature_flags import (
+    assessment_v2_enabled,
+    evidence_view_enabled,
+    mastery_shadow_enabled,
+)
+from application.services import classic_app_service
+from application.services.mastery_service import (
+    parent_evidence_report,
+    teacher_evidence_report,
+)
 from db.json_bridge import (
-    dual_write,
     export_app_data_to_bytes,
     import_app_data_from_fileobj,
-    sync_json_into_backend_if_empty,
 )
+from infrastructure.persistence.memory_assessment_store import MemoryAssessmentStore
 from models import PROGRESS_DISPLAY, VALID_PROGRESS, AppData, normalize_progress
 from services import (
     defect_service,
@@ -122,6 +131,10 @@ ENDPOINT_PERMS: Dict[str, str] = {
     "homework": "homework.write",
     "homework_edit": "homework.write",
     "homework_delete": "homework.write",
+    "assessments": "homework.write",
+    "assessment_detail": "homework.write",
+    "assessment_score": "homework.write",
+    "assessments_legacy_migrate": "homework.write",
     "photo_grade": "homework.write",
     "photo_grade_to_homework": "homework.write",
     "defects": "defects.write",
@@ -202,6 +215,11 @@ def create_app(
     ``database_url`` 默认读 ``DATABASE_URL``。
     测试请传入 ``memory://``。未配置库时 Web 仅显示配置提示页。
     """
+    # Local ``.env`` (gitignored). Already-set process env wins.
+    from utils import load_dotenv_file
+
+    load_dotenv_file()
+
     app = Flask(__name__)
     secret_key = (os.environ.get("FLASK_SECRET_KEY") or "").strip()
     if not secret_key:
@@ -244,7 +262,7 @@ def create_app(
             app.config["AUTH_ENABLED"] = True
             auth = AuthService(backend)
             auth.ensure_seed_admin()
-            sync_json_into_backend_if_empty(backend, path)
+            # JSON auto-import on empty DB removed — use explicit sync import/export.
             app.config["APP_DATA"] = backend.load_app_data()
     else:
         app.config["AUTH_ENABLED"] = False
@@ -252,6 +270,7 @@ def create_app(
 
     app.config["DB_BACKEND"] = backend
     app.config["AUTH_SERVICE"] = auth
+    app.config["ASSESSMENT_STORE"] = MemoryAssessmentStore()
 
     @app.teardown_appcontext
     def _teardown(_exc: Optional[BaseException]) -> None:
@@ -325,6 +344,9 @@ def create_app(
             "nav_manage": nav_manage,
             "can_summary": has_perm("summary.read"),
             "wrong_notebook_enabled": wn_enabled,
+            "assessment_v2_enabled": assessment_v2_enabled(),
+            "evidence_view_enabled": evidence_view_enabled(),
+            "mastery_shadow_enabled": mastery_shadow_enabled(),
             "greeting_name": greeting_name(user) if user else "",
             "truncate_analysis": photo_grade_service.truncate_analysis,
             "format_accuracy_pct": format_accuracy_pct,
@@ -358,14 +380,14 @@ def create_app(
         with _autosave_lock:
             try:
                 if backend_obj is not None:
-                    ok, msg = dual_write(backend_obj, data, json_path)
-                    if not ok:
-                        flash_msg(msg, "error")
+                    classic_app_service.persist_app_data(backend_obj, data)
                 else:
                     from storage import save_data
 
                     save_data(data, json_path)
             except OSError as exc:
+                flash_t("flash.autosave_fail", "error", error=str(exc))
+            except Exception as exc:  # noqa: BLE001
                 flash_t("flash.autosave_fail", "error", error=str(exc))
 
     def current_user() -> Optional[UserRecord]:
@@ -1529,8 +1551,16 @@ def create_app(
             n = 3
         if n < 1:
             n = 3
+        analysis_version = (request.values.get("analysis_version") or "classic").strip().lower()
+        if analysis_version not in ("classic", "evidence"):
+            analysis_version = "classic"
+        if analysis_version == "evidence" and not evidence_view_enabled():
+            analysis_version = "classic"
         summaries: List[Dict[str, Any]] = []
+        evidence_reports: List[Dict[str, Any]] = []
         searched = False
+        user = current_user()
+        is_parent = bool(user and user.role == "parent")
 
         if request.method == "POST" or name:
             searched = True
@@ -1543,7 +1573,7 @@ def create_app(
                     flash(msg_stu, "error")
                 else:
                     summaries = [
-                        stats_service.learning_summary(
+                        classic_app_service.learning_summary(
                             data,
                             student,
                             date_from=date_from,
@@ -1553,8 +1583,44 @@ def create_app(
                         )
                         for student in students_found
                     ]
+                    if analysis_version == "evidence":
+                        store = app.config["ASSESSMENT_STORE"]
+                        kp_names = {kp.id: kp.name for kp in data.knowledge_points}
+                        for student in students_found:
+                            if is_parent:
+                                report = parent_evidence_report(student.id, store)
+                            else:
+                                report = teacher_evidence_report(student.id, store)
+                            report["student"] = student
+                            report["classic"] = next(
+                                (s for s in summaries if s["student"].id == student.id),
+                                None,
+                            )
+                            for bucket in (
+                                report.get("snapshots")
+                                or report.get("mastering")
+                                or []
+                            ):
+                                if isinstance(bucket, dict) and "knowledge_point_id" in bucket:
+                                    bucket["knowledge_point_name"] = kp_names.get(
+                                        bucket["knowledge_point_id"],
+                                        bucket["knowledge_point_id"],
+                                    )
+                            for key in ("mastering", "needs_support", "insufficient"):
+                                for row in report.get(key) or []:
+                                    row["knowledge_point_name"] = kp_names.get(
+                                        row["knowledge_point_id"],
+                                        row["knowledge_point_id"],
+                                    )
+                            for snap in report.get("snapshots") or []:
+                                snap["knowledge_point_name"] = kp_names.get(
+                                    snap["knowledge_point_id"],
+                                    snap["knowledge_point_id"],
+                                )
+                            evidence_reports.append(report)
 
-        return render_template(
+        response = app.make_response(
+            render_template(
             "summary.html",
             name=name,
             date_from=(request.values.get("date_from") or "").strip(),
@@ -1562,11 +1628,18 @@ def create_app(
             knowledge=(request.values.get("knowledge") or "").strip(),
             n=n,
             summaries=summaries,
+            evidence_reports=evidence_reports,
+            analysis_version=analysis_version,
+            is_parent=is_parent,
             searched=searched,
             can_export=get_auth().user_has_perm(current_user(), "summary.export"),
             summaries_chart=[_summary_chart_payload(s) for s in summaries],
             age_from_birth_date=student_service.age_from_birth_date,
+            )
         )
+        if is_parent:
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.route("/summary/export")
     def summary_export():
@@ -2288,11 +2361,29 @@ def create_app(
             audience="parent" if is_parent else "teacher",
         )
 
+    from web.assessment_routes import register_assessment_routes
+
+    register_assessment_routes(
+        app,
+        require_perm=require_perm,
+        get_data=get_data,
+        current_user=current_user,
+        parent_scope_ids=parent_scope_ids,
+        filter_students_for_user=filter_students_for_user,
+        flash_t=flash_t,
+        flash_msg=flash_msg,
+    )
+
     return app
 
 
 def main() -> None:
     _setup_console_encoding()
+    from utils import load_dotenv_file
+
+    # Load before DATABASE_URL / PORT checks (create_app also loads; idempotent).
+    load_dotenv_file()
+
     data_path = DEFAULT_DATA_FILE
     if len(sys.argv) > 1:
         data_path = sys.argv[1]
@@ -2308,7 +2399,11 @@ def main() -> None:
 
     app = create_app(data_path=data_path, database_url=db_url or None)
     print("数据文件：{0}".format(app.config["DATA_PATH"]))
-    print("数据库：{0}".format(app.config["DATABASE_URL"] or "(未配置)"))
+    db_label = app.config["DATABASE_URL"] or "(未配置)"
+    if isinstance(db_label, str) and "://" in db_label and "@" in db_label:
+        scheme, _, rest = db_label.partition("://")
+        db_label = "{0}://***@{1}".format(scheme, rest.split("@", 1)[-1])
+    print("数据库：{0}".format(db_label))
     if app.config.get("DB_ERROR"):
         print("数据库连接失败，已进入配置提示模式：")
         print(app.config["DB_ERROR"])

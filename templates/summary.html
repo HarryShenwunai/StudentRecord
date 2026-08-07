@@ -1,13 +1,17 @@
 {% extends "base.html" %}
 {% block title %}{{ t('summary.title') }}{% endblock %}
+{% block body_class %}{% if is_parent %}parent-read{% else %}operate-workbench{% endif %}{% endblock %}
 {% block content %}
-<section class="page-head">
-  <h1>{{ t('summary.heading') }}</h1>
-  <p class="lead">{{ t('summary.lead') }}</p>
+{% from "_evidence_partials.html" import teacher_evidence_block, parent_report_block with context %}
+<section class="workbench-head">
+  <div>
+    <h1>{{ t('summary.heading') }}</h1>
+    <p class="lead">{% if is_parent %}{{ t('summary.lead_parent') }}{% else %}{{ t('summary.lead') }}{% endif %}</p>
+  </div>
 </section>
 
 <section class="panel">
-  <form method="get" class="form-grid">
+  <form method="get" class="form-grid" id="summary-filter-form">
     <label>
       <span>{{ t('history.name') }} <em>*</em></span>
       <input type="text" name="name" required value="{{ name }}" placeholder="{{ t('history.name_ph') }}">
@@ -28,9 +32,12 @@
       <span>{{ t('summary.window') }}</span>
       <input type="number" name="n" min="2" max="20" value="{{ n }}" placeholder="{{ t('summary.window_ph') }}">
     </label>
+    {% if evidence_view_enabled %}
+    <input type="hidden" name="analysis_version" id="analysis-version-field" value="{{ analysis_version }}">
+    {% endif %}
     <div class="form-actions span-2">
       <button type="submit" class="btn btn-primary" data-loading-text="{{ t('summary.generating') }}">{{ t('summary.generate') }}</button>
-      {% if name and can_export %}
+      {% if name and can_export and not is_parent %}
       <a class="btn" href="{{ url_for('summary_export', name=name, knowledge=knowledge, date_from=date_from, date_to=date_to, fmt='txt') }}">{{ t('summary.export_txt') }}</a>
       <a class="btn" href="{{ url_for('summary_export', name=name, knowledge=knowledge, date_from=date_from, date_to=date_to, fmt='csv') }}">{{ t('summary.export_csv') }}</a>
       {% endif %}
@@ -38,10 +45,41 @@
   </form>
 </section>
 
-{% if searched and summaries %}
+{% if evidence_view_enabled %}
+<div class="analysis-tabs" role="tablist" aria-label="{{ t('summary.analysis_tabs') }}">
+  <a
+    role="tab"
+    id="tab-classic"
+    class="analysis-tab{% if analysis_version == 'classic' %} is-active{% endif %}"
+    href="{{ url_for('summary', name=name, knowledge=knowledge, date_from=date_from, date_to=date_to, n=n, analysis_version='classic') }}"
+    aria-selected="{{ 'true' if analysis_version == 'classic' else 'false' }}"
+  >{{ t('summary.tab_classic') }}</a>
+  <a
+    role="tab"
+    id="tab-evidence"
+    class="analysis-tab{% if analysis_version == 'evidence' %} is-active{% endif %}"
+    href="{{ url_for('summary', name=name, knowledge=knowledge, date_from=date_from, date_to=date_to, n=n, analysis_version='evidence') }}"
+    aria-selected="{{ 'true' if analysis_version == 'evidence' else 'false' }}"
+  >{{ t('summary.tab_evidence') }}</a>
+</div>
+{% endif %}
+
+{% if analysis_version == 'evidence' and evidence_view_enabled %}
+  {% if searched and evidence_reports %}
+    {% for report in evidence_reports %}
+      {% if is_parent %}
+        {{ parent_report_block(report) }}
+      {% else %}
+        {{ teacher_evidence_block(report) }}
+      {% endif %}
+    {% endfor %}
+  {% elif searched %}
+    <p class="empty">{{ t('evidence.empty') }}</p>
+  {% endif %}
+{% elif searched and summaries %}
   {% for s in summaries %}
   {% set c = s.cohort or {} %}
-  <section class="panel summary-block" data-summary-index="{{ loop.index0 }}">
+  <section class="panel summary-block" data-summary-index="{{ loop.index0 }}" id="classic-panel-{{ loop.index0 }}">
     <h2>{{ t('summary.student_heading', name=s.student.name, id=s.student.id) }}</h2>
     <p class="meta">
       {{ t('summary.meta_grade', grade=s.student.grade or t('common.unset')) }}
@@ -96,6 +134,7 @@
 
     {% set trend = s.trend %}
     <h3 class="trend-heading">{{ t('summary.trend') }}</h3>
+    <p class="meta">{{ t('summary.trend_descriptive') }}</p>
     <p class="trend-label trend-{{ trend.direction }}">{{ trend.label }}</p>
     {% if trend.accuracies %}
     <div class="trend-chart" role="img" aria-label="{{ t('summary.trend_aria') }}">

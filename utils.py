@@ -2,11 +2,42 @@
 
 from __future__ import annotations
 
+import os
 import random
 import string
 import sys
 from datetime import datetime
 from typing import Optional, Tuple
+
+
+def load_dotenv_file(path: Optional[str] = None, *, override: bool = False) -> bool:
+    """Load ``KEY=VALUE`` pairs from a local ``.env`` into ``os.environ``.
+
+    Does not override keys already set in the process environment unless
+    ``override`` is True. Returns True when the file existed and was read.
+    """
+    if path is None:
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if not os.path.isfile(path):
+        return False
+    try:
+        with open(path, encoding="utf-8") as handle:
+            for raw in handle:
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, value = line.partition("=")
+                key = key.strip()
+                if not key:
+                    continue
+                value = value.strip()
+                if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                    value = value[1:-1]
+                if override or key not in os.environ:
+                    os.environ[key] = value
+    except OSError:
+        return False
+    return True
 
 
 def now_str() -> str:

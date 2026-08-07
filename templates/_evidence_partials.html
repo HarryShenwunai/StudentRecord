@@ -1,0 +1,164 @@
+{# Teacher evidence partial — Operate density #}
+{% macro teacher_evidence_block(report) %}
+<section class="panel evidence-block" data-evidence-role="teacher">
+  <div class="workbench-head compact">
+    <div>
+      <h2>{{ t('evidence.teacher_heading', name=report.student.name, id=report.student.id) }}</h2>
+      <p class="lead">{{ t('evidence.teacher_lead') }}</p>
+    </div>
+  </div>
+  {% if not report.snapshots %}
+  <p class="empty">{{ t('evidence.empty') }}</p>
+  {% else %}
+  <div class="table-wrap">
+    <table class="evidence-table">
+      <thead>
+        <tr>
+          <th>{{ t('common.module') }}</th>
+          <th>{{ t('evidence.status') }}</th>
+          <th>{{ t('evidence.mean') }}</th>
+          <th>{{ t('evidence.interval') }}</th>
+          <th>{{ t('evidence.weight') }}</th>
+          <th>{{ t('evidence.counts') }}</th>
+          <th>{{ t('evidence.versions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for snap in report.snapshots %}
+        <tr>
+          <td>
+            {{ snap.knowledge_point_name }}
+            {% if snap.legacy_summary %}
+            <span class="status-chip status-muted">{{ t('evidence.legacy_grain') }}</span>
+            {% endif %}
+          </td>
+          <td>
+            <span class="status-chip status-{{ snap.status|lower }}">{{ t('evidence.status.' + snap.status) }}</span>
+          </td>
+          <td>
+            {% if snap.status == 'INSUFFICIENT_EVIDENCE' %}
+              {{ t('evidence.insufficient_short') }}
+            {% else %}
+              {{ '%.0f'|format((snap.mastery_mean or 0) * 100) }}%
+            {% endif %}
+          </td>
+          <td>
+            {% if snap.status == 'INSUFFICIENT_EVIDENCE' %}
+              {{ t('common.dash') }}
+            {% else %}
+            <div class="interval-bar" role="img" aria-label="{{ t('evidence.interval_aria', low=('%.0f'|format((snap.credible_interval_lower or 0)*100)), high=('%.0f'|format((snap.credible_interval_upper or 0)*100))) }}">
+              <span class="interval-band" style="--lo: {{ ((snap.credible_interval_lower or 0)*100)|round(1) }}%; --hi: {{ ((snap.credible_interval_upper or 0)*100)|round(1) }}%; --mean: {{ ((snap.mastery_mean or 0)*100)|round(1) }}%"></span>
+            </div>
+            <span class="meta">{{ '%.0f'|format((snap.credible_interval_lower or 0)*100) }}%–{{ '%.0f'|format((snap.credible_interval_upper or 0)*100) }}%</span>
+            {% endif %}
+          </td>
+          <td>{{ '%.2f'|format(snap.effective_evidence_weight or 0) }}</td>
+          <td class="meta">
+            {{ t('evidence.count_line', raw=snap.raw_response_count or 0, items=snap.distinct_item_count or 0, dates=snap.distinct_date_count or 0, ind=snap.independent_count or 0, delayed=snap.delayed_independent_count or 0) }}
+          </td>
+          <td class="meta">{{ snap.model_version }} / {{ snap.policy_version }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{# Parent evidence partial — Read narrative #}
+{% macro parent_report_block(report) %}
+<article class="parent-report" data-evidence-role="parent">
+  <header class="parent-report-head">
+    <h2>{{ t('parent_report.heading', name=report.student.name) }}</h2>
+    <p class="meta">
+      {% if report.updated_at %}
+        {{ t('parent_report.updated', when=report.updated_at) }}
+      {% else %}
+        {{ t('parent_report.no_update') }}
+      {% endif %}
+    </p>
+  </header>
+
+  <section class="parent-section">
+    <h3>{{ t('parent_report.overview') }}</h3>
+    {% set classic = report.classic %}
+    {% if classic %}
+    <dl class="summary-dl parent-overview">
+      <div>
+        <dt>{{ t('summary.avg_accuracy') }}</dt>
+        <dd>{% if classic.average_accuracy is none %}{{ t('summary.no_hw') }}{% else %}{{ format_accuracy_pct(classic.average_accuracy) }}{% endif %}</dd>
+      </div>
+      <div>
+        <dt>{{ t('summary.hw_count') }}</dt>
+        <dd>{{ classic.homework_count }}</dd>
+      </div>
+    </dl>
+    {% else %}
+    <p class="empty">{{ t('parent_report.no_classic') }}</p>
+    {% endif %}
+  </section>
+
+  <section class="parent-section">
+    <h3>{{ t('parent_report.mastering') }}</h3>
+    {% if report.mastering %}
+    <ul class="kp-list">
+      {% for row in report.mastering %}
+      <li><span class="status-chip status-{{ row.status|lower }}">{{ row.label }}</span> {{ row.knowledge_point_name }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">{{ t('parent_report.none_yet') }}</p>
+    {% endif %}
+  </section>
+
+  <section class="parent-section">
+    <h3>{{ t('parent_report.needs_support') }}</h3>
+    {% if report.needs_support %}
+    <ul class="kp-list">
+      {% for row in report.needs_support %}
+      <li><span class="status-chip status-needs_support">{{ row.label }}</span> {{ row.knowledge_point_name }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">{{ t('parent_report.no_support_needed') }}</p>
+    {% endif %}
+  </section>
+
+  <section class="parent-section">
+    <h3>{{ t('parent_report.insufficient') }}</h3>
+    <p class="meta">{{ t('parent_report.insufficient_note') }}</p>
+    {% if report.insufficient %}
+    <ul class="kp-list">
+      {% for row in report.insufficient %}
+      <li><span class="status-chip status-insufficient_evidence">{{ row.label }}</span> {{ row.knowledge_point_name }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">{{ t('parent_report.none_insufficient') }}</p>
+    {% endif %}
+  </section>
+
+  <section class="parent-section">
+    <h3>{{ t('parent_report.recent_change') }}</h3>
+    {% set trend = report.classic.trend if report.classic else none %}
+    {% if trend %}
+    <p class="trend-label trend-{{ trend.direction }}">{{ trend.label }}</p>
+    <p class="meta">{{ t('parent_report.descriptive_note') }}</p>
+    {% else %}
+    <p class="empty">{{ t('parent_report.no_trend') }}</p>
+    {% endif %}
+  </section>
+
+  <section class="parent-section">
+    <h3>{{ t('parent_report.suggestions') }}</h3>
+    {% if report.classic and report.classic.strategy_hints %}
+    <ul class="hint-list">
+      {% for h in report.classic.strategy_hints %}<li>{{ h }}</li>{% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">{{ t('parent_report.no_suggestions') }}</p>
+    {% endif %}
+  </section>
+</article>
+{% endmacro %}

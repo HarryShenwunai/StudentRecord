@@ -57,7 +57,7 @@
           <div class="md-menu nav-group nav-group-record" data-md-menu>
             <button
               type="button"
-              class="md-menu-trigger{% if request.endpoint in ('students', 'students_import', 'homework', 'homework_edit', 'photo_grade', 'photo_grade_to_homework', 'defects', 'defect_edit', 'knowledge_points', 'wrong_notebook', 'wrong_notebook_detail', 'wrong_notebook_edit', 'wrong_notebook_retry', 'wrong_notebook_apply_ai', 'wrong_notebook_delete') %} is-active{% endif %}"
+              class="md-menu-trigger{% if request.endpoint in ('students', 'students_import', 'homework', 'homework_edit', 'assessments', 'assessment_detail', 'assessment_score', 'photo_grade', 'photo_grade_to_homework', 'defects', 'defect_edit', 'knowledge_points', 'wrong_notebook', 'wrong_notebook_detail', 'wrong_notebook_edit', 'wrong_notebook_retry', 'wrong_notebook_apply_ai', 'wrong_notebook_delete') %} is-active{% endif %}"
               aria-expanded="false"
               aria-haspopup="menu"
               data-md-menu-trigger
@@ -68,6 +68,9 @@
               {% endif %}
               {% if has_perm('homework.write') %}
               <a role="menuitem" href="{{ url_for('homework') }}" {% if request.endpoint in ('homework', 'homework_edit') %}class="active" aria-current="page"{% endif %}>{{ t('nav.homework') }}</a>
+              {% if assessment_v2_enabled %}
+              <a role="menuitem" href="{{ url_for('assessments') }}" {% if request.endpoint in ('assessments', 'assessment_detail', 'assessment_score') %}class="active" aria-current="page"{% endif %}>{{ t('nav.assessments') }}</a>
+              {% endif %}
               <a role="menuitem" href="{{ url_for('photo_grade') }}" {% if request.endpoint in ('photo_grade', 'photo_grade_to_homework') %}class="active" aria-current="page"{% endif %}>{{ t('nav.photo_grade') }}</a>
               {% endif %}
               {% if wrong_notebook_enabled and has_perm('wrong_notebook.read') %}

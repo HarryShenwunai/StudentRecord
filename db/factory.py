@@ -7,7 +7,8 @@ import re
 from typing import Any, Optional, Tuple
 from urllib.parse import urlparse, unquote
 
-from db.memory_store import MemoryBackend
+from db.sqlalchemy_store import SqlAlchemyBackend
+from infrastructure.persistence.errors import SchemaNotReadyError
 
 
 class DatabaseConnectionError(RuntimeError):
@@ -84,23 +85,19 @@ def create_backend(database_url: Optional[str] = None) -> Any:
     """
     Build a backend.
 
-    - ``memory://`` → in-memory (tests)
+    - ``memory://`` → shared SQLite/SQLAlchemy backend (tests/local)
     - ``postgresql://...`` / ``postgres://...`` → PostgreSQL
     """
     url = normalize_database_url(database_url)
     if not url:
         raise ValueError("未配置 DATABASE_URL")
     if is_memory_url(url):
-        backend = MemoryBackend()
-        backend.ensure_schema()
-        return backend
+        return SqlAlchemyBackend(url)
     if url.startswith("postgres://") or url.startswith("postgresql://"):
-        from db.postgres_store import PostgresBackend
-
         try:
-            backend = PostgresBackend(url)
-            backend.ensure_schema()
-            return backend
+            return SqlAlchemyBackend(url, create_schema=False)
+        except SchemaNotReadyError as exc:
+            raise DatabaseConnectionError(str(exc)) from exc
         except Exception as exc:  # noqa: BLE001 – surface as friendly error
             raise DatabaseConnectionError(explain_connection_failure(url, exc)) from exc
     raise ValueError(

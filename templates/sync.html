@@ -1,28 +1,33 @@
 {% extends "base.html" %}
 {% block title %}{{ t('sync.title') }}{% endblock %}
+{% block body_class %}operate-workbench{% endblock %}
 {% block content %}
-<section class="page-head">
-  <h1>{{ t('sync.heading') }}</h1>
-  <p class="lead">{{ t('sync.lead') }}</p>
+<section class="workbench-head">
+  <div>
+    <h1>{{ t('sync.heading') }}</h1>
+    <p class="lead">{{ t('sync.lead') }}</p>
+  </div>
 </section>
 
-<section class="panel">
-  <h2>当前数据库业务数据</h2>
+<section class="panel panel-danger">
+  <div class="panel__head">
+    <h2>{{ t('sync.data_heading') }}</h2>
+  </div>
   <ul class="plain-list">
-    <li>学生 {{ student_count }} · 作业 {{ homework_count }} · 缺漏 {{ defect_count }} · 知识点 {{ kp_count }}</li>
+    <li>{{ t('sync.counts', students=student_count, homework=homework_count, defects=defect_count, kp=kp_count) }}</li>
   </ul>
   <div class="actions sync-actions">
-    <a class="btn btn-primary" href="{{ url_for('data_sync_download') }}">下载备份到本机</a>
+    <a class="btn btn-primary" href="{{ url_for('data_sync_download') }}">{{ t('sync.download') }}</a>
   </div>
   <form method="post" enctype="multipart/form-data" class="actions sync-actions"
-        onsubmit="return confirm('将用上传的 JSON 整表替换数据库业务数据（账号不受影响）？');">
+        data-confirm-delete="{{ t('sync.confirm_import') }}">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="upload">
     <label>
-      选择备份文件
+      {{ t('sync.pick_file') }}
       <input type="file" name="backup" accept=".json,application/json" required data-file-preview="names">
     </label>
-    <button class="btn" type="submit" data-loading-text="正在导入…">从本机选择文件并导入</button>
+    <button class="btn btn-danger" type="submit" data-loading-text="{{ t('ui.processing') }}">{{ t('sync.import') }}</button>
   </form>
 </section>
 {% endblock %}

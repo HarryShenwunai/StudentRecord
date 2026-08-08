@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="page-shell"><h1>诊断详情</h1><p>{{ diagnosis.diagnosis_type }}{% if diagnosis.concept %}：{{ diagnosis.concept }}{% endif %}</p><p>状态：{{ diagnosis.status }}</p>
+  <section class="record-panel" aria-labelledby="review-heading"><h2 id="review-heading">教师确认</h2>
+    <form method="post" action="{{ url_for('diagnosis_confirm', diagnosis_id=diagnosis.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><label>类型<select name="diagnosis_type"><option value="{{ diagnosis.diagnosis_type }}">{{ diagnosis.diagnosis_type }}</option><option value="MISCONCEPTION">概念误解</option><option value="PROCEDURAL_ERROR">过程错误</option><option value="LEARNING_BEHAVIOUR">学习行为</option><option value="INCOMPLETE_EVIDENCE">证据不足</option></select></label><label>具体概念<input name="concept" value="{{ diagnosis.concept or '' }}"></label><label>理由<textarea name="rationale" rows="3"></textarea></label><button class="button button-primary" type="submit">确认</button></form>
+    <form method="post" action="{{ url_for('diagnosis_modify', diagnosis_id=diagnosis.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="diagnosis_type" value="{{ diagnosis.diagnosis_type }}"><label>修改理由<textarea name="rationale" rows="2"></textarea></label><button class="button button-secondary" type="submit">修改并确认</button></form>
+    <form method="post" action="{{ url_for('diagnosis_reject', diagnosis_id=diagnosis.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><label>驳回理由<textarea name="rationale" rows="2"></textarea></label><button class="button button-secondary" type="submit">驳回</button></form>
+  </section>
+  <ul>{% for revision in diagnosis.revisions %}<li>{{ revision.status }} · {{ revision.actor_id }}</li>{% endfor %}</ul>
+</main>
+{% endblock %}

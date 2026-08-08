@@ -519,8 +519,17 @@
 
     function schedulePoll(ms) {
       clearPoll();
+      if (document.hidden) return;
       pollTimer = setTimeout(runPoll, ms);
     }
+
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) {
+        clearPoll();
+      } else if (Object.keys(activeIds).length && !stoppedForAuth) {
+        schedulePoll(0);
+      }
+    });
 
     function updateTableRow(item) {
       if (!tbody || !item || !item.id) return;
@@ -723,7 +732,10 @@
                 stoppedForAuth = true;
                 throw new Error("auth");
               }
-              if (pack.res.status === 429 || pack.res.status === 503) {
+              // Retry only transient storage/DB unavailability. Do not retry 429:
+              // active-limit is not transient, and reusing client_request_id after a
+              // soft-deleted quota row previously returned a dead upload URL.
+              if (pack.res.status === 503) {
                 return requestSign().then(function (retryPack) {
                   if (retryPack.res.status === 401 || retryPack.res.status === 403) {
                     stoppedForAuth = true;

@@ -67,9 +67,9 @@ def render_summary_txt(summaries: List[Dict[str, Any]]) -> str:
             )
         mastery = summary.get("mastery_rate")
         if mastery is None:
-            lines.append("掌握率：暂无缺漏数据")
+            lines.append("教师标记完成率：暂无缺漏数据")
         else:
-            lines.append("掌握率：{0:.0%}".format(mastery))
+            lines.append("教师标记完成率：{0:.0%}".format(mastery))
         if summary["top_weak_module"]:
             lines.append(
                 "最弱知识点：{0}（累计频次 {1}）".format(

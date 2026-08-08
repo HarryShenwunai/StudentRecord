@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ t('assessments.title') }}{% endblock %}
+{% block body_class %}operate-workbench{% endblock %}
+{% block content %}
+<section class="workbench-head">
+  <div>
+    <h1>{{ t('assessments.heading') }}</h1>
+    <p class="lead">{{ t('assessments.lead') }}</p>
+  </div>
+  <div class="workbench-actions">
+    <a class="btn" href="{{ url_for('homework') }}">{{ t('assessments.classic_link') }}</a>
+    <form method="post" action="{{ url_for('assessments_legacy_migrate') }}" class="inline-form">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn">{{ t('assessments.migrate_legacy') }}</button>
+    </form>
+  </div>
+</section>
+
+<section class="panel workbench-panel">
+  <h2>{{ t('assessments.create') }}</h2>
+  <form method="post" class="form-grid" novalidate>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <label class="span-2">
+      <span>{{ t('assessments.title_label') }} <em>*</em></span>
+      <input type="text" name="title" required placeholder="{{ t('assessments.title_ph') }}">
+    </label>
+    <div class="span-2 assessment-items" data-assessment-items>
+      <p class="meta">{{ t('assessments.items_help') }}</p>
+      {% for i in range(2) %}
+      <div class="assessment-item-row form-grid">
+        <label class="span-2">
+          <span>{{ t('assessments.item_prompt') }}</span>
+          <input type="text" name="item_prompt" {% if loop.first %}required{% endif %}>
+        </label>
+        <label>
+          <span>{{ t('assessments.item_max') }}</span>
+          <input type="number" name="item_max_score" min="0.01" step="0.01" value="1">
+        </label>
+        <label>
+          <span>{{ t('common.module') }}</span>
+          <input type="text" name="item_knowledge" list="kp-list" placeholder="{{ t('assessments.kp_ph') }}">
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+    <datalist id="kp-list">
+      {% for kp in knowledge_points %}
+      <option value="{{ kp.name }}"></option>
+      {% endfor %}
+    </datalist>
+    <div class="form-actions span-2">
+      <button type="submit" class="btn btn-primary">{{ t('assessments.save') }}</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel workbench-panel">
+  <h2>{{ t('assessments.list') }}</h2>
+  {% if assessments %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ t('assessments.title_label') }}</th>
+          <th>{{ t('assessments.item_count') }}</th>
+          <th>{{ t('common.actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in assessments %}
+        <tr>
+          <td>{{ a.title }}</td>
+          <td>{{ a.item_ids|length }}</td>
+          <td><a class="btn btn-sm" href="{{ url_for('assessment_detail', assessment_id=a.id) }}">{{ t('assessments.open') }}</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state" data-empty="system">
+    <p class="empty-state__title">{{ t('assessments.empty') }}</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

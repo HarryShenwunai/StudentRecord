@@ -1,88 +1,37 @@
-# 学生作业与知识缺漏管理系统
+# Student Homework System application
 
-面向教师（及管理员、家长）的本地工具：管理学生信息、作业记录与知识缺漏，并支持历史查询与学习情况总结。
+This directory contains the Flask Web app, CLI, application services, SQLAlchemy repositories, workers, templates, and Alembic migrations. The repository root is the product/documentation entry point; this file is the developer runbook.
 
-- **业务数据**：**PostgreSQL** 为权威库；本机可有同构 `data.json`（CLI / 双写快照）
-- **账号与权限**：仅存 PostgreSQL（或测试用内存库）；**不写入 JSON 备份**
-- **拍照判卷 API 设置**：存 `app_settings` 表；**不写入业务 JSON 备份**
-- **交互**：命令行（CLI）与网页（Flask）；Web 需登录
-- **Web 数据同步**：浏览器下载/上传 JSON 备份（不依赖服务器上的 `data.json` 路径）
+## Composition boundary
 
-## 环境要求
+```
+web_app.py / main.py / workers/*
+        -> application services (commands and queries)
+        -> SqlAlchemyUnitOfWork + RepositoryBundle
+        -> PostgreSQL (Alembic head 0009)
+```
 
-- Python 3.8+
-- Web：`flask`、`psycopg[binary]`、`httpx`；测试：`pytest`
-- 生产 / 联调：PostgreSQL 实例，并设置 `DATABASE_URL`
+Entrypoints do not import ORM models, sessions, engines, or legacy persistence stores. Repository modules own SQL and queue locking. A UoW owns one transaction; application commands never call `session.commit()`.
 
-## 安装
+## Run
 
-```bash
-cd student_homework_system
+```powershell
 pip install -r requirements.txt
-```
-
-## 数据库与登录（Web）
-
-设置连接串（请换成你本机真实用户名/密码；`user:pass` 只是占位符，不能直接用）：
-
-```powershell
-# Windows PowerShell — 常见默认超级用户是 postgres
-$env:DATABASE_URL = "postgresql://postgres:你的密码@localhost:5432/homework"
-$env:FLASK_SECRET_KEY = "请换成随机长字符串"
-```
-
-若库不存在，可先用 `psql` 执行：`CREATE DATABASE homework;`
-
-测试可不装 PostgreSQL，使用进程内存储：
-
-```powershell
-$env:DATABASE_URL = "memory://"
-```
-
-首次启动 Web 且用户表为空时，自动创建管理员：
-
-| 用户名 | 密码 |
-|--------|------|
-| `admin` | `Admin123!` |
-
-请登录后立即修改密码。教师可用邮箱自助注册，但须填写管理员展示的 **通行 Key**（约每 60 秒轮换）；**家长**账号仍由管理员创建并绑定子女。
-
-### 注册与登录
-
-- **教师通行 Key**：基于服务端密钥的 6 位动态码（60 秒一步，校验接受相邻 ±1 窗口）。管理员在「用户与权限」页查看当前 Key 与剩余秒数；也可 `GET /api/teacher-key`（需 `users.manage`）。
-- **环境变量**：优先 `TEACHER_ACCESS_SECRET`；未设置时由 `FLASK_SECRET_KEY`（或开发默认值）派生。生产请显式配置。
-- **注册**：`/register`，填写邮箱、称呼、通行 Key、密码；成功后自动登录并进入问候首页。无 Key / 错误 Key 会拒绝。
-- **登录**：可用 **邮箱** 或 **用户名** 与密码；各角色登录均不需要通行 Key（Key 仅用于教师注册）。
-- **未登录访问 `/`**：产品介绍落地页（登录 / 教师注册）。
-- **已登录访问 `/`**：问候首页（如「你好，张老师」）与按权限的功能入口。
-
-### 角色与权限
-
-| 角色 | 默认能力 |
-|------|----------|
-| 管理员 | 全部权限，可管理用户与数据备份上传/下载 |
-| 教师 | 默认可新增/导入学生与作业等（无用户管理）；编辑/删除学生档案需管理员确认授予 `students.edit` |
-| 家长 | 仅查看已绑定子女的历史 / 总结 / 趋势 |
-
-管理员可在「用户与权限」页微调勾选权限；家长即使被误勾写权限，服务端也会拒绝写操作。SQL 一律参数化，用户名/密码/角色/权限码均做格式校验。
-
-### 运行网页
-
-```bash
+Copy-Item .env.example .env
 python web_app.py
 ```
 
-浏览器打开 [http://127.0.0.1:5000](http://127.0.0.1:5000)
+For a local smoke run, `DATABASE_URL=memory://` uses an in-process SQLAlchemy SQLite test bootstrap; this custom URL is not an Alembic target. PostgreSQL deployments must run `alembic upgrade head` before enabling feature groups; startup only reports readiness and never creates tables. See `../docs/DEPLOYMENT.md` and `../docs/OPERATIONS.md`.
 
-未配置 `DATABASE_URL` 时，页面会提示如何配置（登录不可用）。
+The three process commands are:
 
-## 运行（命令行）
-
-```bash
-python main.py
+```text
+gunicorn 'web_app:create_app()' --bind 0.0.0.0:$PORT
+python -m workers.mastery_worker
+python -m services.wrong_notebook_worker
 ```
 
-可选数据文件：`python main.py D:\temp\my_data.json`
+The last command is a compatibility process adapter; business claim/process/fail operations are application services and UoW repositories.
 
 CLI **不登录**，直接读写本机路径上的 JSON。菜单 **11** 可在配置了 `DATABASE_URL` 时与数据库双向同步（开发者用）：
 
@@ -228,25 +177,12 @@ GitHub 仓库根目录是 `software/`，应用在子目录 `student_homework_sys
 5. 根目录启动命令（与 `Procfile` 一致）：`gunicorn 'web_app:create_app()' --chdir student_homework_system --bind 0.0.0.0:$PORT --workers 1 --threads 2 --worker-class gthread --timeout 180`
 
 本地在子目录内用 gunicorn：
+## Tests and checks
 
 ```powershell
-cd student_homework_system
-$env:DATABASE_URL = "memory://"
-$env:PORT = "5000"
-gunicorn 'web_app:create_app()' --bind 0.0.0.0:$env:PORT --workers 1 --threads 2 --worker-class gthread --timeout 180
+pytest -q --basetemp .pytest-tmp
+python -m compileall application domain infrastructure web workers services
+lint-imports
 ```
 
-## 目录结构
-
-```
-student_homework_system/
-├── main.py / web_app.py
-├── auth/                 # 登录、权限、校验
-├── db/                   # PostgreSQL / memory 后端与 JSON 桥
-├── models.py / storage.py / utils.py
-├── services/
-├── templates/ / static/
-├── tests/
-├── Procfile / runtime.txt / railway.toml
-└── requirements.txt
-```
+The AST guard covers Web, CLI, workers, and worker-like compatibility adapters. Numeric assessment facts are exact `NUMERIC(12,6)` values; migrations `0008` and `0009` are additive to the published `0002` schema (`0009` seeds the `legacy-v1` curriculum used by classic entrypoints).

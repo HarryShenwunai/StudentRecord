@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{{ t('assessments.score') }} · {{ assessment.title }}{% endblock %}
+{% block body_class %}operate-workbench{% endblock %}
+{% block content %}
+<section class="workbench-head">
+  <div>
+    <h1>{{ t('assessments.score_heading') }}</h1>
+    <p class="lead">{{ t('assessments.score_lead', student=attempt.student_id) }}</p>
+  </div>
+  <div class="workbench-actions">
+    <a class="btn" href="{{ url_for('assessment_detail', assessment_id=assessment.id) }}">{{ t('common.back') }}</a>
+  </div>
+</section>
+
+<section class="panel workbench-panel">
+  {% if conflict %}
+  <div class="conflict-banner" data-conflict data-latest-version="{{ conflict.latest_version|default('') }}">
+    <p>{{ t('assessments.conflict') }}</p>
+    <div class="flash__actions">
+      <button type="button" class="btn btn-sm" data-conflict-view>{{ t('ui.view_latest') }}</button>
+      <button type="button" class="btn btn-sm btn-primary" data-conflict-retry="form[data-track-dirty]">{{ t('ui.keep_retry') }}</button>
+    </div>
+  </div>
+  {% endif %}
+  <form method="post" class="form-grid" data-track-dirty data-version>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    {% for item in items %}
+    {% set resp = responses.get(item.id) %}
+    <fieldset class="span-2 score-fieldset">
+      <legend>{{ item.prompt }}</legend>
+      <input type="hidden" name="row_version_{{ item.id }}" value="{{ resp.row_version if resp else 0 }}">
+      <label>
+        <span>{{ t('assessments.score_label') }} (0–{{ item.maximum_score }})</span>
+        <input type="number" name="score_{{ item.id }}" min="0" max="{{ item.maximum_score }}" step="0.01"
+               value="{{ resp.score if resp else '' }}" required>
+      </label>
+      <label>
+        <span>{{ t('assessments.verification') }}</span>
+        <select name="verification_{{ item.id }}">
+          <option value="TEACHER_CONFIRMED" {% if not resp or resp.verification_status == 'TEACHER_CONFIRMED' %}selected{% endif %}>{{ t('assessments.ver.teacher') }}</option>
+          <option value="UNVERIFIED" {% if resp and resp.verification_status == 'UNVERIFIED' %}selected{% endif %}>{{ t('assessments.ver.unverified') }}</option>
+          <option value="AUTO_UNCONFIRMED" {% if resp and resp.verification_status == 'AUTO_UNCONFIRMED' %}selected{% endif %}>{{ t('assessments.ver.auto') }}</option>
+        </select>
+      </label>
+      {% if resp %}
+      <p class="meta">{{ t('assessments.row_version', v=resp.row_version) }}</p>
+      {% endif %}
+    </fieldset>
+    {% endfor %}
+    <div class="form-actions span-2 sticky-actions">
+      <button type="submit" class="btn btn-primary" data-loading-text="{{ t('common.saving') }}">{{ t('assessments.save_scores') }}</button>
+    </div>
+  </form>
+  <p class="async-status-line meta" role="status">
+    <span class="status-chip status-queued">{{ t('evidence.pipeline_hint') }}</span>
+  </p>
+  {% if processing_unavailable %}<p class="flash flash-error" role="alert">证据处理状态暂时不可用；已保存的作答不会丢失。</p>{% endif %}
+  {% if processing_statuses %}
+  <div class="processing-statuses" data-processing-statuses aria-live="polite">
+    {% for status in processing_statuses %}
+    <span class="status-chip status-{{ status.state|lower }}" data-knowledge-point="{{ status.knowledge_point_id }}">
+      {{ status.state_copy or status.state }}{% if status.has_new_evidence_processing %} · 新证据处理中{% endif %}
+      {% if status.enqueued_at %}<time datetime="{{ status.enqueued_at }}">入队 {{ status.enqueued_at }}</time>{% endif %}
+      {% if status.worker_last_active %}<small>最近 Worker 活跃 {{ status.worker_last_active }}</small>{% endif %}
+    </span>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts_extra %}
+<script>
+(() => {
+  const root = document.querySelector('[data-processing-statuses]');
+  if (!root) return;
+  const endpoint = {{ url_for('assessment_processing_status', assessment_id=assessment.id, attempt_id=attempt.id)|tojson }};
+  let timer;
+  let failures = 0;
+  const run = async () => {
+    if (document.hidden) return;
+    try {
+      const response = await fetch(endpoint, {headers: {Accept: 'application/json'}, cache: 'no-store'});
+      if (!response.ok) throw new Error('status unavailable');
+      const payload = await response.json();
+      failures = 0;
+      let terminal = true;
+      payload.statuses.forEach((status) => {
+        const node = root.querySelector(`[data-knowledge-point="${CSS.escape(status.knowledge_point_id)}"]`);
+        if (!node) return;
+        const copy = status.state_copy || status.state;
+        let text = copy;
+        if (status.has_new_evidence_processing) text += ' · 新证据处理中';
+        if (status.enqueued_at) text += ` · 入队 ${status.enqueued_at}`;
+        if (status.worker_last_active) text += ` · 最近 Worker 活跃 ${status.worker_last_active}`;
+        node.textContent = text;
+        if (!['READY', 'INSUFFICIENT_EVIDENCE', 'WAITING_TEACHER_CONFIRMATION', 'DEAD_LETTER'].includes(status.state)) terminal = false;
+      });
+      if (terminal) return;
+    } catch (_) {
+      failures += 1;
+    }
+    timer = setTimeout(run, Math.min(30000, 5000 * Math.max(1, failures)));
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
+  run();
+})();
+</script>
+{% endblock %}

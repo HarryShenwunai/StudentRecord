@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="page-shell">
+  <h1>干预计划</h1>
+  <section class="record-panel"><h2>建立支持计划</h2>
+    {% if error %}<p class="flash flash-error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" action="{{ url_for('interventions') }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <label>学生<select name="student_id" required><option value="">选择学生</option>{% for student in students or [] %}<option value="{{ student.id }}">{{ student.name }}</option>{% endfor %}</select></label>
+      <label>支持计划<textarea name="plan" rows="3" required></textarea></label>
+      <label>负责人（可选）<input name="owner_id"></label>
+      <label>截止日期<input type="date" name="due_date"></label>
+      <button class="button button-primary" type="submit">保存计划</button>
+    </form>
+  </section>
+  <ul>{% for row in interventions %}<li><a href="{{ url_for('intervention_detail', intervention_id=row.id) }}">{{ row.plan }}</a> · {{ row.status }}{% if row.due_date %} · {{ row.due_date }}{% endif %}</li>{% else %}<li>暂无干预</li>{% endfor %}</ul>
+</main>
+{% endblock %}

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import atexit
+import os
 import sys
 from typing import Optional, Tuple
 
 from models import PROGRESS_DISPLAY, VALID_PROGRESS, AppData, normalize_progress, progress_label
-from services import (
+from application.services.legacy_compat import (
     defect_service,
     export_service,
     homework_service,
@@ -15,6 +16,11 @@ from services import (
     stats_service,
     student_service,
 )
+from application.persistence_runtime import build_assessment_store
+from application.services.media_service import ClassicDataQueryService
+from application.feature_flags import validate_feature_flags
+from application.services import classic_app_service
+from db.factory import create_backend, normalize_database_url
 from storage import DEFAULT_DATA_FILE, ensure_data_file, load_data, save_data
 from utils import (
     parse_date,
@@ -29,6 +35,7 @@ from utils import (
 
 DATA: AppData = AppData()
 DATA_PATH: str = DEFAULT_DATA_FILE
+BACKEND = None
 _dirty: bool = False
 
 
@@ -48,11 +55,31 @@ def _mark_dirty() -> None:
     _dirty = True
 
 
+def _refresh_data() -> AppData:
+    """Refresh the short-lived CLI projection before each menu iteration."""
+    global DATA
+    if BACKEND is None:
+        return DATA
+    fresh = ClassicDataQueryService(BACKEND).load()
+    DATA.students[:] = fresh.students
+    DATA.homeworks[:] = fresh.homeworks
+    DATA.defects[:] = fresh.defects
+    DATA.knowledge_points[:] = fresh.knowledge_points
+    return DATA
+
+
 def _autosave() -> None:
     """变更成功后自动保存。"""
     global _dirty
     try:
-        save_data(DATA, DATA_PATH)
+        if BACKEND is not None:
+            if getattr(BACKEND, "_last_command_data_id", None) == id(DATA):
+                BACKEND._last_command_data_id = None
+                _dirty = False
+                return
+            classic_app_service.persist_app_data(BACKEND, DATA)
+        else:
+            save_data(DATA, DATA_PATH)
         _dirty = False
     except OSError as exc:
         print_error("自动保存失败：{0}".format(exc))
@@ -63,7 +90,10 @@ def _save_on_exit() -> None:
     global _dirty
     if _dirty:
         try:
-            save_data(DATA, DATA_PATH)
+            if BACKEND is not None:
+                classic_app_service.persist_app_data(BACKEND, DATA)
+            else:
+                save_data(DATA, DATA_PATH)
             _dirty = False
         except Exception:
             pass
@@ -80,13 +110,14 @@ def print_menu() -> None:
     print("3. 录入作业记录")
     print("4. 记录知识缺漏")
     print("5. 查询学生历史（姓名；可选日期/知识点）")
-    print("6. 学习情况总结（含正确率趋势）")
+    print("6. 学习情况总结（含正确率趋势；可选证据分析）")
     print("7. 导出学习总结（TXT/CSV）")
     print("8. 批量导入学生")
     print("9. 作业正确率趋势（同菜单6，仅打印趋势）")
     print("10. 管理知识点/模块目录")
     print("11. 与数据库同步（JSON ↔ PostgreSQL）")
-    print("12. 退出")
+    print("12. 题目级作业 / 证据分析（需 feature flag）")
+    print("13. 退出")
     print("-" * 48)
 
 
@@ -96,7 +127,7 @@ def handle_add_student() -> None:
     stu_id = prompt("学号（如 S001）：")
     name = prompt("姓名：")
     comment = prompt("备注（可空）：")
-    ok, msg, _ = student_service.add_student(DATA, stu_id, name, comment)
+    ok, msg, _ = classic_app_service.add_student(BACKEND, DATA, stu_id, name, comment)
     if ok:
         print_ok(msg)
         _mark_dirty()
@@ -145,8 +176,8 @@ def handle_add_homework() -> None:
     acc_raw = prompt("正确率（0~1，如 0.8 或 3/4）：")
     performance = prompt("表现备注（可空）：")
 
-    ok, msg, _ = homework_service.add_homework(
-        DATA,
+    ok, msg, _ = classic_app_service.add_homework(
+        BACKEND, DATA,
         stu_id,
         date_raw,
         content,
@@ -228,8 +259,8 @@ def handle_add_defect() -> None:
         print_error("进度无效，可选：{0}".format(chinese_opts))
         return
 
-    ok, msg, _ = defect_service.add_defect(
-        DATA,
+    ok, msg, _ = classic_app_service.add_defect(
+        BACKEND, DATA,
         stu_id,
         module_name,
         reason,
@@ -263,7 +294,7 @@ def _prompt_parent_for_new_kp() -> Tuple[Optional[str], Optional[str]]:
         print("未找到匹配的父级。可先新建父层，再建子层。")
         create = prompt("是否现在新建父层「{0}」？(y/N)：".format(keyword))
         if create.strip().lower() in ("y", "yes", "是"):
-            ok, msg, parent = knowledge_point_service.add_knowledge_point(DATA, keyword)
+            ok, msg, parent = classic_app_service.add_knowledge_point(BACKEND, DATA, keyword)
             if not ok or parent is None:
                 print_error(msg)
                 return None, msg
@@ -329,8 +360,8 @@ def handle_knowledge_points() -> None:
             return
         note = prompt("备注（可空）：")
         category = prompt("标签/备注类（可空）：")
-        ok, msg, _ = knowledge_point_service.add_knowledge_point(
-            DATA,
+        ok, msg, _ = classic_app_service.add_knowledge_point(
+            BACKEND, DATA,
             name,
             category=category,
             note=note,
@@ -485,8 +516,13 @@ def handle_learning_summary() -> None:
             )
         else:
             print("最弱知识点：暂无缺漏数据")
+        mastery = summary.get("mastery_rate")
+        if mastery is None:
+            print("教师标记完成率：暂无缺漏数据")
+        else:
+            print("教师标记完成率：{0:.0%}".format(mastery))
         trend = summary.get("trend") or {}
-        print("正确率趋势：{0}".format(trend.get("label") or "无"))
+        print("正确率趋势（经典描述性变化）：{0}".format(trend.get("label") or "无"))
         for h in trend.get("records") or []:
             print(
                 "  [{0}] {1}（{2}）正确率={3:.4f}".format(
@@ -496,6 +532,83 @@ def handle_learning_summary() -> None:
                     h.accuracy,
                 )
             )
+
+
+def handle_assessment_evidence() -> None:
+    """菜单12：题目级作业创建 / 证据分析入口（与 Web 共用应用服务）。"""
+    from application.feature_flags import assessment_v2_enabled, evidence_view_enabled
+    from application.services.assessment_command_service import AssessmentCommandService
+    from application.services.evidence_query_service import EvidenceQueryService
+    from datetime import datetime, timezone
+
+    print("\n【题目级作业 / 证据分析】")
+    if not assessment_v2_enabled():
+        print_error("ASSESSMENT_V2_ENABLED 未开启")
+        return
+    # Reuse the process composition root's backend/UoW.  Building a second
+    # assessment engine here would split ``memory://`` into two stores and
+    # make CLI writes invisible to the worker and Web readers.
+    _refresh_data()
+    store = build_assessment_store(backend=BACKEND)
+    commands = AssessmentCommandService(store)
+    queries = EvidenceQueryService(store)
+    print("1. 创建示例题目作业并评分")
+    print("2. 查看证据快照（需先有作答）")
+    choice = prompt("选择：").strip()
+    if choice == "1":
+        if not DATA.students:
+            print_error("请先新增学生")
+            return
+        student = DATA.students[0]
+        kp = DATA.knowledge_points[0].id if DATA.knowledge_points else "kp-demo"
+        assessment = commands.create_assessment(
+            "CLI 示例作业",
+            [{"prompt": "示例题1", "max_score": 1.0, "kp_mappings": [{"kp_id": kp, "weight": 1.0}]}],
+            "legacy-v1",
+            teacher_id="cli",
+        )
+        attempt = commands.submit_attempt(
+            assessment["id"], student.id, datetime.now(timezone.utc), "INDEPENDENT"
+        )
+        item_id = assessment["item_ids"][0]
+        receipt = commands.score_attempt(
+            attempt["id"],
+            [{
+                "assessment_item_id": item_id,
+                "score": 1.0,
+                "maximum_score": 1.0,
+                "verification_status": "TEACHER_CONFIRMED",
+                "row_version": 0,
+                "rubrics": None,
+            }],
+            actor_id="cli",
+            assessment_id=assessment["id"],
+        )
+        # Mastery calculation belongs to the worker process.  This command
+        # only reports the durable write and queued evidence receipt.
+        print_ok("作答已保存；证据已进入计算队列")
+    elif choice == "2":
+        if not evidence_view_enabled():
+            print_error("EVIDENCE_VIEW_ENABLED 未开启")
+            return
+        if not DATA.students:
+            print_error("请先新增学生")
+            return
+        report = queries.teacher_report(DATA.students[0].id)
+        snapshots = report.get("snapshots") or []
+        if not snapshots:
+            print("暂无已完成的证据快照，请等待 Worker 处理队列")
+            return
+        for snap in snapshots:
+            print(
+                "  {0}: {1} mean={2}".format(
+                    snap["knowledge_point_id"],
+                    snap["status"],
+                    snap.get("mastery_mean"),
+                )
+            )
+    else:
+        print_error("无效选项")
 
 
 def handle_export_summary() -> None:
@@ -549,8 +662,8 @@ def handle_batch_import_students() -> None:
 
     if mode == "2":
         path = prompt("CSV/TXT 文件路径：")
-        ok_count, fail_count, messages, _ = student_service.batch_import_students_from_file(
-            DATA, path
+        ok_count, fail_count, messages, _ = classic_app_service.batch_import_students_from_file(
+            BACKEND, DATA, path
         )
     else:
         print("请粘贴内容，输入单独一行 END 结束：")
@@ -564,7 +677,9 @@ def handle_batch_import_students() -> None:
                 break
             lines.append(line)
         text = "\n".join(lines)
-        ok_count, fail_count, messages, _ = student_service.batch_import_students(DATA, text)
+        ok_count, fail_count, messages, _ = classic_app_service.batch_import_students(
+            BACKEND, DATA, text
+        )
 
     for m in messages:
         print("  {0}".format(m))
@@ -678,17 +793,27 @@ def handle_db_sync() -> None:
 
 def main() -> None:
     """加载数据、运行菜单循环，退出时确保保存。"""
-    global DATA, DATA_PATH
+    global DATA, DATA_PATH, BACKEND
 
     _setup_console_encoding()
+
+    try:
+        validate_feature_flags()
+    except ValueError as exc:
+        print_error("feature flags disabled: {0}".format(exc))
+        return
 
     # 可选：python main.py [数据文件路径]
     if len(sys.argv) > 1:
         DATA_PATH = sys.argv[1]
 
     print("正在加载数据：{0}".format(DATA_PATH))
-    ensure_data_file(DATA_PATH)
-    DATA = load_data(DATA_PATH)
+    try:
+        BACKEND = create_backend(normalize_database_url() or "memory://")
+        DATA = ClassicDataQueryService(BACKEND).load()
+    except Exception as exc:
+        print_error("数据库就绪检查失败：{0}".format(exc))
+        return
     print(
         "已加载：学生 {0} 人，作业 {1} 条，缺漏 {2} 条，知识点 {3} 个".format(
             len(DATA.students),
@@ -712,21 +837,23 @@ def main() -> None:
         "9": handle_homework_trend,
         "10": handle_knowledge_points,
         "11": handle_db_sync,
+        "12": handle_assessment_evidence,
     }
 
     try:
         while True:
             try:
+                _refresh_data()
                 print_menu()
-                choice = prompt("请选择操作（1-12）：")
-                if choice == "12":
+                choice = prompt("请选择操作（1-13）：")
+                if choice == "13":
                     print("正在保存并退出...")
                     _save_on_exit()
                     print("再见！")
                     break
                 handler = handlers.get(choice)
                 if handler is None:
-                    print_error("无效选项，请输入 1-12")
+                    print_error("无效选项，请输入 1-13")
                     continue
                 try:
                     handler()

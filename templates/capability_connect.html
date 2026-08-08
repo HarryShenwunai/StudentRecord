@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}连接能力{% endblock %}
+{% block content %}
+<section class="settings-page capability-connect" data-capability-connect>
+  <header class="page-heading"><div><h1>{% if teacher %}请联系管理员{% else %}连接外部能力{% endif %}</h1>
+    <p class="page-intro">{% if teacher %}R2 私有存储和 Vision 视觉处理需要管理员完成部署配置。{% else %}配置向导只显示能力状态，不会回显任何密钥。{% endif %}</p></div></header>
+  {% if missing %}<p class="panel" role="status">待配置：{{ missing|join('、') }}</p>{% endif %}
+  {% if not teacher %}<p class="panel">请在部署环境中设置 R2 与 Vision，完成后运行连通性测试。</p>
+    <a class="button button-secondary" href="{{ url_for('capability_test', format='json') }}">测试连通性</a>
+    <a class="button button-secondary" href="{{ url_for('feature_settings') }}">返回功能设置</a>
+  {% else %}<a class="button button-secondary" href="{{ url_for('photo_grade') }}">返回图片处理</a>{% endif %}
+</section>
+{% endblock %}

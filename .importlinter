@@ -1,0 +1,42 @@
+[importlinter]
+root_packages =
+    application
+    infrastructure
+    web
+    workers
+    services
+include_external_packages = true
+
+[importlinter:contract:application_services_no_persistence]
+name = Entire application.services package does not import ORM/session internals
+type = forbidden
+source_modules = application.services
+forbidden_modules =
+    sqlalchemy
+    infrastructure.persistence
+    infrastructure.object_storage
+    infrastructure.vision_adapter
+
+[importlinter:contract:application_services_no_legacy_services]
+name = New application services do not import legacy presentation services
+type = forbidden
+source_modules =
+    application.services.assessment_command_service
+    application.services.diagnosis_service
+    application.services.ability_service
+    application.services.processing_status_service
+    application.services.evidence_query_service
+    application.services.wrong_notebook_worker_service
+    application.services.capability_service
+    application.services.media_service
+forbidden_modules =
+    services
+
+# Four explicitly named compatibility facades are the only sanctioned bridge
+# to the pre-UoW ``services`` package.  The AST guard enforces this narrow
+# allowlist because import-linter cannot express a per-file exception.
+
+# ``web_app.py``, ``main.py`` and worker adapters are top-level modules rather
+# than a Python package.  tests/test_architecture_guards.py is the precise AST
+# contract for those entrypoints (including persistence/ORM imports); this
+# import-linter contract covers the importable application package boundary.

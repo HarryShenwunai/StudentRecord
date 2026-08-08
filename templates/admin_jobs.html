@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}{{ t('jobs.title') }}{% endblock %}
+{% block body_class %}operate-workbench{% endblock %}
+{% block content %}
+{% set queue = dashboard.queue %}
+<section class="workbench-head jobs-page-head">
+  <div>
+    <h1>{{ t('jobs.heading') }}</h1>
+    <p class="lead">{{ t('jobs.lead') }}</p>
+  </div>
+  <div class="workbench-actions">
+    <a class="btn" href="{{ url_for('index') }}">{{ t('jobs.back_home') }}</a>
+  </div>
+</section>
+
+<section class="panel workbench-panel jobs-queue-panel" aria-labelledby="jobs-queue-heading">
+  <div class="panel__head jobs-section-head">
+    <div>
+      <h2 id="jobs-queue-heading">{{ t('jobs.queue_heading') }}</h2>
+      <p class="meta">{{ t('jobs.queue_lead') }}</p>
+    </div>
+  </div>
+  <dl class="jobs-metrics" aria-label="{{ t('jobs.summary_aria') }}">
+    <div class="jobs-metric">
+      <dt>{{ t('jobs.metric_workers') }}</dt>
+      <dd>{{ dashboard.workers_online }}</dd>
+      <small>{{ t('jobs.metric_workers_help') }}</small>
+    </div>
+    <div class="jobs-metric">
+      <dt>{{ t('jobs.metric_queued') }}</dt>
+      <dd>{{ queue.queue_count }}</dd>
+      <small>{{ t('jobs.metric_queued_help') }}</small>
+    </div>
+    <div class="jobs-metric">
+      <dt>{{ t('jobs.metric_running') }}</dt>
+      <dd>{{ queue.running_count }}</dd>
+      <small>{{ t('jobs.metric_running_help') }}</small>
+    </div>
+    <div class="jobs-metric">
+      <dt>{{ t('jobs.metric_oldest_wait') }}</dt>
+      <dd>{{ t('jobs.seconds', value=('%.1f'|format(queue.oldest_wait_seconds or 0))) }}</dd>
+      <small>{{ t('jobs.metric_oldest_wait_help') }}</small>
+    </div>
+    <div class="jobs-metric">
+      <dt>{{ t('jobs.metric_retries') }}</dt>
+      <dd>{{ queue.retry_count }}</dd>
+      <small>{{ t('jobs.metric_retries_help') }}</small>
+    </div>
+    <div class="jobs-metric">
+      <dt>{{ t('jobs.metric_dead_letters') }}</dt>
+      <dd>{{ queue.dead_letter_count }}</dd>
+      <small>{{ t('jobs.metric_dead_letters_help') }}</small>
+    </div>
+  </dl>
+  <p class="jobs-snapshot-note">{{ t('jobs.queue_note') }}</p>
+</section>
+
+<section class="panel workbench-panel" aria-labelledby="jobs-workers-heading">
+  <div class="panel__head jobs-section-head">
+    <div>
+      <h2 id="jobs-workers-heading">{{ t('jobs.workers_heading') }}</h2>
+      <p class="meta">{{ t('jobs.workers_lead') }}</p>
+    </div>
+  </div>
+  {% if dashboard.heartbeats %}
+  <div class="table-wrap">
+    <table class="data-table jobs-table">
+      <caption class="sr-only">{{ t('jobs.workers_table_caption') }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ t('jobs.worker_type') }}</th>
+          <th scope="col">{{ t('jobs.worker_instance') }}</th>
+          <th scope="col">{{ t('jobs.worker_version') }}</th>
+          <th scope="col">{{ t('jobs.worker_last_seen') }}</th>
+          <th scope="col">{{ t('jobs.worker_status') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for heartbeat in dashboard.heartbeats %}
+        <tr>
+          <td>{{ heartbeat.worker_type }}</td>
+          <td><code class="data-id">{{ heartbeat.instance_id }}</code></td>
+          <td>{{ heartbeat.version or t('common.dash') }}</td>
+          <td>{{ heartbeat.last_seen or t('jobs.never_seen') }}</td>
+          <td>
+            <span class="status-chip{% if heartbeat.online %} status-ready{% else %} status-failed{% endif %}">
+              {{ t('jobs.status_online') if heartbeat.online else t('jobs.status_offline') }}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state jobs-empty-state" data-empty="workers">
+    <p class="empty-state__title">{{ t('jobs.no_workers_title') }}</p>
+    <p class="empty-state__text">{{ t('jobs.no_workers_text') }}</p>
+  </div>
+  {% endif %}
+</section>
+
+<section class="panel workbench-panel" aria-labelledby="jobs-dead-heading">
+  <div class="panel__head jobs-section-head">
+    <div>
+      <h2 id="jobs-dead-heading">{{ t('jobs.dead_heading') }}</h2>
+      <p class="meta">{{ t('jobs.dead_lead') }}</p>
+    </div>
+  </div>
+  {% if queue.dead_letters %}
+  <form method="post" action="{{ url_for('admin_jobs') }}" class="jobs-retry-form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div class="table-wrap">
+      <table class="data-table jobs-table jobs-dead-table">
+        <caption class="sr-only">{{ t('jobs.dead_table_caption') }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ t('jobs.select') }}</th>
+            <th scope="col">{{ t('jobs.event') }}</th>
+            <th scope="col">{{ t('jobs.attempts') }}</th>
+            <th scope="col">{{ t('jobs.last_error') }}</th>
+            <th scope="col">{{ t('jobs.dead_lettered_at') }}</th>
+            <th scope="col">{{ t('jobs.action') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for event in queue.dead_letters %}
+          {% set checkbox_id = 'dead-event-' ~ loop.index %}
+          <tr>
+            <td class="jobs-select-cell">
+              <label class="jobs-checkbox" for="{{ checkbox_id }}">
+                <input id="{{ checkbox_id }}" type="checkbox" name="event_id" value="{{ event.id }}">
+                <span class="sr-only">{{ t('jobs.select_event', id=event.id) }}</span>
+              </label>
+            </td>
+            <td>
+              <span>{{ event.event_type }}</span>
+              {% if event.aggregate_type %}<small class="meta">{{ event.aggregate_type }}</small>{% endif %}
+              <code class="data-id">{{ event.id }}</code>
+            </td>
+            <td>{{ event.attempts }}</td>
+            <td class="jobs-error-cell">{{ event.last_error or t('jobs.no_error_detail') }}</td>
+            <td>{{ event.dead_lettered_at or t('jobs.never_seen') }}</td>
+            <td>
+              <button class="btn btn-sm" name="single_event_id" value="{{ event.id }}" type="submit">{{ t('jobs.retry_one') }}</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="jobs-retry-actions">
+      <button class="btn btn-primary" type="submit">{{ t('jobs.retry_selected') }}</button>
+    </div>
+  </form>
+  {% else %}
+  <div class="empty-state jobs-empty-state" data-empty="dead-letters">
+    <p class="empty-state__title">{{ t('jobs.no_dead_title') }}</p>
+    <p class="empty-state__text">{{ t('jobs.no_dead_text') }}</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

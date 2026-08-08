@@ -78,7 +78,7 @@
 <section class="panel">
   <h2>{{ t('defects.recent') }}</h2>
   <div class="table-wrap">
-    <table>
+    <table class="data-table">
       <thead>
         <tr>
           <th>{{ t('common.stu_id') }}</th>
@@ -97,9 +97,9 @@
           <td><span class="badge badge-{{ d.progress|replace(' ', '-')|lower }}" data-progress-chip="{{ d.progress|replace(' ', '-')|lower }}">{{ progress_label(d.progress) }}</span></td>
           <td class="row-actions">
             <a class="btn btn-sm" href="{{ url_for('defect_edit', record_id=d.id) }}">{{ t('common.edit') }}</a>
-            <form method="post" action="{{ url_for('defect_delete', record_id=d.id) }}" class="inline-form" onsubmit="return confirm('{{ t('defects.confirm_delete') }}');">
+            <form method="post" action="{{ url_for('defect_delete', record_id=d.id) }}" class="inline-form" data-confirm-delete="{{ t('defects.confirm_delete') }}">
               <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-              <button type="submit" class="btn btn-sm btn-danger">{{ t('common.delete') }}</button>
+              <button type="submit" class="btn btn-sm btn-danger" data-loading-text="{{ t('ui.deleting') }}">{{ t('common.delete') }}</button>
             </form>
           </td>
         </tr>

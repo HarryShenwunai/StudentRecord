@@ -29,6 +29,8 @@
   <script src="{{ url_for('static', filename='app.js') }}?v={{ static_version }}" defer></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
+  {% block body_contract %}{% endblock %}
+  {% block backdrop %}{% endblock %}
   {% if auth_enabled and current_user %}
   {# Mobile nav: one nav + user-bar DOM only (AC3/AC4). Shell wraps for drawer; no duplicated links/logout. #}
   <header class="site-header" data-mobile-nav>
@@ -53,11 +55,18 @@
       </div>
       <div class="nav-panel" id="primary-nav-panel" data-mobile-nav-panel>
         <nav class="nav" aria-label="{{ t('nav.primary') }}" data-md-nav>
+          {% if nav_parent %}
+          <a
+            class="nav-text-link nav-parent-link{% if request.endpoint in ('parent_workspace', 'parent_child_workspace') %} is-active{% endif %}"
+            href="{{ url_for('parent_workspace') }}"
+            {% if request.endpoint in ('parent_workspace', 'parent_child_workspace') %}aria-current="page"{% endif %}
+          >{{ t('nav.parent') }}</a>
+          {% endif %}
           {% if nav_record %}
           <div class="md-menu nav-group nav-group-record" data-md-menu>
             <button
               type="button"
-              class="md-menu-trigger{% if request.endpoint in ('students', 'students_import', 'homework', 'homework_edit', 'photo_grade', 'photo_grade_to_homework', 'defects', 'defect_edit', 'knowledge_points', 'wrong_notebook', 'wrong_notebook_detail', 'wrong_notebook_edit', 'wrong_notebook_retry', 'wrong_notebook_apply_ai', 'wrong_notebook_delete') %} is-active{% endif %}"
+              class="md-menu-trigger{% if request.endpoint in ('students', 'students_import', 'homework', 'homework_edit', 'assessments', 'assessment_detail', 'assessment_score', 'photo_grade', 'photo_grade_to_homework', 'defects', 'defect_edit', 'knowledge_points', 'wrong_notebook', 'wrong_notebook_detail', 'wrong_notebook_edit', 'wrong_notebook_retry', 'wrong_notebook_apply_ai', 'wrong_notebook_delete') %} is-active{% endif %}"
               aria-expanded="false"
               aria-haspopup="menu"
               data-md-menu-trigger
@@ -68,6 +77,9 @@
               {% endif %}
               {% if has_perm('homework.write') %}
               <a role="menuitem" href="{{ url_for('homework') }}" {% if request.endpoint in ('homework', 'homework_edit') %}class="active" aria-current="page"{% endif %}>{{ t('nav.homework') }}</a>
+              {% if assessment_v2_enabled %}
+              <a role="menuitem" href="{{ url_for('assessments') }}" {% if request.endpoint in ('assessments', 'assessment_detail', 'assessment_score') %}class="active" aria-current="page"{% endif %}>{{ t('nav.assessments') }}</a>
+              {% endif %}
               <a role="menuitem" href="{{ url_for('photo_grade') }}" {% if request.endpoint in ('photo_grade', 'photo_grade_to_homework') %}class="active" aria-current="page"{% endif %}>{{ t('nav.photo_grade') }}</a>
               {% endif %}
               {% if wrong_notebook_enabled and has_perm('wrong_notebook.read') %}
@@ -108,7 +120,7 @@
           <div class="md-menu nav-group nav-group-manage" data-md-menu>
             <button
               type="button"
-              class="md-menu-trigger{% if request.endpoint in ('users', 'user_edit', 'photo_grade_settings', 'data_sync') %} is-active{% endif %}"
+              class="md-menu-trigger{% if request.endpoint in ('users', 'user_edit', 'photo_grade_settings', 'feature_settings', 'capability_test', 'data_sync', 'admin_jobs') %} is-active{% endif %}"
               aria-expanded="false"
               aria-haspopup="menu"
               data-md-menu-trigger
@@ -117,9 +129,13 @@
               {% if has_perm('users.manage') %}
               <a role="menuitem" href="{{ url_for('users') }}" {% if request.endpoint in ('users', 'user_edit') %}class="active" aria-current="page"{% endif %}>{{ t('nav.users') }}</a>
               <a role="menuitem" href="{{ url_for('photo_grade_settings') }}" {% if request.endpoint == 'photo_grade_settings' %}class="active" aria-current="page"{% endif %}>{{ t('nav.photo_settings') }}</a>
+              <a role="menuitem" href="{{ url_for('feature_settings') }}" {% if request.endpoint == 'feature_settings' %}class="active" aria-current="page"{% endif %}>{{ t('nav.feature_settings') }}</a>
               {% endif %}
               {% if has_perm('data.sync') %}
               <a role="menuitem" href="{{ url_for('data_sync') }}" {% if request.endpoint == 'data_sync' %}class="active" aria-current="page"{% endif %}>{{ t('nav.sync') }}</a>
+              {% endif %}
+              {% if has_perm('jobs.manage') %}
+              <a role="menuitem" href="{{ url_for('admin_jobs') }}" {% if request.endpoint == 'admin_jobs' %}class="active" aria-current="page"{% endif %}>{{ t('nav.jobs') }}</a>
               {% endif %}
             </div>
           </div>
@@ -168,8 +184,6 @@
           <span aria-hidden="true">|</span>
           <a href="{{ url_for('set_language', code='en') }}" {% if lang == 'en' %}aria-current="true"{% endif %}>{{ t('lang.en') }}</a>
         </nav>
-        <a href="{{ url_for('login') }}">{{ t('nav.login') }}</a>
-        <a href="{{ url_for('register') }}">{{ t('nav.register') }}</a>
       </div>
     </div>
   </header>
@@ -189,10 +203,11 @@
           <a href="{{ url_for('set_language', code='en') }}" {% if lang == 'en' %}aria-current="true"{% endif %}>{{ t('lang.en') }}</a>
         </nav>
         {% if request.endpoint != 'login' %}
-        <a href="{{ url_for('login') }}">{{ t('nav.login') }}</a>
+        <a href="{{ url_for('login', audience='parent') }}">{{ t('landing.cta_parent') }}</a>
+        <a href="{{ url_for('login', audience='teacher') }}">{{ t('landing.cta_teacher') }}</a>
         {% endif %}
-        {% if request.endpoint != 'register' %}
-        <a href="{{ url_for('register') }}">{{ t('nav.register') }}</a>
+        {% if request.endpoint != 'register' and not (request.endpoint == 'login' and audience == 'parent') %}
+        <a href="{{ url_for('register') }}">{{ t('register.heading') }}</a>
         {% endif %}
       </div>
     </div>
@@ -204,11 +219,21 @@
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
           {% for category, message in messages %}
-            <p class="flash flash-{{ category }}">{{ message }}</p>
+            <p class="flash flash-{{ category }}"{% if category == 'error' %} role="alert"{% endif %}>{{ message }}</p>
           {% endfor %}
         {% endif %}
       {% endwith %}
     </div>
+    <div class="sr-only" aria-live="polite" data-ui-live></div>
+    <script type="application/json" id="ui-feedback-i18n">{{ {
+      'processing': t('ui.processing'),
+      'querying': t('ui.querying'),
+      'deleting': t('ui.deleting'),
+      'confirmDelete': t('ui.confirm_delete'),
+      'dismiss': t('ui.dismiss'),
+      'viewLatest': t('ui.view_latest'),
+      'keepRetry': t('ui.keep_retry')
+    }|tojson }}</script>
 
     {% block content %}{% endblock %}
   </main>
@@ -216,6 +241,13 @@
   <footer class="site-footer">
     <div class="wrap">
       <p>{{ t('footer.tagline') }}</p>
+      {% if auth_enabled and request.endpoint == 'index' %}
+      <nav class="footer-role-links" aria-label="{{ t('landing.caps_aria') }}">
+        <a href="{{ url_for('login', audience='parent') }}">{{ t('landing.cta_parent') }}</a>
+        <a href="{{ url_for('login', audience='teacher') }}">{{ t('landing.cta_teacher') }}</a>
+        <a href="{{ url_for('register') }}">{{ t('register.heading') }}</a>
+      </nav>
+      {% endif %}
     </div>
   </footer>
   {% block scripts_extra %}{% endblock %}

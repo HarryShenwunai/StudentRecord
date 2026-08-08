@@ -19,6 +19,24 @@
 {% if not config_ready %}
 <section class="panel">
   <p class="flash flash-error">尚未配置视觉 API。{% if can_manage_settings %}请到 <a href="{{ url_for('photo_grade_settings') }}">拍照判卷设置</a> 填写。{% else %}请联系管理员配置。{% endif %}</p>
+  <div class="capability-choice-state" data-capability-choice-state>
+    <p>外部 Vision 不可用时，可以明确选择本地图片和人工模式；不会在未选择前上传图片。</p>
+    {% if not capability_preference %}<button type="button" class="button button-secondary" data-capability-choice-open aria-haspopup="dialog">选择图片处理方式</button>{% endif %}
+    <a class="button button-secondary" href="{{ url_for('manual_photo_grade') }}">使用本地人工模式</a>
+    {% if can_manage_settings %}<a class="button button-secondary" href="{{ url_for('feature_settings') }}">查看能力设置</a>{% else %}<p class="muted">请联系管理员连接 R2 与 Vision 或启用本地模式。</p>{% endif %}
+  </div>
+  {% if not capability_preference %}<dialog id="capability-choice-dialog" class="capability-dialog" aria-labelledby="capability-choice-title" data-capability-choice-dialog data-capability-choice-auto="{{ 'true' if not capability_state.external_storage_ready or not capability_state.vision_ready else 'false' }}">
+    <div class="capability-dialog-form">
+      <button type="button" class="dialog-close" data-capability-choice-close aria-label="关闭">关闭</button>
+      <h2 id="capability-choice-title">图片处理方式</h2>
+      <p>当前缺少：{% if not capability_state.external_storage_ready %}R2/S3 私有存储{% endif %}{% if not capability_state.external_storage_ready and not capability_state.vision_ready %}、{% endif %}{% if not capability_state.vision_ready %}Vision 处理{% endif %}。请明确选择处理方式。</p>
+      <div class="capability-choice-options">
+        {% if can_manage_settings %}<form method="post" action="{{ url_for('capability_choice') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="capability" value="media_storage"><input type="hidden" name="choice" value="external"><button class="button button-secondary" type="submit">连接 R2 与 Vision</button></form>{% else %}<p class="muted">外部能力请联系管理员连接 R2 与 Vision。</p>{% endif %}
+        <form method="post" action="{{ url_for('capability_choice') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="capability" value="media_storage"><input type="hidden" name="choice" value="local"><button class="button button-primary" type="submit">使用本地图片和人工模式</button></form>
+        <form method="post" action="{{ url_for('capability_choice') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="capability" value="media_storage"><input type="hidden" name="choice" value="disabled"><button class="button button-secondary" type="submit">暂不使用</button></form>
+      </div>
+    </div>
+  </dialog>{% endif %}
 </section>
 {% endif %}
 
@@ -114,8 +132,15 @@
 
   <div id="photo-grade-per" class="photo-grade-view" data-view-panel="per"{% if aggregate %} role="tabpanel" aria-labelledby="photo-grade-tab-per" tabindex="0"{% endif %}>
     {% for item in results %}
-    <article class="photo-grade-item">
-      <h3 class="photo-grade-filename">{{ item.filename }}</h3>
+    <article class="photo-grade-item" data-photo-status="{{ 'ready' if item.ok else 'failed' }}">
+      <div class="async-status-line">
+        <h3 class="photo-grade-filename">{{ item.filename }}</h3>
+        {% if item.ok %}
+        <span class="status-pill status-pill--success" role="status">就绪</span>
+        {% else %}
+        <span class="status-pill status-pill--danger" role="status">失败</span>
+        {% endif %}
+      </div>
       {% if item.ok and item.result %}
       <ul class="plain-list photo-grade-result">
         <li>对：<strong>{{ item.result.correct }}</strong></li>
@@ -219,4 +244,7 @@
   {% endif %}
 </section>
 {% endif %}
+{% endblock %}
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='capability_choice.js') }}?v={{ static_version }}" defer></script>
 {% endblock %}

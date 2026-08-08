@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Parent workspace{% endblock %}
+{% block body_class %}parent-workspace-page{% endblock %}
+{% block content %}
+<section class="parent-workspace" data-parent-workspace="overview">
+  <header class="page-heading parent-heading">
+    <div>
+      <h1>学习记录</h1>
+      <p class="page-intro">查看已保存的作业、证据处理状态和教师确认的下一步。</p>
+    </div>
+    <span class="status-chip status-chip-neutral">{{ parent_students|length }} linked {% if parent_students|length == 1 %}child{% else %}children{% endif %}</span>
+  </header>
+
+  {% if not parent_students %}
+  <section class="parent-empty" data-parent-empty>
+    <h2>还没有绑定孩子</h2>
+    <p>请联系教师或管理员完成绑定。绑定后，学习记录会出现在这里。</p>
+  </section>
+  {% else %}
+  <section class="parent-child-switcher" aria-labelledby="parent-child-heading">
+    <div class="parent-section-heading">
+      <h2 id="parent-child-heading">孩子</h2>
+      <p>只显示与此家庭账号关联的学生。</p>
+    </div>
+    <div class="parent-child-list" role="list" data-parent-child-list>
+      {% for student in parent_students %}
+      <form method="post" action="{{ url_for('parent_select_child') }}" class="parent-child-choice" role="listitem">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="student_id" value="{{ student.id }}">
+        <button type="submit" class="parent-child-choice-button{% if student.id == selected_student_id %} is-selected{% endif %}"{% if student.id == selected_student_id %} aria-current="true"{% endif %}>
+          <span class="parent-child-choice-name">{{ student.name }}</span>
+          <span class="parent-child-choice-meta">{{ student.grade or '' }}{% if student.id == selected_student_id %} · selected{% endif %}</span>
+        </button>
+      </form>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if selected_workspace %}
+  <section class="parent-overview-record" data-parent-section="recent-learning">
+    <div class="parent-section-heading">
+      <h2>最近学习记录</h2>
+      <a class="button button-secondary" href="{{ url_for('parent_child_workspace', student_id=selected_student_id) }}">查看完整记录</a>
+    </div>
+    <div class="parent-overview-columns">
+      <div>
+        <p class="parent-selected-label">{{ selected_workspace.student_name }}</p>
+        {% for item in selected_workspace.recent_work[:4] %}
+        <article class="record-row">
+          <div><strong>{{ item.module_name or item.content }}</strong><time datetime="{{ item.date }}">{{ item.date }}</time></div>
+          <span class="status-chip">{{ item.status }}</span>
+        </article>
+        {% else %}
+        <p class="muted">暂无作业记录。</p>
+        {% endfor %}
+      </div>
+      <aside class="parent-overview-status" data-parent-section="processing-status">
+        <span class="status-label">证据处理</span>
+        <strong>{{ selected_workspace.processing_status }}</strong>
+        <p>{{ selected_workspace.processing_copy or '已保存的记录会在教师确认后用于下一步分析。' }}</p>
+        {% if selected_workspace.has_new_evidence_processing %}<p class="muted">已有结果仍然保留，新证据正在排队。</p>{% endif %}
+      </aside>
+    </div>
+  </section>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

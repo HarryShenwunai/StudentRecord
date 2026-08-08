@@ -14,7 +14,11 @@ from auth.validation import validate_password, validate_username
 from db.factory import create_backend
 from db.json_bridge import export_app_data_to_json, import_app_data_from_json
 from models import AppData, Student
-from web_app import create_app
+from web_app import _is_db_operational_error, create_app
+
+
+class OperationalError(Exception):
+    """Stand-in for a database connection failure in web degradation tests."""
 
 
 @pytest.fixture
@@ -160,22 +164,6 @@ def test_web_requires_login(client):
     assert "/login" in resp.headers.get("Location", "")
 
 
-def test_landing_public(client):
-    resp = client.get("/")
-    assert resp.status_code == 200
-    html = resp.data.decode("utf-8")
-    assert "开始使用" in html
-    assert "把学习过程" in html and "记清楚" in html
-    assert "ink-bridge" in html
-    assert "教师工作台" not in html
-    assert "site-header-guest" in html
-    assert "data-mobile-nav" not in html
-    assert "record-sheet" in html
-    # Policy copy on register, not hero.
-    register = client.get("/register")
-    assert "通行 Key".encode("utf-8") in register.data
-
-
 def test_logout_post_to_landing(client):
     _login(client)
     home = client.get("/")
@@ -187,7 +175,7 @@ def test_logout_post_to_landing(client):
     assert resp.status_code == 200
     html = resp.data.decode("utf-8")
     assert "已登出" in html
-    assert "开始使用" in html
+    assert "我是家长" in html and "我是教师" in html
     assert "data-mobile-nav" not in html
     assert "user-bar" not in html
 
@@ -203,7 +191,7 @@ def test_logout_get_compat_to_landing(client):
     assert resp.headers.get("Location", "").endswith("/")
     landing = client.get("/")
     landing_html = landing.data.decode("utf-8")
-    assert "开始使用" in landing_html
+    assert "我是家长" in landing_html and "我是教师" in landing_html
     assert "record-sheet" in landing_html
     register = client.get("/register")
     assert "通行 Key".encode("utf-8") in register.data
@@ -398,6 +386,40 @@ def test_bad_postgres_url_does_not_crash(tmp_path):
     resp = client.get("/setup")
     assert resp.status_code == 200
     assert "数据库连接失败".encode("utf-8") in resp.data
+    setup_html = resp.data.decode("utf-8")
+    assert "data-paper-field" in setup_html
+    assert 'data-field-intensity="quiet"' in setup_html
+    assert "paper-field__wash" in setup_html
+    assert "paper-field__light" in setup_html
+    assert "paper-field__rule" in setup_html
+    assert "paper-field__grain" in setup_html
+
+
+def test_is_db_operational_error_by_name():
+    assert _is_db_operational_error(OperationalError("closed"))
+    assert not _is_db_operational_error(ValueError("nope"))
+
+
+def test_before_request_degrades_on_persistent_db_error(tmp_path):
+    """If get_user_by_id keeps raising OperationalError, redirect to login (no 500)."""
+    data_file = str(tmp_path / "web_data.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+
+    class BoomBackend:
+        def get_user_by_id(self, user_id: str):
+            raise OperationalError("the connection is closed")
+
+    app.config["AUTH_SERVICE"].backend = BoomBackend()  # type: ignore[assignment]
+
+    with app.test_client() as client:
+        with client.session_transaction() as sess:
+            sess["user_id"] = "someone"
+        resp = client.get("/summary", follow_redirects=False)
+        assert resp.status_code in (302, 303)
+        assert "/login" in (resp.headers.get("Location") or "")
+        with client.session_transaction() as sess:
+            assert "user_id" not in sess
 
 
 def test_health_ok_without_database(tmp_path):
@@ -439,8 +461,8 @@ def test_csrf_login_rejected_without_token(tmp_path):
         )
         assert bad.status_code == 200
         assert "安全校验失败，请刷新页面后重试".encode("utf-8") in bad.data
-        # Still logged out: landing page, no greeting.
-        assert "开始使用".encode("utf-8") in bad.data
+        # Still logged out: the cinematic landing CTA is present, no greeting.
+        assert "查看孩子的学习".encode("utf-8") in bad.data
         assert "你好".encode("utf-8") not in bad.data
 
         good = c.post(
@@ -545,7 +567,8 @@ def test_csrf_skipped_under_testing_config(client):
 
 
 def test_secret_key_ephemeral_when_env_missing(tmp_path, monkeypatch):
-    monkeypatch.delenv("FLASK_SECRET_KEY", raising=False)
+    # Empty (not deleted): load_dotenv must not refill from local .env.
+    monkeypatch.setenv("FLASK_SECRET_KEY", "")
     app1 = create_app(data_path=str(tmp_path / "k1.json"), database_url="memory://")
     app2 = create_app(data_path=str(tmp_path / "k2.json"), database_url="memory://")
     assert app1.secret_key and app2.secret_key

@@ -414,7 +414,7 @@
 }
 
 .flash-info {
-  border-left: 3px solid var(--wn-vermillion);
+  border-left: 1px solid var(--wn-vermillion);
 }
 
 /* Responsive */

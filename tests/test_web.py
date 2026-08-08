@@ -51,17 +51,16 @@ def test_landing_when_logged_out(tmp_path):
         resp = c.get("/")
         assert resp.status_code == 200
         html = resp.data.decode("utf-8")
-        assert "把学习过程" in html and "记清楚" in html
-        assert "<em>记清楚</em>" in html
-        assert "开始使用" in html
-        assert "注册账号" in html
-        assert 'href="/login"' in html
-        assert 'href="/register"' in html
+        assert "每一次作答" in html and "都值得被看见" in html
+        assert "<em>都值得被看见。</em>" in html
+        assert "我是家长" in html
+        assert "我是教师" in html
+        assert 'href="/login?audience=parent"' in html
+        assert 'href="/login?audience=teacher"' in html
         assert "登录" in html
         assert "site-header-guest" in html
         assert "record-sheet" in html
-        assert "ink-bridge" in html
-        assert "landing-eyebrow" in html
+        assert "landing-eyebrow" not in html
         assert "landing-mesh" in html
         assert "landing-brand-stage" in html
         assert "brand-mark-ground" in html
@@ -69,7 +68,15 @@ def test_landing_when_logged_out(tmp_path):
         assert "brand-mark--hero" in html
         assert "如何记" in html
         assert "完整覆盖 Record 教学跟进工作流" in html
-        assert "记作业 · 拍照判卷" in html
+        for label in ("作业记录", "知识缺漏", "近期变化", "沟通建议"):
+            assert label in html
+        assert html.count('role="tab"') >= 4
+        assert 'role="tabpanel"' in html
+        assert 'aria-selected="true"' in html
+        assert 'aria-live="polite"' in html
+        assert "教师记录" in html and "家长看到" in html
+        assert "证据不足不等于薄弱" in html
+        assert "建议由教师确认" in html
         assert "data-theme-switch" in html
         assert 'data-theme-set="light"' in html
         assert 'data-theme-set="dark"' in html
@@ -87,8 +94,6 @@ def test_landing_when_logged_out(tmp_path):
         assert "data-magnetic" not in html
         assert "data-sheet-replay-btn" in html
         assert "data-landing-artifact" in html
-        assert "data-ink-bridge" in html
-        assert "landing-cap-arrow" in html
         assert "data-hero-spotlight" in html
         assert 'data-parallax="mesh"' in html
         assert 'data-parallax="mark"' in html
@@ -97,24 +102,57 @@ def test_landing_when_logged_out(tmp_path):
         assert "data-fluid-turbulence" in html
         assert "data-scroll-stack" in html
         assert html.count("data-stack-card") == 4
+        # Landing main ink-through-water backdrop (not home ink-well)
+        assert "data-landing-ink" in html
+        assert "landing-ink-canvas" in html
+        assert "ink_fluid.js" in html
+        assert "landing-static-cinema" in html
+        assert "data-ink-well" not in html
         # Four stack cards map 1:1 onto the four-step capability nav
         assert "做复盘" in html and "定方向" in html
         assert "梳理错题根源" in html and "沉淀阶段学习成果" in html
         assert "data-stack-meter" in html
         assert "data-mobius-orbit" not in html
         assert "data-scroll-reveal" in html
-        assert "学习档案 · 教师与家庭同看" in html
-        assert "<em>记清楚</em>" in html
-        # Stripe-precision SaaS: quiet bridge, trust strip, FAQ; no draw animation
-        assert "ink-bridge--quiet" in html
+        assert "<em>都值得被看见。</em>" in html
+        # Archive-cinema direction: contract first, modular evidence, no eyebrow.
+        body = html.split("<body", 1)[1].split(">", 1)[1].lstrip()
+        assert body.startswith("<!--\nTHESIS:")
+        for contract_key in ("OWN-WORLD:", "STORY:", "FIRST VIEWPORT:", "FORM:", "FINISH:"):
+            assert contract_key in body[:1200]
+        assert "JOY-CINEMA-ARCHIVE-20260808" in body[:1200]
+        assert (
+            "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md"
+            in body[:1200]
+        )
+        assert html.count("landing-feature-pane") >= 6
+        assert "landing-feature-grid" in html
+        assert "一份档案，六个可核对的观察窗" in html
+        assert "原始作答留痕" in html
+        assert "经典统计继续保留" in html
+        assert "landing-contract-console" in html
+        assert "不是开发者 API，也不是黑盒评分" in html
+        assert "只读查看已关联孩子" in html
+        hero_html = html.split('<section class="landing-hero"', 1)[1].split("</section>", 1)[0]
+        assert hero_html.count("landing-parent-cta") == 1
+        assert hero_html.count("landing-teacher-entry") == 1
+        assert "landing-role-entry" not in hero_html
+        assert "查看孩子的学习" in hero_html
+        assert "教师入口" in hero_html
+        guest_header = html.split('<header class="site-header site-header-guest"', 1)[1].split("</header>", 1)[0]
+        assert 'audience=parent' not in guest_header
+        assert 'audience=teacher' not in guest_header
+        assert "landing-parent-cta" not in guest_header
         assert "landing-trust" in html
         assert "landing-trust-list" in html
+        assert html.index("landing-trust") < html.index("landing-capabilities")
         assert "landing-faq" in html
         assert "landing-faq-item" in html
         assert html.count("landing-faq-item") >= 4
         assert "is-drawn" not in html
         assert "常见问题" in html
         assert "为学校场景而设计" in html
+        assert "仅关联已绑定孩子" in html
         # Persuade paper-field backdrop (logged-out only)
         assert 'class="paper-field"' in html or "paper-field" in html
         assert "data-paper-field" in html
@@ -144,6 +182,57 @@ def test_landing_when_logged_out(tmp_path):
         assert "paper-field__light" in login_html
         assert "paper-field__rule" in login_html
         assert "paper-field__grain" in login_html
+        assert 'href="/register"' in login_html
+
+
+def test_login_audience_tabs_and_context_are_preserved(tmp_path):
+    app = create_app(
+        data_path=str(tmp_path / "audience_web.json"), database_url="memory://"
+    )
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        parent = c.get("/login?audience=parent")
+        assert parent.status_code == 200
+        html = parent.data.decode("utf-8")
+        assert 'role="tablist"' in html
+        assert 'id="login-tab-parent"' in html
+        assert 'id="login-tab-teacher"' in html
+        assert 'aria-controls="login-panel-parent"' in html
+        assert 'aria-controls="login-panel-teacher"' in html
+        assert 'id="login-panel-parent"' in html
+        assert 'id="login-panel-teacher"' in html
+        assert html.count('role="tabpanel"') == 2
+        assert 'name="audience" value="parent"' in html
+        assert "家长账号由管理员开通" in html
+        assert 'href="/register"' not in html
+
+        teacher = c.get("/login?audience=teacher")
+        teacher_html = teacher.data.decode("utf-8")
+        assert 'aria-selected="true"' in teacher_html
+        assert 'name="audience" value="teacher"' in teacher_html
+        assert "通行 Key" in teacher_html
+        assert 'href="/register"' in teacher_html
+
+        neutral = c.get("/login")
+        neutral_html = neutral.data.decode("utf-8")
+        assert 'name="audience" value="all"' in neutral_html
+        assert 'class="auth-audience-all"' in neutral_html
+
+        invalid = c.get("/login?audience=bogus")
+        assert 'name="audience" value="all"' in invalid.data.decode("utf-8")
+
+        failed = c.post(
+            "/login",
+            data={
+                "username": "missing@example.com",
+                "password": "Missing12",
+                "audience": "parent",
+            },
+        )
+        failed_html = failed.data.decode("utf-8")
+        assert failed.status_code == 200
+        assert 'name="audience" value="parent"' in failed_html
+        assert 'aria-live="polite"' in failed_html
 
 
 def test_home_stays_flat_no_marketing_hero(client):
@@ -152,6 +241,7 @@ def test_home_stays_flat_no_marketing_hero(client):
     html = resp.data.decode("utf-8")
     assert "home-orient" in html
     assert "home-links" in html
+    assert "home-masthead" in html
     assert "landing-mesh" not in html
     assert "landing-brand-stage" not in html
     assert "brand-mark-ground" not in html
@@ -164,10 +254,13 @@ def test_home_stays_flat_no_marketing_hero(client):
     assert "注册账号" not in html
     assert "paper-field" not in html
     assert "data-paper-field" not in html
-    # Home must not mount landing marketing hooks
+    # Home must not mount landing marketing / ink hooks
     assert "data-landing-hero" not in html
     assert "data-landing-sheet" not in html
     assert "data-landing-caps" not in html
+    assert "data-landing-ink" not in html
+    assert "data-ink-well" not in html
+    assert "ink_fluid.js" not in html
     assert "data-magnetic" not in html
     assert "data-sheet-replay-btn" not in html
     assert "data-landing-artifact" not in html
@@ -184,6 +277,66 @@ def test_home_stays_flat_no_marketing_hero(client):
     assert "landing-trust" not in html
     assert "landing-faq" not in html
     assert "is-drawn" not in html
+
+
+def test_home_metrics_and_stagger(client):
+    resp = client.get("/")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert "home-masthead" in html
+    assert "data-landing-ink" not in html
+    assert "data-ink-well" not in html
+    assert "ink_fluid.js" not in html
+    assert "paper-field" not in html
+    assert "data-fluid-surface" not in html
+    assert "data-count-to" not in html
+    assert "fluent-stack" not in html
+    # Empty seed: metrics strip withheld; empty-state CTA instead of zeros
+    assert "home-metrics-empty" in html
+    assert 'data-empty="system"' in html
+    assert 'data-domain="record"' in html
+    assert "--row-i" in html
+    assert "--group-delay" in html
+
+    client.post("/logout", follow_redirects=True)
+    landing = client.get("/")
+    landing_html = landing.data.decode("utf-8")
+    assert "data-landing-ink" in landing_html
+    assert "landing-ink-canvas" in landing_html
+    assert "ink_fluid.js" in landing_html
+    login = client.get("/login")
+    assert login.status_code == 200
+    assert "data-landing-ink" not in login.data.decode("utf-8")
+    assert "ink_fluid.js" not in login.data.decode("utf-8")
+
+
+def test_home_metrics_with_real_counts(client):
+    client.post(
+        "/students",
+        data={"action": "add", "stu_id": "H1", "name": "指标生", "comment": ""},
+        follow_redirects=True,
+    )
+    client.post(
+        "/homework",
+        data={
+            "stu_id": "H1",
+            "date": "2026-08-01",
+            "content": "测",
+            "module_name": "模块H1",
+            "accuracy": "0.9",
+            "performance": "",
+        },
+        follow_redirects=True,
+    )
+    resp = client.get("/")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert "home-metrics" in html
+    assert "home-metric-value" in html
+    assert "home-metrics-empty" not in html
+    assert "home-entry-count" in html
+    assert "paper-field" not in html
+    assert "data-count-to" not in html
 
 
 def test_home_card_groups_when_logged_in(client):
@@ -209,7 +362,7 @@ def test_logout_clears_session_and_requires_login(client):
     assert resp.status_code == 200
     html = resp.data.decode("utf-8")
     assert "已登出" in html
-    assert "开始使用" in html
+    assert "我是家长" in html and "我是教师" in html
     assert "data-mobile-nav" not in html
     assert "user-bar-logout" not in html
     guarded = client.get("/students", follow_redirects=False)
@@ -1143,10 +1296,9 @@ def test_brand_svg_isometric_mark(client, tmp_path):
         landing_html = landing.data.decode("utf-8")
         assert "乐学" in landing_html and "Joy" in landing_html
         assert "record-sheet" in landing_html
-        assert "ink-bridge" in landing_html
-        assert "landing-eyebrow" in landing_html
+        assert "landing-eyebrow" not in landing_html
         assert "landing-mesh" in landing_html
-        assert "把学习过程" in landing_html and "记清楚" in landing_html
+        assert "每一次作答" in landing_html and "都值得被看见" in landing_html
         assert "brand-text-only" in landing_html
         assert "landing-brand-stage" in landing_html
         assert "landing-brand-mark" in landing_html
@@ -1223,7 +1375,10 @@ def test_style_css_uses_modern_display_font(client):
     assert "Stripe sparse" in css or "cold paper" in css
     assert ".ink-bridge" in css
     assert "--bridge-gold:" in css
-    assert ".landing-eyebrow" in css
+    assert ".landing-feature-grid" in css
+    assert ".landing-contract-console" in css
+    assert "landing-title-card" in css
+    assert "landing-projector-open" in css
     assert ".landing-mesh" in css
     assert ".landing-brand-stage" in css
     assert ".brand-mark-ground" in css
@@ -1634,11 +1789,16 @@ def test_pedagogy_styles_and_script_hooks(client):
     assert rule_idx != -1
     rule_block = css[rule_idx : rule_idx + 500]
     assert "opacity: 1" in rule_block or "opacity:1" in rule_block
-    # reduced-motion block must cover paper-field
+    # reduced-motion block must cover paper-field, home stagger, landing ink
     reduce_idx = css.find("@media (prefers-reduced-motion: reduce)")
     assert reduce_idx != -1
-    reduce_slice = css[reduce_idx : reduce_idx + 4500]
+    reduce_slice = css[reduce_idx : reduce_idx + 5500]
     assert ".paper-field" in reduce_slice
+    assert ".home-entry-list" in reduce_slice
+    assert ".landing-ink" in reduce_slice
+    assert "row-settle" in css
+    assert ".landing-ink" in css
+    assert "--domain-" in css
     js = client.get("/static/app.js").data.decode("utf-8")
     assert "initBookHero" not in js
     assert "initBaySlider" not in js
@@ -1646,6 +1806,32 @@ def test_pedagogy_styles_and_script_hooks(client):
     assert "initCountUp" not in js
     assert "initLandingParallax" in js
     assert "initPaperField" in js
+    assert "initInkWell" in js
+    assert "initHomeStagger" in js
+    assert "data-landing-ink" in js
+    ink_js = client.get("/static/ink_fluid.js").data.decode("utf-8")
+    assert "webglcontextlost" in ink_js
+    assert "prefers-reduced-motion" in ink_js
+    assert "InkFluid" in ink_js
+    assert "mount" in ink_js
+    assert "pointerRoot" in ink_js
+    assert "ResizeObserver" in ink_js
+    assert "orientationchange" in ink_js
+    assert "visualViewport" in ink_js
+    assert "maxBackingSize" in ink_js
+    assert "clear: clear" in ink_js
+    assert "resize: resize" in ink_js
+    assert "seed: seed" not in ink_js
+    assert "autoSeed: false" in js
+    assert 'classList.add("is-settled")' in js
+    assert "1960" in js
+    assert "landing-static-cinema" in css
+    assert "background-clip: text" in css
+    assert ".landing-parent-cta" in css
+    assert ".landing-teacher-entry" in css
+    assert 'classList.add("has-ink")' in ink_js
+    assert ".landing-ink.is-live.has-ink" in css
+    assert "saveData" in js
     # visibility resume when tab becomes visible (mirror fluid)
     assert "visibilitychange" in js
     paper_idx = js.find("function initPaperField")
@@ -1664,6 +1850,8 @@ def test_pedagogy_styles_and_script_hooks(client):
         "initLandingParallax",
         "initLandingFluid",
         "initPaperField",
+        "initInkWell",
+        "initHomeStagger",
         "initInkBridge",
         "initLandingSheetPlay",
         "initLandingCapSheetLink",
@@ -1694,6 +1882,8 @@ def test_pedagogy_styles_and_script_hooks(client):
     assert "initLandingParallax();" in js
     assert "initLandingFluid();" in js
     assert "initPaperField();" in js
+    assert "initInkWell();" in js
+    assert "initHomeStagger();" in js
     assert "initCapRipple();" in js
     assert "initLandingScrollStack();" in js
     assert "initLandingFaq();" in js
@@ -1714,6 +1904,8 @@ def test_pedagogy_styles_and_script_hooks(client):
     ped_html = ped.data.decode("utf-8")
     assert "ink-bridge" in ped_html
     assert "ink-bridge--quiet" in ped_html
+    assert "data-landing-ink" not in ped_html
+    assert "data-ink-well" not in ped_html
     assert "reading-progress" in ped_html
 
 
@@ -1738,21 +1930,24 @@ def test_lang_switch_en_and_zh(client, tmp_path):
     with app.test_client() as c:
         zh = c.get("/").data.decode("utf-8")
         assert 'lang="zh-CN"' in zh
-        assert "把学习过程" in zh and "记清楚" in zh
-        assert "学习档案 · 教师与家庭同看" in zh
-        assert "开始使用" in zh
+        assert "每一次作答" in zh and "都值得被看见" in zh
+        assert "一份档案，六个可核对的观察窗" in zh
+        assert "不是开发者 API，也不是黑盒评分" in zh
+        assert "我是家长" in zh and "我是教师" in zh
 
         switched = c.get("/lang/en", follow_redirects=True)
         assert switched.status_code == 200
         en = switched.data.decode("utf-8")
         assert 'lang="en"' in en
-        assert "Keep learning" in en and "<em>clear</em>" in en
-        assert "A learning archive, shared" in en
-        assert "Get started" in en
-        assert "Create account" in en
+        assert "Every answer" in en and "<em>deserves to be seen.</em>" in en
+        assert "One archive, six inspectable windows" in en
+        assert "not a developer API or a black-box score" in en
+        assert "I’m a parent" in en
+        assert "I’m a teacher" in en
         assert "How it works" in en
         assert "Record teaching follow-up workflow" in en
-        assert "Homework · Photo grade" in en
+        for label in ("Homework records", "Learning gaps", "Recent change", "Conversation notes"):
+            assert label in en
         assert "data-theme-switch" in en
         assert "Light" in en and "Dark" in en
 
@@ -1760,7 +1955,7 @@ def test_lang_switch_en_and_zh(client, tmp_path):
         assert back.status_code == 200
         zh2 = back.data.decode("utf-8")
         assert 'lang="zh-CN"' in zh2
-        assert "把学习过程" in zh2 and "记清楚" in zh2
+        assert "每一次作答" in zh2 and "都值得被看见" in zh2
 
     # Logged-in pedagogy EN strings
     client.get("/lang/en")

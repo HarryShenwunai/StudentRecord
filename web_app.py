@@ -575,6 +575,12 @@ def create_app(
         svc = get_auth()
         if current_user() is not None:
             return redirect(url_for("index"))
+        requested_audience = request.args.get("audience") or request.form.get("audience") or "all"
+        audience = (
+            requested_audience
+            if requested_audience in ("parent", "teacher")
+            else "all"
+        )
         if request.method == "POST":
             username = request.form.get("username") or ""
             password = request.form.get("password") or ""
@@ -589,7 +595,7 @@ def create_app(
                     return redirect(nxt)
                 return redirect(url_for("index"))
             flash_msg(msg, "error")
-        return render_template("login.html")
+        return render_template("login.html", audience=audience)
 
     @app.route("/register", methods=["GET", "POST"])
     def register():

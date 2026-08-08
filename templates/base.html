@@ -29,6 +29,7 @@
   <script src="{{ url_for('static', filename='app.js') }}?v={{ static_version }}" defer></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
+  {% block body_contract %}{% endblock %}
   {% block backdrop %}{% endblock %}
   {% if auth_enabled and current_user %}
   {# Mobile nav: one nav + user-bar DOM only (AC3/AC4). Shell wraps for drawer; no duplicated links/logout. #}
@@ -172,8 +173,6 @@
           <span aria-hidden="true">|</span>
           <a href="{{ url_for('set_language', code='en') }}" {% if lang == 'en' %}aria-current="true"{% endif %}>{{ t('lang.en') }}</a>
         </nav>
-        <a href="{{ url_for('login') }}">{{ t('nav.login') }}</a>
-        <a href="{{ url_for('register') }}">{{ t('nav.register') }}</a>
       </div>
     </div>
   </header>
@@ -193,10 +192,11 @@
           <a href="{{ url_for('set_language', code='en') }}" {% if lang == 'en' %}aria-current="true"{% endif %}>{{ t('lang.en') }}</a>
         </nav>
         {% if request.endpoint != 'login' %}
-        <a href="{{ url_for('login') }}">{{ t('nav.login') }}</a>
+        <a href="{{ url_for('login', audience='parent') }}">{{ t('landing.cta_parent') }}</a>
+        <a href="{{ url_for('login', audience='teacher') }}">{{ t('landing.cta_teacher') }}</a>
         {% endif %}
-        {% if request.endpoint != 'register' %}
-        <a href="{{ url_for('register') }}">{{ t('nav.register') }}</a>
+        {% if request.endpoint != 'register' and not (request.endpoint == 'login' and audience == 'parent') %}
+        <a href="{{ url_for('register') }}">{{ t('register.heading') }}</a>
         {% endif %}
       </div>
     </div>
@@ -230,6 +230,13 @@
   <footer class="site-footer">
     <div class="wrap">
       <p>{{ t('footer.tagline') }}</p>
+      {% if auth_enabled and request.endpoint == 'index' %}
+      <nav class="footer-role-links" aria-label="{{ t('landing.caps_aria') }}">
+        <a href="{{ url_for('login', audience='parent') }}">{{ t('landing.cta_parent') }}</a>
+        <a href="{{ url_for('login', audience='teacher') }}">{{ t('landing.cta_teacher') }}</a>
+        <a href="{{ url_for('register') }}">{{ t('register.heading') }}</a>
+      </nav>
+      {% endif %}
     </div>
   </footer>
   {% block scripts_extra %}{% endblock %}

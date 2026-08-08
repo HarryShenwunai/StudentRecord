@@ -217,6 +217,11 @@
       tab.setAttribute("tabindex", tab.classList.contains("is-active") ? "0" : "-1");
       tab.addEventListener("keydown", function (ev) {
         var next = -1;
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          tab.click();
+          return;
+        }
         if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
           next = (i + 1) % tabs.length;
         } else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") {
@@ -238,6 +243,38 @@
             t.setAttribute("tabindex", j === next ? "0" : "-1");
           });
         }
+      });
+    });
+  }
+
+  /* ——— Login audience tabs: URL-backed, session-preserved, keyboard complete ——— */
+  function initAuthAudienceTabs() {
+    var tablist = document.querySelector("[data-auth-tabs][role='tablist']");
+    if (!tablist) return;
+    var tabs = Array.prototype.slice.call(tablist.querySelectorAll('[role="tab"]'));
+    if (tabs.length < 2) return;
+
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener("keydown", function (ev) {
+        var next = -1;
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          tab.click();
+          return;
+        }
+        if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
+          next = (index + 1) % tabs.length;
+        } else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") {
+          next = (index - 1 + tabs.length) % tabs.length;
+        } else if (ev.key === "Home") {
+          next = 0;
+        } else if (ev.key === "End") {
+          next = tabs.length - 1;
+        }
+        if (next < 0) return;
+        ev.preventDefault();
+        tabs[next].focus();
+        window.location.assign(tabs[next].href);
       });
     });
   }
@@ -1034,12 +1071,22 @@
     if (!isLandingPage() || isHomePage()) return;
     var hero = document.querySelector("[data-landing-hero]");
     if (!hero) return;
-    if (prefersReducedMotion()) {
+    var coarsePointer =
+      window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    if (prefersReducedMotion() || coarsePointer || isLowEndDevice()) {
       hero.classList.add("is-ready");
+      hero.classList.add("is-settled");
       return;
+    }
+    var settleTimer = 0;
+    function settle() {
+      if (settleTimer) window.clearTimeout(settleTimer);
+      hero.classList.add("is-settled");
     }
     requestAnimationFrame(function () {
       hero.classList.add("is-ready");
+      // The authored opening is finite; release compositor hints after its last frame.
+      settleTimer = window.setTimeout(settle, 1960);
     });
   }
 
@@ -1049,6 +1096,7 @@
     if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
       return;
     }
+    if (isLowEndDevice()) return;
     var visual = document.querySelector("[data-landing-visual]");
     if (!visual) return;
     var mesh = visual.querySelector('[data-parallax="mesh"]');
@@ -1062,19 +1110,19 @@
       if (mesh) {
         mesh.style.transform =
           "perspective(900px) translate(" +
-          tx * 4 +
+          tx * 2 +
           "px," +
-          ty * 4 +
+          ty * 2 +
           "px) rotateX(" +
-          -ty * 1.4 +
+          -ty * 0.7 +
           "deg) rotateY(" +
-          tx * 1.4 +
+          tx * 0.7 +
           "deg)";
         mesh.style.setProperty("--mesh-x", (tx + 0.5) * 100 + "%");
         mesh.style.setProperty("--mesh-y", (ty + 0.5) * 100 + "%");
       }
       if (mark) {
-        mark.style.transform = "translate(" + tx * 10 + "px," + ty * 10 + "px)";
+        mark.style.transform = "translate(" + tx * 5 + "px," + ty * 5 + "px)";
       }
     }
 
@@ -1099,6 +1147,7 @@
     if (!field) return;
     if (field.getAttribute("data-field-intensity") === "quiet") return;
     if (prefersReducedMotion()) return;
+    if (isLowEndDevice()) return;
     if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
       return;
     }
@@ -1172,9 +1221,101 @@
   function isLowEndDevice() {
     var mem = navigator.deviceMemory;
     var cores = navigator.hardwareConcurrency;
+    var connection =
+      navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (connection && connection.saveData) return true;
     if (typeof mem === "number" && mem <= 4) return true;
     if (typeof cores === "number" && cores <= 4) return true;
     return false;
+  }
+
+  /* ——— Home hub: content-settling stagger (not marketing hero) ——— */
+  function initHomeStagger() {
+    if (!isHomePage()) return;
+    var nodes = document.querySelectorAll(
+      ".home-orient, .home-metrics, .home-links"
+    );
+    if (!nodes.length) return;
+    if (prefersReducedMotion()) {
+      nodes.forEach(function (el) {
+        el.classList.add("is-ready");
+      });
+      return;
+    }
+    requestAnimationFrame(function () {
+      nodes.forEach(function (el) {
+        el.classList.add("is-ready");
+      });
+    });
+  }
+
+  /* ——— Landing ink fluid (main.landing-main backdrop; not home) ——— */
+  function initInkWell() {
+    if (!isLandingPage() || isHomePage()) return;
+    var well = document.querySelector("[data-landing-ink]");
+    if (!well) return;
+    var canvas = well.querySelector(".landing-ink-canvas");
+    if (!canvas) return;
+    var mainEl =
+      well.closest("main.landing-main") ||
+      document.querySelector("main.landing-main") ||
+      well.parentElement;
+    var handle = null;
+
+    function markStatic() {
+      well.classList.add("is-static");
+      well.classList.remove("is-live");
+    }
+
+    if (
+      prefersReducedMotion() ||
+      isLowEndDevice() ||
+      (window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
+    ) {
+      markStatic();
+      return;
+    }
+
+    function remountAfterRestore() {
+      if (handle && handle.destroy) handle.destroy();
+      handle = window.InkFluid.mount(canvas, {
+        host: well,
+        pointerRoot: mainEl,
+        autoSeed: false,
+        onLost: markStatic,
+        onRestored: remountAfterRestore,
+      });
+      if (handle) {
+        well.classList.add("is-live");
+        well.classList.remove("is-static");
+      } else {
+        markStatic();
+      }
+    }
+
+    function tryMount() {
+      if (!window.InkFluid || typeof window.InkFluid.mount !== "function") {
+        return false;
+      }
+      handle = window.InkFluid.mount(canvas, {
+        host: well,
+        pointerRoot: mainEl,
+        autoSeed: false,
+        onLost: markStatic,
+        onRestored: remountAfterRestore,
+      });
+      if (!handle) {
+        markStatic();
+        return true;
+      }
+      well.classList.add("is-live");
+      well.classList.remove("is-static");
+      return true;
+    }
+
+    // ink_fluid.js is defer-loaded before app.js; fail closed without a RAF
+    // retry loop if a deployment serves the optional asset late.
+    if (!tryMount()) markStatic();
   }
 
   /* ——— Landing interactive fluid distortion (SVG mesh only) ——— */
@@ -1193,7 +1334,7 @@
     if (!displacement || !turbulence) return;
 
     var filterUrl = "url(#landing-fluid-filter)";
-    var currentScale = 10;
+    var currentScale = 0;
     var targetScale = 0;
     var currentFx = 0.008;
     var currentFy = 0.012;
@@ -1204,13 +1345,9 @@
     var lastTime = 0;
     var settleTimer = 0;
     var raf = 0;
-    var filterActive = true;
-    var opening = true;
-
-    if (layer) {
-      layer.setAttribute("filter", filterUrl);
-    }
-    displacement.setAttribute("scale", "10");
+    var filterActive = false;
+    var opening = false;
+    displacement.setAttribute("scale", "0");
 
     function ensureFilter() {
       if (filterActive || !layer) return;
@@ -1264,8 +1401,7 @@
       if (!raf) raf = requestAnimationFrame(render);
     }
 
-    // Focal settle: ink bloom from scale 10 → 0 once on first paint
-    schedule();
+    // Stay flat until the pointer explicitly enters the surface.
 
     surface.addEventListener("pointerenter", function () {
       opening = false;
@@ -1411,26 +1547,8 @@
       }, 400);
     }
 
-    function startWhenVisible() {
-      if (!artifact || !("IntersectionObserver" in window)) {
-        play();
-        return;
-      }
-      var io = new IntersectionObserver(
-        function (entries) {
-          entries.forEach(function (entry) {
-            if (entry.isIntersecting && !hasPlayed) {
-              play();
-              io.disconnect();
-            }
-          });
-        },
-        { threshold: 0.35 }
-      );
-      io.observe(artifact);
-    }
-
-    startWhenVisible();
+    // No automatic writing on first paint; users opt in with the replay control.
+    if (replayBtn) replayBtn.classList.add("is-visible");
 
     if (replayBtn) {
       replayBtn.addEventListener("click", function () {
@@ -1448,48 +1566,56 @@
     var caps = document.querySelector("[data-landing-caps]");
     var sheet = document.querySelector("[data-landing-sheet]");
     if (!caps || !sheet) return;
-    var buttons = Array.prototype.slice.call(caps.querySelectorAll("[data-cap]"));
-    var committed = buttons[0] || null;
+    var buttons = Array.prototype.slice.call(caps.querySelectorAll('[role="tab"][data-cap]'));
+    if (!buttons.length) return;
+    var panels = Array.prototype.slice.call(sheet.querySelectorAll("[data-preview-view]"));
 
     function setActive(button) {
       buttons.forEach(function (btn) {
         var on = btn === button;
         btn.setAttribute("data-active", on ? "true" : "false");
         btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.setAttribute("aria-selected", on ? "true" : "false");
+        btn.setAttribute("tabindex", on ? "0" : "-1");
       });
       if (button) {
+        var view = button.getAttribute("data-sheet-cap") || button.getAttribute("data-cap");
         sheet.setAttribute(
           "data-active-cap",
-          button.getAttribute("data-sheet-cap") || button.getAttribute("data-cap")
+          view
         );
+        panels.forEach(function (panel) {
+          var active = panel.getAttribute("data-preview-view") === view;
+          panel.hidden = !active;
+        });
+        sheet.setAttribute("aria-labelledby", button.id);
       } else {
         sheet.removeAttribute("data-active-cap");
       }
     }
 
-    buttons.forEach(function (btn) {
-      btn.setAttribute("aria-pressed", "false");
-      btn.addEventListener("mouseenter", function () {
-        setActive(btn);
-      });
-      btn.addEventListener("focus", function () {
-        setActive(btn);
-      });
+    buttons.forEach(function (btn, index) {
       btn.addEventListener("click", function () {
-        committed = btn;
         setActive(btn);
+      });
+      btn.addEventListener("keydown", function (ev) {
+        var next = -1;
+        if (ev.key === "ArrowRight" || ev.key === "ArrowDown") next = (index + 1) % buttons.length;
+        else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") next = (index - 1 + buttons.length) % buttons.length;
+        else if (ev.key === "Home") next = 0;
+        else if (ev.key === "End") next = buttons.length - 1;
+        else if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          setActive(btn);
+          return;
+        } else return;
+        ev.preventDefault();
+        setActive(buttons[next]);
+        buttons[next].focus();
       });
     });
 
-    caps.addEventListener("mouseleave", function () {
-      setActive(committed);
-    });
-
-    caps.addEventListener("focusout", function (ev) {
-      if (!caps.contains(ev.relatedTarget)) setActive(committed);
-    });
-
-    setActive(committed);
+    setActive(buttons.find(function (btn) { return btn.getAttribute("aria-selected") === "true"; }) || buttons[0]);
   }
 
   /* ——— Capability gold ripple (hover/focus) ——— */
@@ -1546,10 +1672,15 @@
 
     var compact =
       window.matchMedia && window.matchMedia("(max-width: 860px)").matches;
-    if (prefersReducedMotion() || compact) {
-      if (meter) meter.style.transform = "scaleX(1)";
-      return;
-    }
+    /* The workflow is a plain evidence path; keep it static and readable. */
+    cards.forEach(function (card, index) {
+      card.removeAttribute("style");
+      card.classList.toggle("is-stack-active", index === 0);
+      if (index === 0) card.setAttribute("aria-current", "step");
+      else card.removeAttribute("aria-current");
+    });
+    if (meter) meter.style.transform = "scaleX(1)";
+    return;
 
     var raf = 0;
 
@@ -1948,8 +2079,11 @@
     initProgressChipMotion();
     initFlashLand();
     initDirtyForms();
+    initAuthAudienceTabs();
     initScrollReveal();
     initPaperField();
+    initHomeStagger();
+    initInkWell();
 
     // Landing-only marketing motion — never on Home
     if (isLandingPage() && !isHomePage()) {

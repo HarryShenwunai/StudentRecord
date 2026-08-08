@@ -164,9 +164,15 @@ def test_landing_public(client):
     resp = client.get("/")
     assert resp.status_code == 200
     html = resp.data.decode("utf-8")
-    assert "开始使用" in html
-    assert "把学习过程" in html and "记清楚" in html
-    assert "ink-bridge" in html
+    assert "我是家长" in html and "我是教师" in html
+    assert 'href="/login?audience=parent"' in html
+    assert 'href="/login?audience=teacher"' in html
+    assert "每一次作答" in html and "都值得被看见" in html
+    assert html.count("landing-parent-cta") == 1
+    assert html.count("landing-teacher-entry") == 1
+    assert "JOY-CINEMA-ARCHIVE-20260808" in html
+    assert "landing-feature-grid" in html
+    assert "landing-contract-console" in html
     assert "教师工作台" not in html
     assert "site-header-guest" in html
     assert "data-mobile-nav" not in html
@@ -207,7 +213,7 @@ def test_logout_post_to_landing(client):
     assert resp.status_code == 200
     html = resp.data.decode("utf-8")
     assert "已登出" in html
-    assert "开始使用" in html
+    assert "我是家长" in html and "我是教师" in html
     assert "data-mobile-nav" not in html
     assert "user-bar" not in html
 
@@ -223,7 +229,7 @@ def test_logout_get_compat_to_landing(client):
     assert resp.headers.get("Location", "").endswith("/")
     landing = client.get("/")
     landing_html = landing.data.decode("utf-8")
-    assert "开始使用" in landing_html
+    assert "我是家长" in landing_html and "我是教师" in landing_html
     assert "record-sheet" in landing_html
     register = client.get("/register")
     assert "通行 Key".encode("utf-8") in register.data
@@ -466,8 +472,8 @@ def test_csrf_login_rejected_without_token(tmp_path):
         )
         assert bad.status_code == 200
         assert "安全校验失败，请刷新页面后重试".encode("utf-8") in bad.data
-        # Still logged out: landing page, no greeting.
-        assert "开始使用".encode("utf-8") in bad.data
+        # Still logged out: the cinematic landing CTA is present, no greeting.
+        assert "查看孩子的学习".encode("utf-8") in bad.data
         assert "你好".encode("utf-8") not in bad.data
 
         good = c.post(

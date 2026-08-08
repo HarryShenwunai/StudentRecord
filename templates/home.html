@@ -2,12 +2,50 @@
 {% block title %}{{ t('home.title', name=greeting) }}{% endblock %}
 {% block content %}
 <section class="home-orient" aria-label="{{ t('home.aria_overview') }}">
-  <div class="home-greeting">
-    <h1>{{ t('home.greeting', name=greeting) }}</h1>
-    <span class="ink-bridge ink-bridge--quiet" aria-hidden="true"></span>
-    <p class="home-caption">{{ role_lead }}</p>
+  <div class="home-masthead">
+    <div class="home-greeting">
+      <h1>{{ t('home.greeting', name=greeting) }}</h1>
+      <span class="ink-bridge ink-bridge--quiet" aria-hidden="true"></span>
+      <p class="home-caption">{{ role_lead }}</p>
+    </div>
   </div>
 </section>
+
+{% set has_student_metric = student_count is defined and student_count > 0 %}
+{% set has_homework_metric = homework_count is defined and homework_count > 0 %}
+{% set has_attention_metric = show_attention and attention_preview_count is defined and attention_preview_count > 0 %}
+{% if has_student_metric or has_homework_metric or has_attention_metric %}
+<div class="home-metrics" aria-label="{{ t('home.aria_metrics') }}">
+  {% if has_student_metric %}
+  <div class="home-metric" style="--metric-i: 0">
+    <span class="home-metric-value">{{ student_count }}</span>
+    <span class="home-metric-label">{{ t('home.metric_students') }}</span>
+  </div>
+  {% endif %}
+  {% if has_homework_metric %}
+  <div class="home-metric" style="--metric-i: {{ 1 if has_student_metric else 0 }}">
+    <span class="home-metric-value">{{ homework_count }}</span>
+    <span class="home-metric-label">{{ t('home.metric_homework') }}</span>
+  </div>
+  {% endif %}
+  {% if has_attention_metric %}
+  <div class="home-metric" style="--metric-i: {{ (1 if has_student_metric else 0) + (1 if has_homework_metric else 0) }}">
+    <span class="home-metric-value">{{ attention_preview_count }}</span>
+    <span class="home-metric-label">{{ t('home.metric_attention') }}</span>
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<div class="empty-state home-metrics-empty" data-empty="system">
+  <p class="empty-state__title">{{ t('home.empty_title') }}</p>
+  <p class="empty-state__text">{{ t('home.empty_text') }}</p>
+  {% if has_perm('students.write') or has_perm('students.read') %}
+  <div class="empty-state__actions">
+    <a class="btn btn-primary" href="{{ url_for('students') }}">{{ t('home.empty_cta') }}</a>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
 
 {% if homework_count is defined and (homework_count or (show_attention and attention_preview_count is defined)) %}
 <p class="home-today">
@@ -21,56 +59,137 @@
 
 <section class="home-links section" aria-label="{{ t('home.aria_links') }}">
   {% if nav_record %}
-  <div class="home-link-group">
+  <div class="home-link-group" data-domain="record" style="--group-delay: 0ms">
     <h2 class="home-links-title">{{ t('nav.record') }}</h2>
     <ul class="home-entry-list">
+      {% set ns = namespace(i=0) %}
       {% if has_perm('students.read') %}
-      <li><a class="home-entry" href="{{ url_for('students') }}"><strong>{{ t('nav.students') }}</strong><span>{{ t('home.students_desc') }}</span></a></li>
+      <li style="--row-i: {{ ns.i }}">
+        <a class="home-entry" href="{{ url_for('students') }}">
+          <strong>{{ t('nav.students') }}</strong>
+          <span class="home-entry-desc">{{ t('home.students_desc') }}</span>
+          {% if has_student_metric %}
+          <span class="home-entry-count" aria-label="{{ t('home.entry_count_students', count=student_count) }}">{{ student_count }}</span>
+          {% endif %}
+        </a>
+      </li>
+      {% set ns.i = ns.i + 1 %}
       {% endif %}
       {% if has_perm('homework.write') %}
-      <li><a class="home-entry" href="{{ url_for('homework') }}"><strong>{{ t('nav.homework') }}</strong><span>{{ t('home.homework_desc') }}</span></a></li>
-      <li><a class="home-entry" href="{{ url_for('photo_grade') }}"><strong>{{ t('nav.photo_grade') }}</strong><span>{{ t('home.photo_desc') }}</span></a></li>
+      <li style="--row-i: {{ ns.i }}">
+        <a class="home-entry" href="{{ url_for('homework') }}">
+          <strong>{{ t('nav.homework') }}</strong>
+          <span class="home-entry-desc">{{ t('home.homework_desc') }}</span>
+          {% if has_homework_metric %}
+          <span class="home-entry-count" aria-label="{{ t('home.entry_count_homework', count=homework_count) }}">{{ homework_count }}</span>
+          {% endif %}
+        </a>
+      </li>
+      {% set ns.i = ns.i + 1 %}
+      <li style="--row-i: {{ ns.i }}">
+        <a class="home-entry" href="{{ url_for('photo_grade') }}">
+          <strong>{{ t('nav.photo_grade') }}</strong>
+          <span class="home-entry-desc">{{ t('home.photo_desc') }}</span>
+        </a>
+      </li>
+      {% set ns.i = ns.i + 1 %}
       {% endif %}
       {% if wrong_notebook_enabled and has_perm('wrong_notebook.read') %}
-      <li><a class="home-entry" href="{{ url_for('wrong_notebook') }}"><strong>{{ t('nav.wrong_notebook') }}</strong><span>{{ t('home.wrong_notebook_desc') }}</span></a></li>
+      <li style="--row-i: {{ ns.i }}">
+        <a class="home-entry" href="{{ url_for('wrong_notebook') }}">
+          <strong>{{ t('nav.wrong_notebook') }}</strong>
+          <span class="home-entry-desc">{{ t('home.wrong_notebook_desc') }}</span>
+        </a>
+      </li>
+      {% set ns.i = ns.i + 1 %}
       {% endif %}
       {% if has_perm('defects.write') %}
-      <li><a class="home-entry" href="{{ url_for('defects') }}"><strong>{{ t('nav.defects') }}</strong><span>{{ t('home.defects_desc') }}</span></a></li>
+      <li style="--row-i: {{ ns.i }}">
+        <a class="home-entry" href="{{ url_for('defects') }}">
+          <strong>{{ t('nav.defects') }}</strong>
+          <span class="home-entry-desc">{{ t('home.defects_desc') }}</span>
+        </a>
+      </li>
+      {% set ns.i = ns.i + 1 %}
       {% endif %}
       {% if has_perm('knowledge.write') %}
-      <li><a class="home-entry" href="{{ url_for('knowledge_points') }}"><strong>{{ t('nav.knowledge_points') }}</strong><span>{{ t('home.knowledge_desc') }}</span></a></li>
+      <li style="--row-i: {{ ns.i }}">
+        <a class="home-entry" href="{{ url_for('knowledge_points') }}">
+          <strong>{{ t('nav.knowledge_points') }}</strong>
+          <span class="home-entry-desc">{{ t('home.knowledge_desc') }}</span>
+        </a>
+      </li>
       {% endif %}
     </ul>
   </div>
   {% endif %}
 
   {% if nav_view %}
-  <div class="home-link-group">
+  <div class="home-link-group" data-domain="view" style="--group-delay: 70ms">
     <h2 class="home-links-title">{{ t('nav.view') }}</h2>
     <ul class="home-entry-list">
+      {% set ns = namespace(i=0) %}
       {% if has_perm('history.read') %}
-      <li><a class="home-entry" href="{{ url_for('history') }}"><strong>{{ t('nav.history') }}</strong><span>{{ t('home.history_desc') }}</span></a></li>
+      <li style="--row-i: {{ ns.i }}">
+        <a class="home-entry" href="{{ url_for('history') }}">
+          <strong>{{ t('nav.history') }}</strong>
+          <span class="home-entry-desc">{{ t('home.history_desc') }}</span>
+        </a>
+      </li>
+      {% set ns.i = ns.i + 1 %}
       {% endif %}
       {% if can_summary %}
-      <li><a class="home-entry" href="{{ url_for('summary') }}"><strong>{{ t('nav.summary') }}</strong><span>{{ t('home.summary_desc') }}</span></a></li>
+      <li style="--row-i: {{ ns.i }}">
+        <a class="home-entry" href="{{ url_for('summary') }}">
+          <strong>{{ t('nav.summary') }}</strong>
+          <span class="home-entry-desc">{{ t('home.summary_desc') }}</span>
+        </a>
+      </li>
+      {% set ns.i = ns.i + 1 %}
       {% endif %}
       {% if show_attention %}
-      <li><a class="home-entry" href="{{ url_for('attention') }}"><strong>{{ t('nav.attention') }}</strong><span>{{ t('home.attention_desc', count=attention_preview_count) }}</span></a></li>
+      <li style="--row-i: {{ ns.i }}">
+        <a class="home-entry" href="{{ url_for('attention') }}">
+          <strong>{{ t('nav.attention') }}</strong>
+          <span class="home-entry-desc">{{ t('home.attention_desc', count=attention_preview_count) }}</span>
+          {% if has_attention_metric %}
+          <span class="home-entry-count" aria-label="{{ t('home.entry_count_attention', count=attention_preview_count) }}">{{ attention_preview_count }}</span>
+          {% endif %}
+        </a>
+      </li>
       {% endif %}
     </ul>
   </div>
   {% endif %}
 
   {% if nav_manage %}
-  <div class="home-link-group">
+  <div class="home-link-group" data-domain="manage" style="--group-delay: 140ms">
     <h2 class="home-links-title">{{ t('nav.manage') }}</h2>
     <ul class="home-entry-list">
+      {% set ns = namespace(i=0) %}
       {% if has_perm('users.manage') %}
-      <li><a class="home-entry" href="{{ url_for('users') }}"><strong>{{ t('nav.users') }}</strong><span>{{ t('home.users_desc') }}</span></a></li>
-      <li><a class="home-entry" href="{{ url_for('photo_grade_settings') }}"><strong>{{ t('nav.photo_settings') }}</strong><span>{{ t('home.photo_settings_desc') }}</span></a></li>
+      <li style="--row-i: {{ ns.i }}">
+        <a class="home-entry" href="{{ url_for('users') }}">
+          <strong>{{ t('nav.users') }}</strong>
+          <span class="home-entry-desc">{{ t('home.users_desc') }}</span>
+        </a>
+      </li>
+      {% set ns.i = ns.i + 1 %}
+      <li style="--row-i: {{ ns.i }}">
+        <a class="home-entry" href="{{ url_for('photo_grade_settings') }}">
+          <strong>{{ t('nav.photo_settings') }}</strong>
+          <span class="home-entry-desc">{{ t('home.photo_settings_desc') }}</span>
+        </a>
+      </li>
+      {% set ns.i = ns.i + 1 %}
       {% endif %}
       {% if has_perm('data.sync') %}
-      <li><a class="home-entry" href="{{ url_for('data_sync') }}"><strong>{{ t('nav.sync') }}</strong><span>{{ t('home.sync_desc') }}</span></a></li>
+      <li style="--row-i: {{ ns.i }}">
+        <a class="home-entry" href="{{ url_for('data_sync') }}">
+          <strong>{{ t('nav.sync') }}</strong>
+          <span class="home-entry-desc">{{ t('home.sync_desc') }}</span>
+        </a>
+      </li>
       {% endif %}
     </ul>
   </div>

@@ -2,6 +2,31 @@
 {% block title %}{{ t('landing.title') }}{% endblock %}
 {% block body_class %}landing-body{% endblock %}
 {% block main_class %}landing-main{% endblock %}
+{% block body_contract %}
+<!--
+THESIS: 乐学 Joy 把同一份学习证据像片头主档案一样展开，拒绝通用 SaaS 大标题加卡片墙。
+OWN-WORLD: 90% 冷纸、墨蓝与石墨线，10% 暖金到清蓝的信号渐变；组件是纸张、观察窗与版本轨道。
+STORY: 家长先确认每次作答都有真实证据，再看懂只读边界并进入孩子的学习；教师保留清晰次入口。
+FIRST VIEWPORT: 左侧约五栏承载一个主张、家长主行动与教师文字次链；右侧约七栏叠放 Hero 级 Joy 标记和唯一可切换记录页。
+FORM: 档案放映室 cinematic evidence reel，既有世界的定向扩展 1/1，seed key JOY-CINEMA-ARCHIVE-20260808。
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
+-->
+{% endblock %}
+{% block head_extra %}
+<script>
+  (function () {
+    try {
+      var connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      var constrained = !!(connection && connection.saveData) ||
+        (typeof navigator.deviceMemory === "number" && navigator.deviceMemory <= 4) ||
+        (typeof navigator.hardwareConcurrency === "number" && navigator.hardwareConcurrency <= 4);
+      if (constrained) document.documentElement.classList.add("landing-static-cinema");
+    } catch (e) {}
+  })();
+</script>
+{# Defer before app.js (base head order) so window.InkFluid exists when initInkWell runs. #}
+<script src="{{ url_for('static', filename='ink_fluid.js') }}?v={{ static_version }}" defer></script>
+{% endblock %}
 {% block backdrop %}
   <div class="paper-field" data-paper-field aria-hidden="true">
     <span class="paper-field__wash"></span>
@@ -11,22 +36,25 @@
   </div>
 {% endblock %}
 {% block content %}
+{# Ink backdrop first in main: fixed viewport layer, z below sections. #}
+<div class="landing-ink" data-landing-ink aria-hidden="true">
+  <canvas class="landing-ink-canvas"></canvas>
+</div>
 <section class="landing-hero" aria-label="{{ t('landing.hero_aria') }}" data-landing-hero>
   <div class="landing-hero-copy" data-reveal="copy">
-    <p class="landing-eyebrow">{{ t('landing.eyebrow') }}</p>
     {% if lang == 'en' %}
-    <h1 class="landing-headline">Keep learning <em>clear</em></h1>
+    <h1 class="landing-headline">Every answer <em>deserves to be seen.</em></h1>
     {% else %}
-    <h1 class="landing-headline">把学习过程<em>记清楚</em></h1>
+    <h1 class="landing-headline">每一次作答，<em>都值得被看见。</em></h1>
     {% endif %}
-    <span class="ink-bridge ink-bridge--quiet" data-ink-bridge aria-hidden="true"></span>
     <p class="landing-lead">{{ t('landing.lead') }}</p>
     <div class="landing-cta" data-reveal="cta">
-      <a class="btn btn-primary" href="{{ url_for('login') }}">{{ t('landing.cta_start') }}</a>
-      <a class="btn btn-ghost" href="{{ url_for('register') }}">{{ t('landing.cta_register') }}</a>
+      <a class="btn btn-primary landing-parent-cta" href="{{ url_for('login', audience='parent') }}">{{ t('landing.hero_cta_parent') }}</a>
+      <a class="landing-teacher-entry" href="{{ url_for('login', audience='teacher') }}">{{ t('landing.hero_cta_teacher') }}</a>
     </div>
   </div>
   <div class="landing-hero-visual" data-reveal="visual" data-landing-visual data-landing-artifact>
+    <div class="landing-film-frame" aria-hidden="true"><span></span><span></span></div>
     <div class="landing-mesh" data-parallax="mesh" data-hero-spotlight data-fluid-surface>
       <svg class="landing-mesh-svg" viewBox="0 0 480 420" preserveAspectRatio="xMidYMid slice" focusable="false">
         <defs>
@@ -81,50 +109,141 @@
       <div
         class="record-sheet landing-record-sheet"
         id="landing-product-preview"
-        role="img"
-        aria-label="{{ t('landing.sheet_aria') }}"
+        role="tabpanel"
+        aria-labelledby="landing-tab-homework"
+        aria-live="polite"
+        tabindex="0"
         data-landing-sheet
       >
         <div class="record-sheet-head" data-sheet-part="head">
           <span class="record-sheet-label">{{ t('landing.sheet_label') }}</span>
           <span class="record-sheet-date">2026-03-12</span>
         </div>
-        <ul class="record-sheet-rows">
-          <li data-sheet-part="row" data-sheet-cap="homework">
-            <span class="record-sheet-ink" aria-hidden="true"></span>
-            <span class="record-sheet-task">{{ t('landing.sheet_row1_task') }}</span>
-            <span class="record-sheet-score">{{ t('landing.sheet_row1_score') }}</span>
-          </li>
-          <li data-sheet-part="row" data-sheet-cap="homework">
-            <span class="record-sheet-ink" aria-hidden="true"></span>
-            <span class="record-sheet-task">{{ t('landing.sheet_row2_task') }}</span>
-            <span class="record-sheet-score">{{ t('landing.sheet_row2_score') }}</span>
-          </li>
-        </ul>
+        <p class="landing-evidence-sample">{{ t('landing.evidence_sample') }}</p>
+
+        <div class="landing-preview-view" data-preview-view="homework">
+          <div class="landing-evidence-grid">
+            <article class="landing-evidence-role">
+              <h3>{{ t('landing.evidence_teacher') }}</h3>
+              <p>{{ t('landing.evidence_homework_teacher') }}</p>
+            </article>
+            <article class="landing-evidence-role">
+              <h3>{{ t('landing.evidence_parent') }}</h3>
+              <p>{{ t('landing.evidence_homework_parent') }}</p>
+            </article>
+          </div>
+          <ul class="record-sheet-rows">
+            <li data-sheet-part="row" data-sheet-cap="homework">
+              <span class="record-sheet-ink" aria-hidden="true"></span>
+              <span class="record-sheet-task">{{ t('landing.sheet_row1_task') }}</span>
+              <span class="record-sheet-score">{{ t('landing.sheet_row1_score') }}</span>
+            </li>
+            <li data-sheet-part="row" data-sheet-cap="homework">
+              <span class="record-sheet-ink" aria-hidden="true"></span>
+              <span class="record-sheet-task">{{ t('landing.sheet_row2_task') }}</span>
+              <span class="record-sheet-score">{{ t('landing.sheet_row2_score') }}</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="landing-preview-view" data-preview-view="defect" hidden>
+          <div class="landing-evidence-grid">
+            <article class="landing-evidence-role"><h3>{{ t('landing.evidence_teacher') }}</h3><p>{{ t('landing.evidence_defect_teacher') }}</p></article>
+            <article class="landing-evidence-role"><h3>{{ t('landing.evidence_parent') }}</h3><p>{{ t('landing.evidence_defect_parent') }}</p></article>
+          </div>
+        </div>
+        <div class="landing-preview-view" data-preview-view="view" hidden>
+          <div class="landing-evidence-grid">
+            <article class="landing-evidence-role"><h3>{{ t('landing.evidence_teacher') }}</h3><p>{{ t('landing.evidence_history_teacher') }}</p></article>
+            <article class="landing-evidence-role"><h3>{{ t('landing.evidence_parent') }}</h3><p>{{ t('landing.evidence_history_parent') }}</p></article>
+          </div>
+        </div>
+        <div class="landing-preview-view" data-preview-view="summary" hidden>
+          <div class="landing-evidence-grid">
+            <article class="landing-evidence-role"><h3>{{ t('landing.evidence_teacher') }}</h3><p>{{ t('landing.evidence_summary_teacher') }}</p></article>
+            <article class="landing-evidence-role"><h3>{{ t('landing.evidence_parent') }}</h3><p>{{ t('landing.evidence_summary_parent') }}</p></article>
+          </div>
+        </div>
+
         <div class="record-sheet-gap" data-sheet-part="gap" data-sheet-cap="defect">
           <span class="record-sheet-gap-mark"></span>
           <span>{{ t('landing.sheet_gap') }}</span>
         </div>
+        <p class="landing-evidence-note">{{ t('landing.evidence_insufficient') }} · {{ t('landing.evidence_confirmed') }}</p>
       </div>
-      <button type="button" class="sheet-replay" data-sheet-replay-btn>
+      <button type="button" class="sheet-replay" data-sheet-replay-btn aria-label="{{ t('landing.sheet_replay') }}">
         {{ t('landing.sheet_replay') }}
       </button>
     </div>
   </div>
 </section>
 
-<section class="landing-capabilities" aria-label="{{ t('landing.caps_aria') }}" data-landing-caps data-scroll-reveal>
-  <ul class="landing-cap-list">
-    <li><button type="button" class="landing-cap" data-cap="homework" data-sheet-cap="homework" aria-controls="landing-product-preview"><span>{{ t('landing.cap_homework') }}</span><span class="landing-cap-arrow" aria-hidden="true">↗</span></button></li>
-    <li><button type="button" class="landing-cap" data-cap="defect" data-sheet-cap="defect" aria-controls="landing-product-preview"><span>{{ t('landing.cap_defects') }}</span><span class="landing-cap-arrow" aria-hidden="true">↗</span></button></li>
-    <li><button type="button" class="landing-cap" data-cap="history" data-sheet-cap="view" aria-controls="landing-product-preview"><span>{{ t('landing.cap_history') }}</span><span class="landing-cap-arrow" aria-hidden="true">↗</span></button></li>
-    <li><button type="button" class="landing-cap" data-cap="summary" data-sheet-cap="view" aria-controls="landing-product-preview"><span>{{ t('landing.cap_summary') }}</span><span class="landing-cap-arrow" aria-hidden="true">↗</span></button></li>
+<section class="landing-trust" aria-label="{{ t('landing.trust_aria') }}" data-scroll-reveal>
+  <p class="landing-trust-title">{{ t('landing.trust_title') }}</p>
+  <ul class="landing-trust-list">
+    <li>{{ t('landing.trust_item1') }}</li>
+    <li>{{ t('landing.trust_item2') }}</li>
+    <li>{{ t('landing.trust_item3') }}</li>
+    <li>{{ t('landing.trust_item4') }}</li>
   </ul>
+</section>
+
+<section class="landing-capabilities" aria-label="{{ t('landing.caps_aria') }}" data-landing-caps data-scroll-reveal>
+  <div class="landing-cap-list" role="tablist" aria-label="{{ t('landing.caps_aria') }}" aria-orientation="horizontal">
+    <button id="landing-tab-homework" type="button" class="landing-cap" role="tab" data-cap="homework" data-sheet-cap="homework" aria-controls="landing-product-preview" aria-selected="true" aria-pressed="true" tabindex="0"><span>{{ t('landing.cap_homework') }}</span></button>
+    <button id="landing-tab-defect" type="button" class="landing-cap" role="tab" data-cap="defect" data-sheet-cap="defect" aria-controls="landing-product-preview" aria-selected="false" aria-pressed="false" tabindex="-1"><span>{{ t('landing.cap_defects') }}</span></button>
+    <button id="landing-tab-history" type="button" class="landing-cap" role="tab" data-cap="history" data-sheet-cap="view" aria-controls="landing-product-preview" aria-selected="false" aria-pressed="false" tabindex="-1"><span>{{ t('landing.cap_history') }}</span></button>
+    <button id="landing-tab-summary" type="button" class="landing-cap" role="tab" data-cap="summary" data-sheet-cap="summary" aria-controls="landing-product-preview" aria-selected="false" aria-pressed="false" tabindex="-1"><span>{{ t('landing.cap_summary') }}</span></button>
+  </div>
+</section>
+
+<section class="landing-feature-vault section" aria-labelledby="landing-feature-title" data-feature-vault>
+  <div class="landing-section-head">
+    <h2 id="landing-feature-title">{{ t('landing.feature_title') }}</h2>
+    <p>{{ t('landing.feature_lead') }}</p>
+  </div>
+  <div class="landing-feature-grid">
+    {% for index in range(1, 7) %}
+    <article class="landing-feature-pane{% if index in (1, 5) %} landing-feature-pane--signal{% endif %}">
+      <span class="landing-feature-index" aria-hidden="true">0{{ index }}</span>
+      <h3>{{ t('landing.feature_' ~ index ~ '_title') }}</h3>
+      <p>{{ t('landing.feature_' ~ index ~ '_body') }}</p>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="landing-contract section" aria-labelledby="landing-contract-title">
+  <div class="landing-contract-copy">
+    <h2 id="landing-contract-title">{{ t('landing.contract_title') }}</h2>
+    <p>{{ t('landing.contract_lead') }}</p>
+    <p class="landing-contract-note">{{ t('landing.contract_note') }}</p>
+  </div>
+  <div class="landing-contract-console" aria-label="{{ t('landing.contract_console_aria') }}">
+    <div class="landing-contract-rail" aria-hidden="true"><span></span><span></span><span></span></div>
+    <dl>
+      <div>
+        <dt>{{ t('landing.contract_source_key') }}</dt>
+        <dd>{{ t('landing.contract_source_value') }}</dd>
+      </div>
+      <div>
+        <dt>{{ t('landing.contract_version_key') }}</dt>
+        <dd>{{ t('landing.contract_version_value') }}</dd>
+      </div>
+      <div>
+        <dt>{{ t('landing.contract_scope_key') }}</dt>
+        <dd>{{ t('landing.contract_scope_value') }}</dd>
+      </div>
+      <div>
+        <dt>{{ t('landing.contract_confirm_key') }}</dt>
+        <dd>{{ t('landing.contract_confirm_value') }}</dd>
+      </div>
+    </dl>
+  </div>
 </section>
 
 <section class="landing-how landing-scroll-stack section" aria-labelledby="landing-how-title" data-scroll-stack>
   <div class="landing-section-head" data-scroll-reveal>
-    <p class="landing-stack-kicker">{{ t('landing.stack_kicker') }}</p>
     <h2 id="landing-how-title" class="landing-how-title">{{ t('landing.how_title') }}</h2>
     <p class="landing-how-lead">{{ t('landing.how_lead') }}</p>
     <div class="landing-stack-meter" aria-hidden="true"><span data-stack-meter></span></div>
@@ -163,16 +282,6 @@
   </ol>
 </section>
 
-<section class="landing-trust" aria-label="{{ t('landing.trust_aria') }}" data-scroll-reveal>
-  <p class="landing-trust-title">{{ t('landing.trust_title') }}</p>
-  <ul class="landing-trust-list">
-    <li>{{ t('landing.trust_item1') }}</li>
-    <li>{{ t('landing.trust_item2') }}</li>
-    <li>{{ t('landing.trust_item3') }}</li>
-    <li>{{ t('landing.trust_item4') }}</li>
-  </ul>
-</section>
-
 <section class="landing-faq section" aria-labelledby="landing-faq-title">
   <div class="landing-section-head" data-scroll-reveal>
     <h2 id="landing-faq-title" class="landing-faq-title">{{ t('landing.faq_title') }}</h2>
@@ -195,5 +304,10 @@
       <p>{{ t('landing.faq_a4') }}</p>
     </details>
   </div>
+</section>
+<section class="landing-bottom-cta" aria-label="{{ t('landing.caps_aria') }}">
+  <a class="btn btn-primary" href="{{ url_for('login', audience='parent') }}">{{ t('landing.cta_parent') }}</a>
+  <a class="btn btn-ghost" href="{{ url_for('login', audience='teacher') }}">{{ t('landing.cta_teacher') }}</a>
+  <a class="landing-teacher-register" href="{{ url_for('register') }}">{{ t('register.heading') }}</a>
 </section>
 {% endblock %}

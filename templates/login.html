@@ -20,10 +20,58 @@
       <p class="login-brand">{{ t('brand.short') }} <span class="brand-joy">Joy</span></p>
     </div>
     <h1 class="login-title">{{ t('login.heading') }}</h1>
-    <p class="login-lead">{{ t('login.lead') }}</p>
+    {% if audience == 'all' %}
+    <div class="auth-audience-all" aria-live="polite">
+      <p class="login-lead">{{ t('login.lead') }}</p>
+      <div class="auth-role-summary">
+        <p><strong>{{ t('login.audience_parent') }}</strong> — {{ t('login.lead_parent') }}</p>
+        <p><strong>{{ t('login.audience_teacher') }}</strong> — {{ t('login.lead_teacher') }}</p>
+      </div>
+    </div>
+    {% else %}
+    <div class="auth-audience-tabs" role="tablist" aria-label="{{ t('login.audience_aria') }}" data-auth-tabs>
+      <a
+        id="login-tab-parent"
+        class="auth-audience-tab{% if audience == 'parent' %} is-active{% endif %}"
+        role="tab"
+        href="{{ url_for('login', audience='parent', next=request.args.get('next', '')) }}"
+        aria-selected="{{ 'true' if audience == 'parent' else 'false' }}"
+        aria-controls="login-panel-parent"
+        tabindex="{{ '0' if audience == 'parent' else '-1' }}"
+      >{{ t('login.audience_parent') }}</a>
+      <a
+        id="login-tab-teacher"
+        class="auth-audience-tab{% if audience == 'teacher' %} is-active{% endif %}"
+        role="tab"
+        href="{{ url_for('login', audience='teacher', next=request.args.get('next', '')) }}"
+        aria-selected="{{ 'true' if audience == 'teacher' else 'false' }}"
+        aria-controls="login-panel-teacher"
+        tabindex="{{ '0' if audience == 'teacher' else '-1' }}"
+      >{{ t('login.audience_teacher') }}</a>
+    </div>
+    <div
+      id="login-panel-parent"
+      class="auth-audience-panel"
+      role="tabpanel"
+      aria-labelledby="login-tab-parent"
+      {% if audience != 'parent' %}hidden{% endif %}
+    >
+      <p class="login-lead">{{ t('login.lead_parent') }}</p>
+    </div>
+    <div
+      id="login-panel-teacher"
+      class="auth-audience-panel"
+      role="tabpanel"
+      aria-labelledby="login-tab-teacher"
+      {% if audience != 'teacher' %}hidden{% endif %}
+    >
+      <p class="login-lead">{{ t('login.lead_teacher') }}</p>
+    </div>
+    {% endif %}
     <form method="post" class="login-form" autocomplete="on">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+      <input type="hidden" name="audience" value="{{ audience }}">
       <label class="field">
         <span>{{ t('login.username') }}</span>
         <input type="text" name="username" required maxlength="254"
@@ -37,7 +85,12 @@
       </label>
       <button type="submit" class="btn btn-primary login-submit" data-loading-text="{{ t('login.loading') }}">{{ t('login.submit') }}</button>
     </form>
+    {% if audience in ('teacher', 'all') %}
     <p class="auth-switch">{{ t('login.switch') }}<a href="{{ url_for('register') }}">{{ t('login.switch_link') }}</a>{{ t('login.switch_note') }}</p>
+    {% if audience == 'all' %}<p class="auth-switch auth-switch--quiet">{{ t('login.parent_note') }}</p>{% endif %}
+    {% elif audience == 'parent' %}
+    <p class="auth-switch auth-switch--quiet">{{ t('login.parent_note') }}</p>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

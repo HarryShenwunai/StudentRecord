@@ -15,7 +15,7 @@ from application.services.mastery_service import (
 )
 from application.services.outbox_service import OutboxService
 from infrastructure.persistence.memory_assessment_store import MemoryAssessmentStore
-from models import HomeWorkRecord, Student
+from models import HomeWorkRecord, KnowledgePoint, Student
 from web_app import create_app
 
 
@@ -73,6 +73,14 @@ def test_teacher_assessment_flow_and_evidence_tab(client, app):
         Student(id="S1", name="甲同学", create_time="", comment="", created_by="admin")
     )
     store = app.config["ASSESSMENT_STORE"]
+    with app.config["DB_BACKEND"].uow_factory() as uow:
+        uow.repositories.classic.upsert_student(
+            Student(id="S1", name="甲同学", create_time="", comment="", created_by="admin")
+        )
+        uow.repositories.classic.upsert_knowledge_point(
+            KnowledgePoint(id="kp-add", name="加法")
+        )
+        uow.commit()
     svc = AssessmentService(store)
     assessment = svc.create_assessment(
         "单元测",

@@ -3709,7 +3709,7 @@ tbody tr:hover {
   left: 0;
   top: 0.95rem;
   bottom: 0.95rem;
-  width: 3px;
+  width: 1px;
   background: var(--domain-spine, var(--ink));
   opacity: 0.35;
   transform: scaleY(0.55);
@@ -6622,4 +6622,86 @@ main[data-main].is-lang-fade {
   filter: none !important;
   clip-path: none !important;
   transform: none !important;
+}
+
+/* Parent workspace: a calm reading surface built from the existing tokens. */
+.parent-workspace-page .main,
+.settings-features-page .main { max-width: 78rem; }
+.parent-heading { align-items: flex-start; gap: 1rem; }
+.parent-heading .page-intro { max-width: 44rem; }
+.parent-section,
+.parent-child-switcher,
+.parent-overview-record,
+.settings-section,
+.parent-empty { border-top: 1px solid var(--line, #d8d3c8); padding: 1.4rem 0 1.65rem; }
+.parent-section-heading { align-items: baseline; display: flex; justify-content: space-between; gap: 1rem; }
+.parent-section-heading h2 { margin: 0; }
+.parent-section-heading p { color: var(--muted, #68675f); margin: 0; }
+.section-index { color: var(--muted, #68675f); font-family: var(--font-mono, monospace); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+.section-index { margin-left: auto; }
+.parent-child-list { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1rem; }
+.parent-child-choice { margin: 0; }
+.parent-child-choice-button { align-items: baseline; background: transparent; border: 1px solid var(--line, #d8d3c8); border-radius: 999px; color: inherit; display: inline-flex; gap: .6rem; min-height: 2.75rem; padding: .55rem .9rem; text-align: left; }
+.parent-child-choice-button:hover,
+.parent-child-choice-button:focus-visible,
+.parent-child-choice-button.is-selected { border-color: var(--gold, #b69155); outline: 2px solid transparent; }
+.parent-child-choice-meta { color: var(--muted, #68675f); font-size: .8rem; }
+.parent-overview-columns { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1.6fr) minmax(16rem, .8fr); margin-top: 1.15rem; }
+.parent-selected-label { font-size: 1.12rem; margin: 0 0 .5rem; }
+.record-row,
+.confirmation-row,
+.intervention-row { align-items: flex-start; border-bottom: 1px solid color-mix(in srgb, var(--line, #d8d3c8) 70%, transparent); display: flex; gap: 1rem; justify-content: space-between; padding: .85rem 0; }
+.record-row strong { display: block; }
+.record-row time,
+.confirmation-row time,
+.intervention-row span { color: var(--muted, #68675f); display: block; font-size: .86rem; margin-top: .2rem; }
+.parent-overview-status { border-left: 1px solid var(--gold, #b69155); padding: .25rem 0 .25rem 1rem; }
+.parent-overview-status strong { display: block; margin: .35rem 0; }
+.parent-status-line { align-items: baseline; display: flex; gap: .85rem; margin-top: 1rem; }
+.parent-note { border-left: 1px solid var(--gold, #b69155); margin: .9rem 0 0; padding-left: .8rem; }
+.parent-status-columns { display: grid; gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 1rem; }
+.parent-status-columns > div { border-left: 1px solid var(--line, #d8d3c8); padding-left: 1rem; }
+.parent-status-columns h3 { font-size: 1rem; margin: 0 0 .5rem; }
+.evidence-row { display: flex; justify-content: space-between; margin: .4rem 0; }
+.ability-table-wrap { overflow-x: auto; margin-top: 1rem; }
+.parent-child-inline-nav { display: flex; flex-wrap: wrap; gap: .55rem; margin: 0 0 .2rem; }
+.parent-child-inline-nav a { border-bottom: 2px solid transparent; min-height: 2.75rem; padding: .65rem .35rem; }
+.parent-child-inline-nav a:hover,
+.parent-child-inline-nav a:focus-visible,
+.parent-child-inline-nav a.is-selected { border-color: var(--gold, #b69155); }
+.intervention-row > div { display: grid; gap: .2rem; }
+.intervention-row ul { color: var(--muted, #68675f); margin: 0; padding-left: 1.1rem; }
+.markdown-preview { max-width: 52rem; white-space: pre-wrap; }
+.suggestion-list { border-left: 1px solid var(--gold, #b69155); margin: 1rem 0 0; padding-left: 1rem; }
+.settings-row { align-items: center; border-bottom: 1px solid var(--line, #d8d3c8); display: grid; gap: .75rem; grid-template-columns: minmax(12rem, 1.4fr) minmax(12rem, 1fr) auto auto auto; padding: 1rem 0; }
+.settings-row h3 { margin: 0; }
+.settings-row p { margin: .2rem 0 0; }
+.toggle-label { align-items: center; display: inline-flex; gap: .35rem; min-height: 2.75rem; }
+.capability-status-grid { display: grid; gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 1rem 0; }
+.capability-status-grid > div { border-left: 1px solid var(--line, #d8d3c8); display: grid; gap: .3rem; padding-left: .8rem; }
+.capability-status-grid span { color: var(--muted, #68675f); font-size: .85rem; }
+.capability-dialog { border: 1px solid var(--line, #d8d3c8); border-radius: 10px; color: inherit; max-width: 34rem; padding: 0; width: calc(100% - 2rem); }
+.capability-dialog::backdrop { background: rgb(9 18 29 / .58); }
+.capability-dialog-form { padding: 1.5rem; position: relative; }
+.dialog-close { background: transparent; border: 1px solid var(--line, #d8d3c8); border-radius: 999px; min-height: 2.75rem; min-width: 2.75rem; position: absolute; right: 1rem; top: 1rem; }
+.capability-choice-options { display: grid; gap: .6rem; margin-top: 1rem; }
+.capability-choice-options form { margin: 0; }
+.capability-choice-options .button { min-height: 2.75rem; width: 100%; }
+@media (max-width: 760px) {
+  .parent-overview-columns,
+  .parent-status-columns,
+  .capability-status-grid { grid-template-columns: 1fr; }
+  .parent-status-columns > div { border-left: 0; border-top: 1px solid var(--line, #d8d3c8); padding: .9rem 0 0; }
+  .settings-row { align-items: start; grid-template-columns: 1fr 1fr; }
+  .settings-row > div:first-child,
+  .settings-row > .status-chip { grid-column: 1 / -1; }
+  .settings-row button { min-height: 2.75rem; }
+}
+@media print {
+  .site-header, .site-footer, .parent-child-inline-nav, .button, .settings-section { display: none !important; }
+  .parent-section { break-inside: avoid; }
+  .parent-workspace-page .main { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .parent-workspace-page *, .settings-features-page * { scroll-behavior: auto !important; transition-duration: .001ms !important; }
 }

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ workspace.student_name }} · Parent workspace{% endblock %}
+{% block body_class %}parent-workspace-page parent-child-page{% endblock %}
+{% block content %}
+<section class="parent-workspace" data-parent-workspace="child" data-student-id="{{ workspace.student_id }}">
+  <header class="page-heading parent-heading">
+    <div>
+      <h1>{{ workspace.student_name }}</h1>
+      <p class="page-intro">事实 → 教师确认 → 下一步。这里不会显示未确认的 AI 建议或模型参数。</p>
+    </div>
+    <a class="button button-secondary" href="{{ url_for('parent_workspace') }}">切换孩子</a>
+  </header>
+
+  <nav class="parent-child-inline-nav" aria-label="Children">
+    {% for student in parent_students %}
+    <a href="{{ url_for('parent_child_workspace', student_id=student.id) }}"{% if student.id == selected_student_id %} aria-current="page" class="is-selected"{% endif %}>{{ student.name }}</a>
+    {% endfor %}
+  </nav>
+
+  <div class="parent-record-flow">
+    <section class="parent-section" data-parent-section="recent-learning" aria-labelledby="recent-learning-heading">
+      <div class="parent-section-heading"><h2 id="recent-learning-heading">最近学习记录</h2><span class="section-index">01</span></div>
+      {% for item in workspace.recent_work %}
+      <article class="record-row record-row-detail">
+        <div><strong>{{ item.module_name or item.content }}</strong><time datetime="{{ item.date }}">{{ item.date }}</time></div>
+        <span class="status-chip">{{ item.status }}</span>
+      </article>
+      {% else %}<p class="muted">暂无作业记录。</p>{% endfor %}
+    </section>
+
+    <section class="parent-section" data-parent-section="evidence-status" aria-labelledby="evidence-status-heading">
+      <div class="parent-section-heading"><h2 id="evidence-status-heading">证据处理状态</h2><span class="section-index">02</span></div>
+      <div class="parent-status-line">
+        <span class="status-chip status-chip-{{ workspace.processing_status|lower }}">{{ workspace.processing_status }}</span>
+        <p>{{ workspace.processing_copy or '已保存的记录会在教师确认后用于下一步分析。' }}</p>
+      </div>
+      {% if workspace.calculated_at %}<p class="muted">最近一次结果：{{ workspace.calculated_at }}</p>{% endif %}
+      {% if workspace.has_new_evidence_processing %}<p class="parent-note">新证据正在处理，已保存的学习记录不会丢失。</p>{% endif %}
+    </section>
+
+    <section class="parent-section" data-parent-section="mastery" aria-labelledby="mastery-heading">
+      <div class="parent-section-heading"><h2 id="mastery-heading">正在掌握 / 需要支持 / 证据不足</h2><span class="section-index">03</span></div>
+      <div class="parent-status-columns">
+        <div><h3>正在掌握</h3>{% for row in workspace.mastering %}<p class="evidence-row">{{ row.knowledge_point_name }} <span>{% if row.mastery_mean is not none %}{{ '%.0f'|format(row.mastery_mean * 100) }}%{% endif %}</span></p>{% else %}<p class="muted">等待更多已确认证据。</p>{% endfor %}</div>
+        <div><h3>需要支持</h3>{% for row in workspace.needs_support %}<p class="evidence-row">{{ row.knowledge_point_name }} <span>{% if row.mastery_mean is not none %}{{ '%.0f'|format(row.mastery_mean * 100) }}%{% endif %}</span></p>{% else %}<p class="muted">暂无需要教师关注的已确认结果。</p>{% endfor %}</div>
+        <div><h3>证据不足</h3>{% for row in workspace.insufficient %}<p class="evidence-row">{{ row.knowledge_point_name }} <span>证据不足</span></p>{% else %}<p class="muted">目前记录还不足以形成稳定判断，需要更多不同日期、不同题目记录。</p>{% endfor %}</div>
+      </div>
+    </section>
+
+    <section class="parent-section" data-parent-section="ability-profile" aria-labelledby="ability-heading">
+      <div class="parent-section-heading"><h2 id="ability-heading">七维覆盖与可解释结果</h2><span class="section-index">04</span></div>
+      <div class="ability-table-wrap"><table class="data-table"><caption class="sr-only">Ability profile</caption><thead><tr><th scope="col">Dimension</th><th scope="col">Coverage</th><th scope="col">Result</th><th scope="col">Trend</th></tr></thead><tbody>
+       {% for row in workspace.ability_profile %}<tr><th scope="row">{{ row.dimension_name }}</th><td>{% if row.coverage is not none %}{{ '%.0f'|format(row.coverage * 100) }}%{% else %}—{% endif %}</td><td>{% if row.score is not none %}{{ '%.0f'|format(row.score * 100) }}%{% else %}证据不足{% endif %}</td><td>{{ row.trend if row.trend is not none else '—' }}</td></tr>{% else %}<tr><td colspan="4" class="muted">维度结果将在有足够已确认记录后显示。</td></tr>{% endfor %}
+      </tbody></table></div>
+    </section>
+
+    <section class="parent-section" data-parent-section="diagnoses" aria-labelledby="diagnoses-heading">
+      <div class="parent-section-heading"><h2 id="diagnoses-heading">教师确认的诊断</h2><span class="section-index">05</span></div>
+      {% for row in workspace.diagnoses %}<article class="confirmation-row"><strong>{{ row.diagnosis_type }}</strong>{% if row.concept %}<span>{{ row.concept }}</span>{% endif %}</article>{% else %}<p class="muted">教师确认后，这里会显示与下一步有关的诊断。</p>{% endfor %}
+    </section>
+
+    <section class="parent-section" data-parent-section="wrong-notebook" aria-labelledby="wrong-notebook-heading">
+      <div class="parent-section-heading"><h2 id="wrong-notebook-heading">教师确认错题</h2><span class="section-index">06</span></div>
+      {% for row in workspace.wrong_notebook %}<article class="confirmation-row"><time datetime="{{ row.created_at or '' }}">{{ row.created_at or '' }}</time><div class="markdown-preview">{{ row.markdown }}</div></article>{% else %}<p class="muted">暂无已确认的错题记录。</p>{% endfor %}
+    </section>
+
+    <section class="parent-section" data-parent-section="interventions" aria-labelledby="interventions-heading">
+      <div class="parent-section-heading"><h2 id="interventions-heading">干预、复测与沟通建议</h2><span class="section-index">07</span></div>
+      {% for row in workspace.interventions %}<article class="intervention-row"><div><strong>{{ row.plan }}</strong><span>{{ row.status }}{% if row.due_date %} · {{ row.due_date }}{% endif %}</span></div>{% if row.followups %}<ul>{% for followup in row.followups %}<li>{{ followup.scheduled_at or '' }} · {{ followup.status }}</li>{% endfor %}</ul>{% endif %}</article>{% else %}<p class="muted">教师确认支持计划后，会在这里显示下一步。</p>{% endfor %}
+      {% if workspace.suggestions %}<ul class="suggestion-list">{% for item in workspace.suggestions %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+    </section>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}待复核草稿 · {{ t('brand.short') }}{% endblock %}
+{% block body_class %}manual-review-detail-body{% endblock %}
+{% block content %}
+<main class="page-shell manual-review-detail" data-manual-review-detail data-review-id="{{ review.id }}">
+  <header class="page-heading">
+    <div>
+      <h1>待复核草稿</h1>
+      <p class="page-intro">原图仅在你有权限时可见。AI 建议不会自动发布，必须由教师明确应用并确认。</p>
+    </div>
+  </header>
+
+  <section class="panel manual-review-layout">
+    <figure class="manual-review-image">
+      {% if media_url %}<img src="{{ media_url }}" alt="待复核的私有图片" loading="lazy">{% else %}<p class="hint">原图不可用</p>{% endif %}
+      <figcaption>私有媒体 · {{ review.status }}</figcaption>
+    </figure>
+    <div class="manual-review-form-area">
+      <form method="post" action="{{ url_for('manual_review_update', review_id=review.id) }}" class="form-grid">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        {% if review.kind == 'PHOTO_GRADE' %}
+        <label class="form-field"><span>日期</span><input name="date" type="date" value="{{ review.date or '' }}" required></label>
+        <label class="form-field"><span>模块</span><input name="module_name" value="{{ review.module_name or '' }}" required></label>
+        <label class="form-field"><span>正确数</span><input name="correct" type="number" min="0" value="{{ review.correct or 0 }}" required></label>
+        <label class="form-field"><span>错误数</span><input name="wrong" type="number" min="0" value="{{ review.wrong or 0 }}" required></label>
+        <label class="form-field"><span>总题数</span><input name="total" type="number" min="1" value="{{ review.total or 0 }}" required></label>
+        <label class="form-field span-2"><span>题目/内容</span><input name="content" value="{{ review.content or '' }}"></label>
+        <label class="form-field span-2"><span>教师备注</span><textarea name="notes" rows="4">{{ review.notes or '' }}</textarea></label>
+        {% else %}
+        <label class="form-field span-2"><span>教师 Markdown</span><textarea name="markdown" rows="12">{{ review.markdown or '' }}</textarea></label>
+        {% endif %}
+        <div class="form-actions span-2"><button class="button button-primary" type="submit">保存草稿</button></div>
+      </form>
+
+      {% if review.ai_markdown %}
+      <aside class="panel ai-suggestion" aria-live="polite">
+        <h2>AI 建议（待复核）</h2>
+        <div class="markdown-preview">{{ review.ai_markdown }}</div>
+        {% if review.status == 'PENDING_REVIEW' %}
+        <form method="post" action="{{ url_for('manual_review_apply_ai', review_id=review.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="button button-secondary" type="submit">应用到草稿（仍待确认）</button></form>
+        {% endif %}
+      </aside>
+      {% endif %}
+
+      {% if review.status == 'PENDING_REVIEW' %}
+      <div class="form-actions review-actions">
+        <form method="post" action="{{ url_for('manual_review_vision', review_id=review.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="button button-secondary" type="submit">请求 Vision 建议</button></form>
+        <form method="post" action="{{ url_for('manual_review_confirm', review_id=review.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="button button-primary" type="submit">确认并发布</button></form>
+        <form method="post" action="{{ url_for('manual_review_reject', review_id=review.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="button button-secondary" type="submit">驳回</button></form>
+      </div>
+      {% else %}
+      <p class="hint">此草稿已{{ '确认' if review.status == 'CONFIRMED' else '驳回' }}，不能再次编辑。</p>
+      {% endif %}
+    </div>
+  </section>
+</main>
+{% endblock %}

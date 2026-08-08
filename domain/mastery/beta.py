@@ -27,8 +27,12 @@ class BetaModel:
         alpha = 1.0
         beta = 1.0
         for evidence in contributions:
-            alpha += evidence.total_weight * evidence.normalized_score
-            beta += evidence.total_weight * (1.0 - evidence.normalized_score)
+            # Normalized assessment facts may be Decimal values from the
+            # Numeric repository.  The statistical model emits float DTOs,
+            # so conversion belongs at this model boundary—not in storage.
+            normalized_score = float(evidence.normalized_score)
+            alpha += evidence.total_weight * normalized_score
+            beta += evidence.total_weight * (1.0 - normalized_score)
         lower, upper = beta_dist.ppf([0.025, 0.975], alpha, beta)
         return BetaPosterior(
             alpha=alpha,

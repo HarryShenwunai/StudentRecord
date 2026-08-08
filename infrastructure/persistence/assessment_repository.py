@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from infrastructure.persistence.orm_models import (
-    Assessment, AssessmentItem, Attempt, ItemResponse,
+    Assessment, AssessmentItem, Attempt, ItemResponse, CurriculumVersion,
 )
 
 
@@ -47,3 +47,15 @@ class AssessmentRepository:
             setattr(existing, field, getattr(response, field))
         existing.row_version += 1
         return existing
+
+    def response_student_id(self, response_id: str) -> str | None:
+        """Return the owning student for a retest-scope validation."""
+        statement = (
+            select(Attempt.student_id)
+            .join(ItemResponse, ItemResponse.attempt_id == Attempt.id)
+            .where(ItemResponse.id == response_id)
+        )
+        return self.session.scalar(statement)
+
+    def curriculum_exists(self, curriculum_id: str) -> bool:
+        return self.session.get(CurriculumVersion, curriculum_id) is not None

@@ -55,6 +55,13 @@
       </div>
       <div class="nav-panel" id="primary-nav-panel" data-mobile-nav-panel>
         <nav class="nav" aria-label="{{ t('nav.primary') }}" data-md-nav>
+          {% if nav_parent %}
+          <a
+            class="nav-text-link nav-parent-link{% if request.endpoint in ('parent_workspace', 'parent_child_workspace') %} is-active{% endif %}"
+            href="{{ url_for('parent_workspace') }}"
+            {% if request.endpoint in ('parent_workspace', 'parent_child_workspace') %}aria-current="page"{% endif %}
+          >学习记录</a>
+          {% endif %}
           {% if nav_record %}
           <div class="md-menu nav-group nav-group-record" data-md-menu>
             <button
@@ -113,7 +120,7 @@
           <div class="md-menu nav-group nav-group-manage" data-md-menu>
             <button
               type="button"
-              class="md-menu-trigger{% if request.endpoint in ('users', 'user_edit', 'photo_grade_settings', 'data_sync') %} is-active{% endif %}"
+              class="md-menu-trigger{% if request.endpoint in ('users', 'user_edit', 'photo_grade_settings', 'feature_settings', 'capability_test', 'data_sync') %} is-active{% endif %}"
               aria-expanded="false"
               aria-haspopup="menu"
               data-md-menu-trigger
@@ -122,6 +129,7 @@
               {% if has_perm('users.manage') %}
               <a role="menuitem" href="{{ url_for('users') }}" {% if request.endpoint in ('users', 'user_edit') %}class="active" aria-current="page"{% endif %}>{{ t('nav.users') }}</a>
               <a role="menuitem" href="{{ url_for('photo_grade_settings') }}" {% if request.endpoint == 'photo_grade_settings' %}class="active" aria-current="page"{% endif %}>{{ t('nav.photo_settings') }}</a>
+              <a role="menuitem" href="{{ url_for('feature_settings') }}" {% if request.endpoint == 'feature_settings' %}class="active" aria-current="page"{% endif %}>功能设置</a>
               {% endif %}
               {% if has_perm('data.sync') %}
               <a role="menuitem" href="{{ url_for('data_sync') }}" {% if request.endpoint == 'data_sync' %}class="active" aria-current="page"{% endif %}>{{ t('nav.sync') }}</a>

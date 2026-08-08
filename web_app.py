@@ -48,33 +48,35 @@ from db.base import UserRecord
 from db.factory import normalize_database_url, try_create_backend
 from application.feature_flags import (
     assessment_v2_enabled,
+    ability_profile_enabled,
+    diagnosis_intervention_enabled,
     evidence_view_enabled,
     mastery_shadow_enabled,
+    validate_feature_flags,
 )
+from application.errors import ApplicationError, ReadModelUnavailableError
 from application.services import classic_app_service
-from application.services.mastery_service import (
-    parent_evidence_report,
-    teacher_evidence_report,
-)
+from application.persistence_runtime import build_assessment_store
+from application.services import wrong_notebook_application_service as wrong_notebook_service
+from application.services import settings_application_service as settings_service
+from application.services.evidence_query_service import EvidenceQueryService
+from application.services.job_admin_service import JobAdminService
+from application.services.media_service import ClassicDataQueryService
+from application.services.student_command_service import DeleteStudentCommandService
 from db.json_bridge import (
     export_app_data_to_bytes,
     import_app_data_from_fileobj,
 )
-from infrastructure.persistence.memory_assessment_store import MemoryAssessmentStore
 from models import PROGRESS_DISPLAY, VALID_PROGRESS, AppData, normalize_progress
-from services import (
+from application.services.legacy_compat import (
     defect_service,
     export_service,
     homework_service,
     knowledge_point_service,
     photo_grade_service,
-    settings_service,
     stats_service,
     student_service,
-    wrong_notebook_service,
 )
-from services.photo_grade_service import PhotoGradeResult
-from services.wrong_notebook_service import WrongNotebookError
 from storage import DEFAULT_DATA_FILE, ensure_data_file, load_data
 from i18n import get_lang, html_lang, make_t, set_lang, translate
 from i18n.msg import Msg, as_text
@@ -163,6 +165,32 @@ ENDPOINT_PERMS: Dict[str, str] = {
     "wrong_notebook_retry": "wrong_notebook.write",
     "wrong_notebook_apply_ai": "wrong_notebook.write",
     "wrong_notebook_delete": "wrong_notebook.write",
+    "diagnoses": "diagnosis.read",
+    "diagnosis_detail": "diagnosis.read",
+    "diagnosis_confirm": "diagnosis.review",
+    "diagnosis_modify": "diagnosis.review",
+    "diagnosis_reject": "diagnosis.review",
+    "interventions": "intervention.read",
+    "intervention_detail": "intervention.read",
+    "intervention_followup": "intervention.write",
+    "mastery_overrides": "mastery.override.propose",
+    "mastery_override_approve": "mastery.override.approve",
+    "mastery_override_revoke": "mastery.override.approve",
+    "parent_workspace": "summary.read",
+    "parent_child_workspace": "summary.read",
+    "parent_select_child": "summary.read",
+    "feature_settings": "users.manage",
+    "capability_choice": "summary.read",
+    "capability_test": "users.manage",
+    "private_media": "summary.read",
+    "manual_photo_grade": "homework.write",
+    "manual_wrong_notebook": "wrong_notebook.write",
+    "manual_review_detail": "homework.write",
+    "manual_review_update": "homework.write",
+    "manual_review_confirm": "homework.write",
+    "manual_review_reject": "homework.write",
+    "manual_review_vision": "homework.write",
+    "manual_review_apply_ai": "homework.write",
     # /account is available to any logged-in user (no code here).
 }
 
@@ -220,6 +248,12 @@ def create_app(
 
     load_dotenv_file()
 
+    feature_flags_error = None
+    try:
+        validate_feature_flags()
+    except ValueError as exc:
+        feature_flags_error = str(exc)
+
     app = Flask(__name__)
     secret_key = (os.environ.get("FLASK_SECRET_KEY") or "").strip()
     if not secret_key:
@@ -248,6 +282,7 @@ def create_app(
     url = normalize_database_url(database_url)
     app.config["DATABASE_URL"] = url
     app.config["DB_ERROR"] = None
+    app.config["FEATURE_FLAGS_ERROR"] = feature_flags_error
 
     backend = None
     auth: Optional[AuthService] = None
@@ -270,7 +305,33 @@ def create_app(
 
     app.config["DB_BACKEND"] = backend
     app.config["AUTH_SERVICE"] = auth
-    app.config["ASSESSMENT_STORE"] = MemoryAssessmentStore()
+    # Compose a real bytes-only Vision adapter.  Configuration is checked at
+    # request time so missing credentials produce a friendly capability state
+    # instead of leaving the route permanently wired to ``None``.
+    if backend is not None:
+        from infrastructure.vision_adapter import build_vision_port
+        from infrastructure.object_storage import S3ObjectStorage, build_object_storage, capability_state as infrastructure_capability_state
+        from application.services.media_service import configure_storage_factory
+        from application.services.capability_service import configure_capability_state_provider
+
+        app.config["VISION_PORT"] = build_vision_port(backend)
+        app.config["EXTERNAL_STORAGE_PORT"] = S3ObjectStorage()
+        # Concrete object-storage selection belongs to this composition root;
+        # application media commands receive the port through this factory.
+        configure_storage_factory(build_object_storage)
+        configure_capability_state_provider(infrastructure_capability_state)
+        app.config["MEDIA_STORAGE_FACTORY"] = build_object_storage
+    else:
+        app.config["VISION_PORT"] = None
+        app.config["EXTERNAL_STORAGE_PORT"] = None
+    # Assessment v2 follows the same SQLAlchemy storage contract as the
+    # classic backend.  ``memory://`` is a shared SQLite engine for tests and
+    # local development; the old dict-only store remains available only to
+    # isolated domain/application tests.
+    app.config["ASSESSMENT_STORE"] = (
+        build_assessment_store(url or "memory://", backend=backend)
+        if backend is not None else None
+    )
 
     @app.teardown_appcontext
     def _teardown(_exc: Optional[BaseException]) -> None:
@@ -313,13 +374,18 @@ def create_app(
             return bool(auth and user and auth.user_has_perm(user, code))
 
         wn_enabled = wrong_notebook_service.is_enabled()
+        parent_workspace_enabled = is_parent_workspace_enabled()
         nav_record = (
+            bool(user and user.role != "parent")
+            and (
             has_perm("students.read")
             or has_perm("homework.write")
             or has_perm("defects.write")
             or has_perm("knowledge.write")
             or (wn_enabled and has_perm("wrong_notebook.read"))
+            )
         )
+        nav_parent = bool(user and user.role == "parent" and has_perm("summary.read"))
         nav_view = has_perm("history.read") or has_perm("summary.read")
         nav_manage = has_perm("users.manage") or has_perm("data.sync")
         role_labels_i18n = {
@@ -327,6 +393,7 @@ def create_app(
             "teacher": t("role.teacher"),
             "parent": t("role.parent"),
         }
+        flags_ready = not app.config.get("FEATURE_FLAGS_ERROR")
         return {
             "progress_label": progress_label_i18n,
             "PROGRESS_DISPLAY": PROGRESS_DISPLAY,
@@ -338,15 +405,20 @@ def create_app(
             "role_labels": role_labels_i18n,
             "auth_enabled": app.config["AUTH_ENABLED"],
             "db_error": app.config.get("DB_ERROR"),
+            "feature_flags_error": app.config.get("FEATURE_FLAGS_ERROR"),
             "has_perm": has_perm,
             "nav_record": nav_record,
+            "nav_parent": nav_parent,
             "nav_view": nav_view,
             "nav_manage": nav_manage,
             "can_summary": has_perm("summary.read"),
             "wrong_notebook_enabled": wn_enabled,
-            "assessment_v2_enabled": assessment_v2_enabled(),
-            "evidence_view_enabled": evidence_view_enabled(),
-            "mastery_shadow_enabled": mastery_shadow_enabled(),
+            "assessment_v2_enabled": flags_ready and assessment_v2_enabled(),
+            "evidence_view_enabled": flags_ready and evidence_view_enabled(),
+            "mastery_shadow_enabled": flags_ready and mastery_shadow_enabled(),
+            "diagnosis_intervention_enabled": flags_ready and diagnosis_intervention_enabled(),
+            "ability_profile_enabled": flags_ready and ability_profile_enabled(),
+            "parent_workspace_enabled": parent_workspace_enabled,
             "greeting_name": greeting_name(user) if user else "",
             "truncate_analysis": photo_grade_service.truncate_analysis,
             "format_accuracy_pct": format_accuracy_pct,
@@ -365,6 +437,24 @@ def create_app(
         return redirect(target)
 
     def get_data() -> AppData:
+        backend_obj = app.config.get("DB_BACKEND")
+        if backend_obj is not None:
+            # Compatibility DTOs are a request projection only.  Always
+            # reload from the UoW repository so another Web/Worker process's
+            # commit is visible without restarting this app.
+            fresh = ClassicDataQueryService(backend_obj).load()
+            current = app.config.get("APP_DATA")
+            if current is None:
+                app.config["APP_DATA"] = fresh
+                return fresh
+            # Preserve the object identity held by legacy templates/tests
+            # while replacing each projection list from the authoritative
+            # repository result.
+            current.students[:] = fresh.students
+            current.homeworks[:] = fresh.homeworks
+            current.defects[:] = fresh.defects
+            current.knowledge_points[:] = fresh.knowledge_points
+            return current
         return app.config["APP_DATA"]
 
     def get_auth() -> AuthService:
@@ -373,6 +463,23 @@ def create_app(
             abort(503)
         return svc
 
+    def is_parent_workspace_enabled() -> bool:
+        """Read the persisted feature-group gate (never an env-only switch)."""
+        backend_obj = app.config.get("DB_BACKEND")
+        if backend_obj is None:
+            return False
+        try:
+            from application.services.capability_service import FeatureGroupConfigQueryService
+
+            row = next(
+                (item for item in FeatureGroupConfigQueryService(backend_obj).list()
+                 if item.get("group_key") == "parent_workspace"),
+                None,
+            )
+            return bool(row and row.get("enabled") and not row.get("force_off"))
+        except Exception:
+            return False
+
     def autosave() -> None:
         data = get_data()
         backend_obj = app.config["DB_BACKEND"]
@@ -380,6 +487,9 @@ def create_app(
         with _autosave_lock:
             try:
                 if backend_obj is not None:
+                    if getattr(backend_obj, "_last_command_data_id", None) == id(data):
+                        backend_obj._last_command_data_id = None
+                        return
                     classic_app_service.persist_app_data(backend_obj, data)
                 else:
                     from storage import save_data
@@ -574,6 +684,8 @@ def create_app(
             return redirect(url_for("setup_required"))
         svc = get_auth()
         if current_user() is not None:
+            if current_user().role == "parent" and is_parent_workspace_enabled():
+                return redirect(url_for("parent_workspace"))
             return redirect(url_for("index"))
         requested_audience = request.args.get("audience") or request.form.get("audience") or "all"
         audience = (
@@ -593,6 +705,8 @@ def create_app(
                 nxt = (request.args.get("next") or request.form.get("next") or "").strip()
                 if nxt.startswith("/") and not nxt.startswith("//"):
                     return redirect(nxt)
+                if user.role == "parent" and is_parent_workspace_enabled():
+                    return redirect(url_for("parent_workspace"))
                 return redirect(url_for("index"))
             flash_msg(msg, "error")
         return render_template("login.html", audience=audience)
@@ -682,6 +796,8 @@ def create_app(
         user = current_user()
         if user is None:
             return render_template("landing.html")
+        if user.role == "parent" and is_parent_workspace_enabled():
+            return redirect(url_for("parent_workspace"))
         data = get_data()
         students = filter_students_for_user(data.students)
         role_leads = {
@@ -746,8 +862,8 @@ def create_app(
                     "birth_date": birth_date,
                     "gender": gender,
                 }
-                ok, msg, _ = student_service.add_student(
-                    data,
+                ok, msg, _ = classic_app_service.add_student(
+                    app.config["DB_BACKEND"], data,
                     stu_id,
                     name,
                     comment,
@@ -792,8 +908,8 @@ def create_app(
                 ):
                     flash_t("flash.student_owner_edit", "error")
                     return redirect(url_for("students"))
-                ok, msg, _ = student_service.update_student(
-                    data,
+                ok, msg, _ = classic_app_service.update_student(
+                    app.config["DB_BACKEND"], data,
                     stu_id,
                     name,
                     comment,
@@ -824,21 +940,20 @@ def create_app(
                 ):
                     flash_t("flash.student_owner_delete", "error")
                     return redirect(url_for("students"))
-                ok, msg = student_service.delete_student(data, stu_id)
+                try:
+                    result = DeleteStudentCommandService(app.config["DB_BACKEND"]).execute(
+                        stu_id, actor_id=user.id,
+                    )
+                    ok, msg = True, "已删除学生及其关联记录"
+                except ApplicationError as exc:
+                    ok, msg = False, str(exc)
+                except Exception:  # noqa: BLE001
+                    ok, msg = False, "删除学生失败，请稍后重试"
                 if ok:
-                    svc.unlink_student(stu_id)
-                    backend_obj = app.config["DB_BACKEND"]
-                    if backend_obj is not None:
-                        try:
-                            wrong_notebook_service.mark_student_notebook_deleted(
-                                backend_obj, stu_id
-                            )
-                        except Exception:  # noqa: BLE001
-                            _logger.warning(
-                                "wrong_notebook.student_delete_mark_failed stu_id=%s",
-                                stu_id,
-                            )
-                    autosave()
+                    # The command owns all linked-row mutations and commits
+                    # once.  Refresh the compatibility projection for this
+                    # request; no secondary Auth/legacy worker transaction.
+                    data = get_data()
                     flash_msg(msg, "ok")
                     return redirect(url_for("students"))
                 flash_msg(msg, "error")
@@ -927,8 +1042,8 @@ def create_app(
                 "accuracy": acc_raw,
                 "performance": performance,
             }
-            ok, msg, _ = homework_service.add_homework(
-                data,
+            ok, msg, _ = classic_app_service.add_homework(
+                app.config["DB_BACKEND"], data,
                 stu_id,
                 date_raw,
                 content,
@@ -1006,8 +1121,8 @@ def create_app(
                 "accuracy": acc_raw,
                 "performance": performance,
             }
-            ok, msg, _ = homework_service.update_homework(
-                data,
+            ok, msg, _ = classic_app_service.update_homework(
+                app.config["DB_BACKEND"], data,
                 record_id,
                 date_raw,
                 content,
@@ -1041,7 +1156,9 @@ def create_app(
         if denied:
             return denied
         data = get_data()
-        ok, msg = homework_service.delete_homework(data, record_id)
+        ok, msg = classic_app_service.delete_homework(
+            app.config["DB_BACKEND"], data, record_id
+        )
         if ok:
             autosave()
         flash_msg(msg, "ok" if ok else "error")
@@ -1062,6 +1179,10 @@ def create_app(
 
         cfg = settings_service.get_photo_grade_config(backend_obj)
         config_ready = settings_service.photo_grade_config_ready(cfg)
+        from application.services.capability_service import CAPABILITY_MEDIA, CapabilityPreferenceQueryService, capability_state
+
+        capability_snapshot = capability_state()
+        capability_preference = CapabilityPreferenceQueryService(backend_obj).get(current_user().id, CAPABILITY_MEDIA)
         results: List[Dict[str, Any]] = []
         can_manage = get_auth().user_has_perm(current_user(), "users.manage")
         selected_mode = "accuracy"
@@ -1156,6 +1277,8 @@ def create_app(
             mode_options=photo_grade_service.VALID_MODES,
             mode_labels=photo_grade_service.MODE_LABELS,
             grade_options=student_service.VALID_GRADES,
+            capability_state=capability_snapshot,
+            capability_preference=capability_preference,
         )
 
     @app.route("/photo-grade/to-homework", methods=["POST"])
@@ -1249,8 +1372,8 @@ def create_app(
                     "parent_id": parent_id,
                     "id": "",
                 }
-                ok, msg, _ = knowledge_point_service.add_knowledge_point(
-                    data,
+                ok, msg, _ = classic_app_service.add_knowledge_point(
+                    app.config["DB_BACKEND"], data,
                     name,
                     category=category,
                     note=note,
@@ -1273,8 +1396,8 @@ def create_app(
                     "parent_id": parent_id,
                 }
                 edit_kp_id = kp_id
-                ok, msg, _ = knowledge_point_service.update_knowledge_point(
-                    data,
+                ok, msg, _ = classic_app_service.update_knowledge_point(
+                    app.config["DB_BACKEND"], data,
                     kp_id,
                     name,
                     category=category,
@@ -1290,7 +1413,9 @@ def create_app(
                 flash_msg(msg, "error")
             elif action == "delete_knowledge_point":
                 kp_id = (request.form.get("kp_id") or "").strip()
-                ok, msg = knowledge_point_service.delete_knowledge_point(data, kp_id)
+                ok, msg = classic_app_service.delete_knowledge_point(
+                    app.config["DB_BACKEND"], data, kp_id
+                )
                 if ok:
                     autosave()
                     flash_msg(msg, "ok")
@@ -1379,8 +1504,8 @@ def create_app(
                         options=progress_options_i18n(),
                     )
                 else:
-                    ok, msg, _ = defect_service.add_defect(
-                        data,
+                    ok, msg, _ = classic_app_service.add_defect(
+                        app.config["DB_BACKEND"], data,
                         stu_id,
                         module_name,
                         reason,
@@ -1454,8 +1579,8 @@ def create_app(
                         options=progress_options_i18n(),
                     )
                 else:
-                    ok, msg, _ = defect_service.update_defect(
-                        data,
+                    ok, msg, _ = classic_app_service.update_defect(
+                        app.config["DB_BACKEND"], data,
                         record_id,
                         module_name,
                         reason,
@@ -1489,7 +1614,9 @@ def create_app(
         if denied:
             return denied
         data = get_data()
-        ok, msg = defect_service.delete_defect(data, record_id)
+        ok, msg = classic_app_service.delete_defect(
+            app.config["DB_BACKEND"], data, record_id
+        )
         if ok:
             autosave()
         flash_msg(msg, "ok" if ok else "error")
@@ -1591,12 +1718,23 @@ def create_app(
                     ]
                     if analysis_version == "evidence":
                         store = app.config["ASSESSMENT_STORE"]
+                        evidence_query = EvidenceQueryService(store)
                         kp_names = {kp.id: kp.name for kp in data.knowledge_points}
                         for student in students_found:
-                            if is_parent:
-                                report = parent_evidence_report(student.id, store)
-                            else:
-                                report = teacher_evidence_report(student.id, store)
+                            try:
+                                if is_parent:
+                                    report = evidence_query.parent_report(student.id)
+                                else:
+                                    report = evidence_query.teacher_report(student.id)
+                            except ReadModelUnavailableError:
+                                # Keep the classic report visible, but never
+                                # substitute a stale evidence cache.
+                                report = {
+                                    "student_id": student.id,
+                                    "snapshots": [],
+                                    "mastering": [], "needs_support": [], "insufficient": [],
+                                    "readiness_message": "证据读取暂时延迟；已保存的学习记录不会丢失。",
+                                }
                             report["student"] = student
                             report["classic"] = next(
                                 (s for s in summaries if s["student"].id == student.id),
@@ -1731,8 +1869,8 @@ def create_app(
                         "students_import.html", import_text=import_text
                     )
 
-            ok_count, fail_count, messages, _ = student_service.batch_import_students(
-                data, import_text, created_by=current_user().id
+            ok_count, fail_count, messages, _ = classic_app_service.batch_import_students(
+                app.config["DB_BACKEND"], data, import_text, created_by=current_user().id
             )
             for item in messages[:20]:
                 flash_msg(
@@ -1921,6 +2059,68 @@ def create_app(
             is_self=target.id == actor.id,
         )
 
+    @app.route("/admin/jobs", methods=["GET", "POST"])
+    def admin_jobs():
+        """Queue/worker health; retry commands use the dedicated jobs.manage permission."""
+        denied = require_perm("jobs.manage")
+        if denied:
+            return denied
+        store = app.config.get("ASSESSMENT_STORE")
+        wants_json = request.is_json or request.accept_mimetypes.best == "application/json"
+        if store is None or not hasattr(store, "uow_factory"):
+            if wants_json:
+                return jsonify({"error": "assessment storage is not ready"}), 503
+            flash_t("flash.no_db", "error")
+            return redirect(url_for("index"))
+        service = JobAdminService(store)
+        actor = current_user()
+        if request.method == "POST":
+            body = request.get_json(silent=True) or {}
+            single_event_id = body.get("single_event_id") or request.form.get("single_event_id")
+            # A row's single Retry button submits its checkbox as well.  The
+            # explicit single id wins so one click cannot accidentally retry
+            # every selected row.  JSON must carry a real list, never a string
+            # (which would otherwise be iterated character-by-character).
+            if single_event_id:
+                event_ids = [single_event_id]
+            else:
+                json_ids = body.get("event_ids")
+                if json_ids is not None and not isinstance(json_ids, list):
+                    if wants_json:
+                        return jsonify({"error": "event_ids must be a list"}), 400
+                    flash_t("flash.sync_unknown", "error")
+                    return redirect(url_for("admin_jobs"))
+                json_ids = json_ids or []
+                event_ids = list(json_ids or request.form.getlist("event_id") or [])
+                event_id = body.get("event_id") or request.form.get("event_id")
+                if event_id and event_id not in event_ids:
+                    event_ids.append(event_id)
+            if not event_ids:
+                if wants_json:
+                    return jsonify({"error": "at least one event id is required"}), 400
+                flash_t("flash.sync_unknown", "error")
+                return redirect(url_for("admin_jobs"))
+            try:
+                count = service.retry_many(
+                    [str(value) for value in event_ids if value],
+                    actor_id=actor.id if actor else "",
+                    request_id=request.headers.get("X-Request-ID"),
+                )
+            except Exception:
+                # Deliberately avoid exposing DB/stack details to operators.
+                if wants_json:
+                    return jsonify({"error": "retry request could not be completed"}), 400
+                flash_t("flash.sync_unknown", "error")
+                return redirect(url_for("admin_jobs"))
+            if wants_json:
+                return jsonify({"retried": count})
+            flash("Queued {0} event(s) for retry".format(count), "ok")
+            return redirect(url_for("admin_jobs"))
+        payload = service.dashboard()
+        if wants_json:
+            return jsonify(payload)
+        return render_template("admin_jobs.html", dashboard=payload)
+
     @app.route("/sync", methods=["GET", "POST"])
     def data_sync():
         denied = require_perm("data.sync")
@@ -2061,6 +2261,27 @@ def create_app(
         svc = app.config["AUTH_SERVICE"]
         if user is not None and svc is not None:
             can_write = svc.user_has_perm(user, "wrong_notebook.write")
+        from application.services.capability_service import (
+            CAPABILITY_MEDIA, CAPABILITY_VISION, CapabilityPreferenceQueryService, capability_state,
+        )
+        from application.services.media_service import ManualMediaReviewCommandService
+        capability_snapshot = capability_state()
+        capability_preferences = CapabilityPreferenceQueryService(backend_obj).list(user.id) if user is not None else []
+        selected_preferences = {row.get("capability"): row for row in capability_preferences}
+        missing_capabilities = [label for key, label, ready in (
+            (CAPABILITY_MEDIA, "R2/S3 private storage", bool(capability_snapshot.get("external_storage_ready"))),
+            (CAPABILITY_VISION, "Vision processing", bool(capability_snapshot.get("vision_ready"))),
+        ) if not ready and not selected_preferences.get(key)]
+        media_choice = selected_preferences.get(CAPABILITY_MEDIA, {}).get("choice")
+        legacy_external_ready = bool(
+            media_choice in (None, "external")
+            and capability_snapshot.get("external_storage_ready")
+            and capability_snapshot.get("vision_ready")
+            and not missing_capabilities
+        )
+        manual_drafts = ManualMediaReviewCommandService(backend_obj).list_drafts(
+            student_id=student_id or None, owner_id=user.id if user is not None else None,
+        ) if can_write else []
         page_size = wrong_notebook_service.DEFAULT_PAGE_SIZE
         total_pages = max(1, (int(total) + page_size - 1) // page_size)
         return render_template(
@@ -2074,6 +2295,11 @@ def create_app(
             active_ids=active_ids,
             can_write=can_write,
             worker_online=worker_online,
+            capability_state=capability_snapshot,
+            capability_preference=selected_preferences.get(CAPABILITY_MEDIA),
+            missing_capabilities=missing_capabilities,
+            manual_drafts=manual_drafts,
+            legacy_external_ready=legacy_external_ready,
         )
 
     @app.route("/wrong-notebook/<entry_id>")
@@ -2378,6 +2604,37 @@ def create_app(
         filter_students_for_user=filter_students_for_user,
         flash_t=flash_t,
         flash_msg=flash_msg,
+    )
+
+    from web.stage3_routes import register_stage3_routes
+
+    register_stage3_routes(
+        app,
+        require_perm=require_perm,
+        current_user=current_user,
+    )
+
+    from web.parent_routes import register_parent_routes
+
+    register_parent_routes(
+        app,
+        current_user=current_user,
+        backend=backend,
+        assessment_store=app.config["ASSESSMENT_STORE"],
+        classic_data=get_data(),
+    )
+
+    from web.settings_routes import register_settings_routes
+
+    register_settings_routes(app, current_user=current_user, backend=backend)
+
+    from web.media_routes import register_media_routes
+
+    register_media_routes(
+        app,
+        current_user=current_user,
+        backend=backend,
+        classic_data=get_data(),
     )
 
     return app

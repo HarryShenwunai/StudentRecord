@@ -19,7 +19,7 @@
 </section>
 
 {% if can_write %}
-<section class="panel wn-upload-panel">
+<section class="panel wn-upload-panel"{% if not legacy_external_ready %} hidden data-capability-blocked="true"{% endif %}>
   <h2>{{ t('wn.upload_heading') }}</h2>
   <form class="form-grid" data-wn-upload novalidate>
     <label>
@@ -66,6 +66,40 @@
 <section class="panel">
   <p class="hint">{{ t('wn.readonly_hint') }}</p>
 </section>
+{% endif %}
+
+{% if can_write and capability_preference and capability_preference.choice == 'local' %}
+<section class="panel manual-notebook-panel" data-manual-notebook>
+  <h2>本地人工错题本</h2>
+  <p class="hint">图片先保存为待复核草稿；教师确认后家长才可见 Markdown。</p>
+  <form method="post" action="{{ url_for('manual_wrong_notebook') }}" enctype="multipart/form-data" class="form-grid">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <label><span>学生</span><select name="student_id" required>{% for s in students %}<option value="{{ s.id }}"{% if s.id == selected_student_id %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+    <label class="span-2"><span>图片</span><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" required></label>
+    <label class="span-2"><span>人工 Markdown</span><textarea name="markdown" rows="4" placeholder="教师复核后填写"></textarea></label>
+    <div class="form-actions span-2"><button class="btn btn-primary" type="submit">保存待复核草稿</button></div>
+  </form>
+</section>
+{% elif can_write and capability_preference and capability_preference.choice == 'disabled' %}
+<section class="panel capability-choice-state"><p>错题本图片处理已停用。</p><a class="btn" href="{{ url_for('feature_settings') if current_user.role == 'admin' else url_for('photo_grade') }}">恢复设置</a></section>
+{% elif can_write and missing_capabilities %}
+<section class="panel capability-choice-state" data-capability-choice-state>
+  <p>缺少：{{ missing_capabilities|join('、') }}。请选择处理方式。</p>
+  <button type="button" class="btn" data-capability-choice-open aria-haspopup="dialog">选择图片处理方式</button>
+  <dialog id="capability-choice-dialog" class="capability-dialog" aria-labelledby="capability-choice-title" data-capability-choice-dialog data-capability-choice-auto="{{ 'true' if not capability_preference else 'false' }}">
+    <div class="capability-dialog-form"><button type="button" class="dialog-close" data-capability-choice-close aria-label="关闭">关闭</button><h2 id="capability-choice-title">图片处理方式</h2><p>缺少：{{ missing_capabilities|join('、') }}</p>
+      <div class="capability-choice-options">
+        {% if current_user.role == 'admin' %}<form method="post" action="{{ url_for('capability_choice') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="capability" value="media_storage"><input type="hidden" name="choice" value="external"><button class="btn" type="submit">连接 R2 与 Vision</button></form>{% else %}<p class="hint">需要连接 R2 与 Vision？请联系管理员。</p>{% endif %}
+        <form method="post" action="{{ url_for('capability_choice') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="capability" value="media_storage"><input type="hidden" name="choice" value="local"><button class="btn btn-primary" type="submit">使用本地图片和人工模式</button></form>
+        <form method="post" action="{{ url_for('capability_choice') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="capability" value="media_storage"><input type="hidden" name="choice" value="disabled"><button class="btn" type="submit">暂不使用</button></form>
+      </div>
+    </div>
+  </dialog>
+</section>
+{% endif %}
+
+{% if manual_drafts %}
+<section class="panel" data-manual-review-drafts><h2>待复核草稿</h2>{% for draft in manual_drafts %}<article class="manual-review-draft"><strong>{{ draft.student_id }}</strong><span>{{ draft.created_at }}</span><a class="btn btn-sm" href="{{ url_for('manual_review_detail', review_id=draft.id) }}">查看与确认</a></article>{% endfor %}</section>
 {% endif %}
 
 <section class="panel">
@@ -177,7 +211,7 @@
 </section>
 
 <script type="application/json" id="wn-config">{{ {
-  "canWrite": can_write,
+  "canWrite": can_write and legacy_external_ready,
   "uploadsUrl": url_for('wrong_notebook_api_uploads'),
   "statusUrl": url_for('wrong_notebook_api_status'),
   "uploadCompletePath": "/api/wrong-notebook/{id}/upload-complete",
@@ -229,5 +263,6 @@
 }|tojson }}</script>
 {% endblock %}
 {% block scripts_extra %}
+<script src="{{ url_for('static', filename='capability_choice.js') }}?v={{ static_version }}" defer></script>
 <script src="{{ url_for('static', filename='wrong_notebook.js') }}?v={{ static_version }}"></script>
 {% endblock %}

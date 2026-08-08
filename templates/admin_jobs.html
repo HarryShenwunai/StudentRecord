@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Jobs{% endblock %}
+{% block content %}
+<section class="page-shell" data-page="admin-jobs">
+  <section class="panel">
+    <h1>Worker jobs</h1>
+    <p>Online workers: {{ dashboard.workers_online }}</p>
+    <dl>
+      <dt>Queued</dt><dd>{{ dashboard.queue.queue_count }}</dd>
+      <dt>Running</dt><dd>{{ dashboard.queue.running_count }}</dd>
+      <dt>Oldest wait (seconds)</dt><dd>{{ '%.1f'|format(dashboard.queue.oldest_wait_seconds or 0) }}</dd>
+      <dt>Retries</dt><dd>{{ dashboard.queue.retry_count }}</dd>
+      <dt>Dead letters</dt><dd>{{ dashboard.queue.dead_letter_count }}</dd>
+    </dl>
+    {% if dashboard.heartbeats %}
+      <table class="data-table"><thead><tr><th>Worker</th><th>Instance</th><th>Last seen</th><th>Status</th></tr></thead>
+      <tbody>{% for heartbeat in dashboard.heartbeats %}<tr><td>{{ heartbeat.worker_type }}</td><td>{{ heartbeat.instance_id }}</td><td>{{ heartbeat.last_seen }}</td><td>{{ 'online' if heartbeat.online else 'offline' }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p class="empty">No worker heartbeat yet.</p>{% endif %}
+    {% if dashboard.queue.dead_letters %}
+      <h2>Dead-lettered events</h2>
+      <form method="post" action="{{ url_for('admin_jobs') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <table class="data-table"><thead><tr><th>Select</th><th>Event</th><th>Attempts</th><th>Last error</th><th>Action</th></tr></thead>
+        <tbody>{% for event in dashboard.queue.dead_letters %}<tr><td><input type="checkbox" name="event_id" value="{{ event.id }}" aria-label="select {{ event.id }}"></td><td>{{ event.event_type }}</td><td>{{ event.attempts }}</td><td>{{ event.last_error }}</td><td><button class="button button-secondary" name="single_event_id" value="{{ event.id }}" type="submit">Retry</button></td></tr>{% endfor %}</tbody></table>
+        <button class="button button-primary" type="submit">Retry selected</button>
+      </form>
+    {% else %}<p class="empty">No dead letters.</p>{% endif %}
+  </section>
+</section>
+{% endblock %}

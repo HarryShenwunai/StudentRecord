@@ -54,5 +54,55 @@
   <p class="async-status-line meta" role="status">
     <span class="status-chip status-queued">{{ t('evidence.pipeline_hint') }}</span>
   </p>
+  {% if processing_unavailable %}<p class="flash flash-error" role="alert">证据处理状态暂时不可用；已保存的作答不会丢失。</p>{% endif %}
+  {% if processing_statuses %}
+  <div class="processing-statuses" data-processing-statuses aria-live="polite">
+    {% for status in processing_statuses %}
+    <span class="status-chip status-{{ status.state|lower }}" data-knowledge-point="{{ status.knowledge_point_id }}">
+      {{ status.state_copy or status.state }}{% if status.has_new_evidence_processing %} · 新证据处理中{% endif %}
+      {% if status.enqueued_at %}<time datetime="{{ status.enqueued_at }}">入队 {{ status.enqueued_at }}</time>{% endif %}
+      {% if status.worker_last_active %}<small>最近 Worker 活跃 {{ status.worker_last_active }}</small>{% endif %}
+    </span>
+    {% endfor %}
+  </div>
+  {% endif %}
 </section>
+{% endblock %}
+{% block scripts_extra %}
+<script>
+(() => {
+  const root = document.querySelector('[data-processing-statuses]');
+  if (!root) return;
+  const endpoint = {{ url_for('assessment_processing_status', assessment_id=assessment.id, attempt_id=attempt.id)|tojson }};
+  let timer;
+  let failures = 0;
+  const run = async () => {
+    if (document.hidden) return;
+    try {
+      const response = await fetch(endpoint, {headers: {Accept: 'application/json'}, cache: 'no-store'});
+      if (!response.ok) throw new Error('status unavailable');
+      const payload = await response.json();
+      failures = 0;
+      let terminal = true;
+      payload.statuses.forEach((status) => {
+        const node = root.querySelector(`[data-knowledge-point="${CSS.escape(status.knowledge_point_id)}"]`);
+        if (!node) return;
+        const copy = status.state_copy || status.state;
+        let text = copy;
+        if (status.has_new_evidence_processing) text += ' · 新证据处理中';
+        if (status.enqueued_at) text += ` · 入队 ${status.enqueued_at}`;
+        if (status.worker_last_active) text += ` · 最近 Worker 活跃 ${status.worker_last_active}`;
+        node.textContent = text;
+        if (!['READY', 'INSUFFICIENT_EVIDENCE', 'WAITING_TEACHER_CONFIRMATION', 'DEAD_LETTER'].includes(status.state)) terminal = false;
+      });
+      if (terminal) return;
+    } catch (_) {
+      failures += 1;
+    }
+    timer = setTimeout(run, Math.min(30000, 5000 * Math.max(1, failures)));
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
+  run();
+})();
+</script>
 {% endblock %}

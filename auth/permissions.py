@@ -28,6 +28,13 @@ ALL_PERMISSIONS: Tuple[str, ...] = (
     "summary.export",
     "users.manage",
     "data.sync",
+    "diagnosis.read",
+    "diagnosis.review",
+    "intervention.read",
+    "intervention.write",
+    "mastery.override.propose",
+    "mastery.override.approve",
+    "jobs.manage",
 )
 
 # Legacy codes mapped onto current whitelist (e.g. stored user rows).
@@ -50,6 +57,13 @@ PERMISSION_LABELS: Dict[str, str] = {
     "summary.export": "导出总结",
     "users.manage": "用户与权限管理",
     "data.sync": "数据备份与恢复",
+    "diagnosis.read": "诊断查看",
+    "diagnosis.review": "诊断审核",
+    "intervention.read": "干预查看",
+    "intervention.write": "编辑干预",
+    "mastery.override.propose": "提出掌握度修正",
+    "mastery.override.approve": "审批掌握度修正",
+    "jobs.manage": "队列任务与重试",
 }
 
 PERMISSION_GROUPS: List[Tuple[str, Sequence[str]]] = [
@@ -66,6 +80,9 @@ PERMISSION_GROUPS: List[Tuple[str, Sequence[str]]] = [
     ),
     ("查询与统计", ("history.read", "summary.read", "summary.export")),
     ("系统", ("users.manage", "data.sync")),
+    ("诊断与干预", ("diagnosis.read", "diagnosis.review", "intervention.read", "intervention.write")),
+    ("掌握度修正", ("mastery.override.propose", "mastery.override.approve")),
+    ("队列任务", ("jobs.manage",)),
 ]
 
 ROLE_DEFAULTS: Dict[str, Tuple[str, ...]] = {
@@ -82,12 +99,19 @@ ROLE_DEFAULTS: Dict[str, Tuple[str, ...]] = {
         "history.read",
         "summary.read",
         "summary.export",
+        "diagnosis.read",
+        "diagnosis.review",
+        "intervention.read",
+        "intervention.write",
+        "mastery.override.propose",
     ),
     "parent": (
         "students.read",
         "wrong_notebook.read",
         "history.read",
         "summary.read",
+        "diagnosis.read",
+        "intervention.read",
     ),
 }
 
@@ -103,6 +127,11 @@ PARENT_FORBIDDEN: Tuple[str, ...] = (
     "summary.export",
     "users.manage",
     "data.sync",
+    "diagnosis.review",
+    "intervention.write",
+    "mastery.override.propose",
+    "mastery.override.approve",
+    "jobs.manage",
 )
 
 

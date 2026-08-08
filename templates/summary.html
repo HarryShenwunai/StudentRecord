@@ -69,6 +69,7 @@
 {% if analysis_version == 'evidence' and evidence_view_enabled %}
   {% if searched and evidence_reports %}
     {% for report in evidence_reports %}
+      {% if report.readiness_message %}<p class="flash flash-error" role="status">{{ report.readiness_message }}</p>{% endif %}
       {% if is_parent %}
         {{ parent_report_block(report) }}
       {% else %}

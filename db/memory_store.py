@@ -1,4 +1,8 @@
-"""In-memory store for tests and DATABASE_URL=memory://."""
+"""Legacy dict store retained for isolated domain tests.
+
+``DATABASE_URL=memory://`` is wired to ``SqlAlchemyBackend``; this module is
+not the production memory backend.
+"""
 
 from __future__ import annotations
 

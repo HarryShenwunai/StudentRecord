@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from hashlib import sha256
+import os
 from typing import Any, Mapping, Optional
 
 from application.dto import ParentEvidenceRow, ParentReportDTO, TeacherEvidenceRow
@@ -17,6 +18,7 @@ def rebuild_student_knowledge(
     store: Any,
     policy: Optional[MasteryPolicy] = None,
     model_def: Optional[dict] = None,
+    writer: Any | None = None,
 ):
     """Full recalculation for one student/knowledge-point as of a timestamp."""
     policy = policy or MasteryPolicy()
@@ -75,6 +77,12 @@ def rebuild_student_knowledge(
     ).hexdigest()
     model_id = model_def.get("id", "default") if isinstance(model_def, dict) else "default"
     model_version = model_def.get("model_version", "beta-v1") if isinstance(model_def, dict) else "beta-v1"
+    policy_version = getattr(policy, "version", "policy-v1")
+    policy_hash = sha256(policy_version.encode()).hexdigest()
+    code_version = os.environ.get("APP_CODE_VERSION", "assessment-mastery-v2")
+    code_hash = sha256(code_version.encode()).hexdigest()
+    dependency_version = os.environ.get("MASTERY_DEPENDENCY_VERSION", "python-domain-v1")
+    dependency_hash = sha256(dependency_version.encode()).hexdigest()
     key = f"{model_id}:{student_id}:{knowledge_point_id}:{as_of.isoformat()}:{input_hash}"
     run = store.model_runs.get(key)
     if run is None:
@@ -87,9 +95,21 @@ def rebuild_student_knowledge(
             "input_data_hash": input_hash,
             "status": "completed",
             "model_version": model_version,
-            "policy_version": getattr(policy, "version", "policy-v1"),
+            "policy_version": policy_version,
+            "policy_hash": policy_hash,
+            "code_hash": code_hash,
+            "dependency_hash": dependency_hash,
         }
         store.model_runs[key] = run
+        save_model_run = getattr(writer, "save_model_run", None) if writer is not None else getattr(store, "save_model_run", None)
+        if save_model_run is not None:
+            save_model_run(key, run)
+    else:
+        existing_snapshot = store.mastery_snapshots.get((student_id, knowledge_point_id))
+        if existing_snapshot and existing_snapshot.get("model_run_id") == run.get("id"):
+            # Same input/policy/model hash is an idempotent replay.  Do not
+            # create a second snapshot for the unique model-run scope.
+            return existing_snapshot, run
     snapshot = {
         **metrics,
         "id": store.new_id("snapshot"),
@@ -100,7 +120,10 @@ def rebuild_student_knowledge(
         "posterior_beta": posterior.beta,
         "mastery_mean": posterior.mean,
         "status": status,
-        "policy_version": getattr(policy, "version", "policy-v1"),
+        "policy_version": policy_version,
+        "policy_hash": policy_hash,
+        "code_hash": code_hash,
+        "dependency_hash": dependency_hash,
         "model_version": model_version,
         "calculated_at": as_of,
         "contributions": [
@@ -120,10 +143,21 @@ def rebuild_student_knowledge(
         ],
     }
     store.mastery_snapshots[(student_id, knowledge_point_id)] = snapshot
+    save_snapshot = getattr(writer, "save_snapshot", None) if writer is not None else getattr(store, "save_snapshot", None)
+    if save_snapshot is not None:
+        save_snapshot((student_id, knowledge_point_id), snapshot)
     return snapshot, run
 
 
-def rebuild_for_response(store: Any, event: Mapping[str, Any], as_of: Optional[datetime] = None) -> list:
+def rebuild_for_response(
+    store: Any,
+    event: Mapping[str, Any],
+    as_of: Optional[datetime] = None,
+    *,
+    writer: Any | None = None,
+    policy: Optional[MasteryPolicy] = None,
+    model_def: Optional[dict] = None,
+) -> list:
     """Process an outbox RESPONSE_CHANGED event: rebuild all KPs touched by the response."""
     payload = event.get("payload") or {}
     if isinstance(payload, str):
@@ -140,7 +174,8 @@ def rebuild_for_response(store: Any, event: Mapping[str, Any], as_of: Optional[d
     results = []
     for mapping in item.get("kp_mappings", []):
         snap, run = rebuild_student_knowledge(
-            student_id, mapping["kp_id"], as_of, store
+            student_id, mapping["kp_id"], as_of, store,
+            policy=policy, model_def=model_def, writer=writer,
         )
         results.append((snap, run))
     return results

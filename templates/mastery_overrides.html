@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="page-shell"><h1>掌握度修正</h1>
+  {% if error %}<p class="flash flash-error" role="alert">{{ error }}</p>{% endif %}
+  <section class="record-panel"><h2>提出修正</h2><p class="muted">当前模型值由服务端读取；提交后仍需独立管理员审批。</p>
+    <form method="post" action="{{ url_for('mastery_overrides') }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <label>学生<select name="student_id" required><option value="">选择学生</option>{% for student in options.students or [] %}<option value="{{ student.id }}">{{ student.name }}</option>{% endfor %}</select></label>
+      <label>知识点<select name="knowledge_point_id" required><option value="">选择知识点</option>{% for point in options.knowledge_points or [] %}<option value="{{ point.id }}">{{ point.name }}</option>{% endfor %}</select></label>
+      <label>修正值<input name="override_value" type="number" min="0" max="1" step="0.000001" required></label>
+      <label>理由<textarea name="reason" rows="3" required></textarea></label>
+      <label>生效时间<input name="effective_from" type="datetime-local" required></label>
+      <label>失效时间<input name="expires_at" type="datetime-local" required></label>
+      <button class="button button-primary" type="submit">提交审批</button>
+    </form>
+  </section>
+  <ul>{% for row in overrides %}<li>{{ row.status }} · 修正值 {{ row.override_value }}{% if row.effective_value is defined %} · 当前生效 {{ row.effective_value }}{% endif %}
+    {% if row.status == 'PENDING_APPROVAL' %}<form method="post" class="inline-form" action="{{ url_for('mastery_override_approve', override_id=row.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="button button-secondary" type="submit">审批</button></form>{% elif row.status == 'APPROVED' %}<form method="post" class="inline-form" action="{{ url_for('mastery_override_revoke', override_id=row.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="button button-secondary" type="submit">撤销</button></form>{% endif %}
+  </li>{% else %}<li>暂无修正</li>{% endfor %}</ul>
+</main>
+{% endblock %}

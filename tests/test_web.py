@@ -923,6 +923,17 @@ def test_legacy_unowned_student_editable_by_teacher(tmp_path):
                 created_by="",
             )
         )
+        with app.config["DB_BACKEND"].uow_factory() as uow:
+            uow.repositories.classic.upsert_student(
+                Student(
+                    id="LEG1",
+                    name="遗留学生",
+                    create_time=now_str(),
+                    comment="",
+                    created_by="",
+                )
+            )
+            uow.commit()
     with app.test_client() as c:
         _register_teacher(c, "td@school.com", "教师丁")
         # Without students.edit, cannot edit legacy student either

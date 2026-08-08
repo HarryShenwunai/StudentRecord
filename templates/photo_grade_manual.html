@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Manual image review{% endblock %}
+{% block body_class %}manual-photo-page{% endblock %}
+{% block content %}
+<section class="manual-photo-workspace" data-manual-photo>
+  <header class="page-heading"><div><h1>本地图片与人工判卷</h1><p class="page-intro">图片只保存在受控私有存储。上传后先保存为待复核草稿，确认后才发布学习记录。</p></div></header>
+  {% if not local_selected %}
+  <section class="panel capability-choice-state" data-capability-choice-state>
+    <h2>需要选择处理方式</h2><p>尚未选择本地人工模式。请在功能设置中选择“使用本地图片和人工模式”，或联系管理员连接 R2 与 Vision。</p>
+    <a class="button button-secondary" href="{{ url_for('feature_settings') }}">打开功能设置</a>
+  </section>
+  {% else %}
+  <section class="panel">
+    {% if review and media_url %}<figure class="manual-review-image"><img src="{{ media_url }}" alt="待复核的私有图片" loading="lazy"><figcaption>仅授权教师可见</figcaption></figure>{% endif %}
+    {% if result %}<p class="flash flash-ok" role="status">草稿已保存，尚未发布作业。</p>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="form-grid">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <label class="form-field"><span>Student ID</span><input name="student_id" required></label>
+      <label class="form-field"><span>Date</span><input name="date" type="date" required></label>
+      <label class="form-field"><span>Module</span><input name="module_name" required></label>
+      <label class="form-field"><span>Content</span><input name="content"></label>
+      <label class="form-field"><span>Correct</span><input name="correct" type="number" min="0" required></label>
+      <label class="form-field"><span>Wrong</span><input name="wrong" type="number" min="0" required></label>
+      <label class="form-field"><span>Total</span><input name="total" type="number" min="1" required></label>
+      <label class="form-field span-2"><span>Teacher note</span><textarea name="notes" rows="3"></textarea></label>
+      <label class="form-field span-2"><span>Image</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required></label>
+      <div class="form-actions span-2"><button class="button button-primary" type="submit">保存人工判卷</button><a class="button button-secondary" href="{{ url_for('photo_grade') }}">返回图片识别</a></div>
+    </form>
+  </section>
+  {% if drafts %}
+  <section class="panel manual-review-drafts" data-manual-review-drafts>
+    <h2>待复核草稿</h2>
+    {% for draft in drafts %}
+    <article class="manual-review-draft" data-review-id="{{ draft.id }}">
+      <div><strong>{{ draft.kind }}</strong><span>{{ draft.student_id }} · {{ draft.created_at }}</span></div>
+      {% if draft.kind == 'PHOTO_GRADE' %}<p>正确 {{ draft.correct or 0 }} / 错误 {{ draft.wrong or 0 }} / 总数 {{ draft.total or 0 }} · {{ draft.notes or '' }}</p>{% else %}<div class="markdown-preview">{{ draft.markdown or '尚未填写 Markdown' }}</div>{% endif %}
+      <a class="button button-secondary" href="{{ url_for('manual_review_detail', review_id=draft.id) }}">查看图片与编辑</a>
+      <form method="post" action="{{ url_for('manual_review_confirm', review_id=draft.id) }}" class="inline-form"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="button button-primary" type="submit">确认并发布</button></form>
+      <form method="post" action="{{ url_for('manual_review_reject', review_id=draft.id) }}" class="inline-form"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="button button-secondary" type="submit">驳回</button></form>
+    </article>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

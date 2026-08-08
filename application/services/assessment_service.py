@@ -30,6 +30,10 @@ class AssessmentService:
             "id": self.store.new_id("assessment"), "title": title, "curriculum_version_id": curriculum_version_id,
             "teacher_id": teacher_id, "created_at": _now(), "item_ids": [],
         }
+        # Persist the aggregate root before its item rows.  This matters for
+        # normalized SQL backends with foreign-key enforcement; dict test fakes
+        # remain unaffected by the ordering.
+        self.store.save_assessment(assessment)
         for sequence, raw_item in enumerate(items, start=1):
             validate_score(0, float(raw_item["max_score"]))
             mappings = raw_item.get("kp_mappings", [])
@@ -41,7 +45,6 @@ class AssessmentService:
             }
             self.store.save_item(item)
             assessment["item_ids"].append(item["id"])
-        self.store.save_assessment(assessment)
         return assessment
 
     def submit_attempt(self, assessment_id: str, student_id: str, submitted_at: datetime, support_context: str) -> dict[str, Any]:

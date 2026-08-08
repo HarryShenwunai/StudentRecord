@@ -13,8 +13,22 @@ from infrastructure.persistence.orm_models import Base
 config = context.config
 if config.config_file_name:
     fileConfig(config.config_file_name)
-if os.environ.get("DATABASE_URL"):
-    config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
+
+
+def _normalize_database_url(url: str) -> str:
+    """Select the installed psycopg3 driver for Alembic as app runtime does."""
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://") :]
+    return url
+
+
+database_url = _normalize_database_url(
+    os.environ.get("DATABASE_URL") or config.get_main_option("sqlalchemy.url")
+)
+if database_url:
+    config.set_main_option("sqlalchemy.url", database_url)
 
 target_metadata = Base.metadata
 

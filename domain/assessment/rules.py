@@ -3,14 +3,25 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from decimal import Decimal, InvalidOperation
 
 from .types import DomainError, MappingWeight, ScoreInput
 
-WEIGHT_TOLERANCE = 1e-6
+WEIGHT_TOLERANCE = Decimal("0.000001")
 
 
-def _weight(value: MappingWeight | Mapping[str, object]) -> float:
-    return float(value.weight if isinstance(value, MappingWeight) else value["weight"])
+def _decimal(value: object) -> Decimal:
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, ValueError, TypeError) as exc:
+        raise DomainError("numeric values must be finite decimals") from exc
+    if not result.is_finite():
+        raise DomainError("numeric values must be finite decimals")
+    return result
+
+
+def _weight(value: MappingWeight | Mapping[str, object]) -> Decimal:
+    return _decimal(value.weight if isinstance(value, MappingWeight) else value["weight"])
 
 
 def validate_mapping_weights(
@@ -23,8 +34,9 @@ def validate_mapping_weights(
     weights = [_weight(mapping) for mapping in values]
     if any(weight < 0 or weight > 1 for weight in weights):
         raise DomainError("mapping weights must be between 0 and 1")
-    total = sum(weights)
-    if abs(total - 1.0) > tolerance:
+    total = sum(weights, Decimal("0"))
+    tolerance_decimal = _decimal(tolerance)
+    if abs(total - Decimal("1")) > tolerance_decimal:
         raise DomainError(f"mapping weights must sum to 1.0; got {total}")
 
 
@@ -33,7 +45,9 @@ def validate_score(score: float | ScoreInput, maximum_score: float | None = None
     if isinstance(score, ScoreInput):
         maximum_score = score.maximum_score
         score = score.score
-    if maximum_score is None or maximum_score <= 0:
+    score_decimal = _decimal(score)
+    maximum_decimal = _decimal(maximum_score)
+    if maximum_decimal <= 0:
         raise DomainError("maximum_score must be greater than 0")
-    if score < 0 or score > maximum_score:
+    if score_decimal < 0 or score_decimal > maximum_decimal:
         raise DomainError("score must be between 0 and maximum_score")

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Feature settings{% endblock %}
+{% block body_class %}settings-features-page{% endblock %}
+{% block content %}
+<section class="settings-page" data-feature-settings>
+  <header class="page-heading">
+    <div><h1>功能与处理方式</h1><p class="page-intro">功能组按依赖逐步启用。家长端仍可在未启用时查看经典只读记录。</p></div>
+  </header>
+  {% if error %}<p class="flash flash-error" role="alert">{{ error }}</p>{% endif %}
+
+  <section class="settings-section" aria-labelledby="feature-groups-heading">
+    <div class="parent-section-heading"><h2 id="feature-groups-heading">功能组</h2><p>每次更改都会记录操作人和原因。</p></div>
+    {% for key, group in feature_groups.items() %}
+    <form method="post" class="settings-row">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="group_key" value="{{ key }}">
+      <div><h3>{% if key == 'assessment_mastery' %}作答与掌握{% elif key == 'diagnosis_intervention' %}诊断与支持{% elif key == 'ability_profile' %}能力画像{% elif key == 'parent_workspace' %}家长工作区{% else %}{{ key }}{% endif %}</h3><p class="muted">{{ group.reason }}</p></div>
+      <span class="status-chip">{% if group.enabled %}已启用{% else %}未启用{% endif %} · {{ group.reason }}</span>
+      <label class="toggle-label"><input type="checkbox" name="enabled" value="1"{% if group.enabled %} checked{% endif %}> 启用</label>
+      <label class="toggle-label"><input type="checkbox" name="force_off" value="1"{% if group.get('force_off') %} checked{% endif %}> 紧急停用</label>
+      <button class="button button-secondary" type="submit">保存设置</button>
+    </form>
+    {% endfor %}
+  </section>
+
+  <section class="settings-section" aria-labelledby="capability-heading">
+    <div class="parent-section-heading"><h2 id="capability-heading">图片与视觉处理</h2><p>只在用户明确选择后保存偏好；未配置时不会把请求直接变成错误。</p></div>
+    <div class="capability-status-grid">
+      <div><span>外部私有存储</span><strong>{% if capability_state.external_storage_ready %}可用{% else %}未配置{% endif %}</strong></div>
+      <div><span>视觉处理</span><strong>{% if capability_state.vision_ready %}可用{% else %}未配置{% endif %}</strong></div>
+      <div><span>本地人工模式</span><strong>可用</strong></div>
+    </div>
+    <button type="button" class="button button-primary" data-capability-choice-open aria-haspopup="dialog">选择图片处理方式</button>
+    <form method="post" action="{{ url_for('capability_test') }}" class="inline-form">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-secondary" type="submit">测试连接</button>
+    </form>
+    {% if connectivity %}<p class="muted" role="status">存储：{{ connectivity.storage.message }}；Vision：{{ connectivity.vision.message }}</p>{% endif %}
+    <dialog id="capability-choice-dialog" class="capability-dialog" aria-labelledby="capability-choice-title" data-capability-choice-dialog data-capability-choice-auto="{{ 'true' if missing_capabilities and not preferences else 'false' }}">
+      <div class="capability-dialog-form">
+        <button type="button" class="dialog-close" data-capability-choice-close aria-label="关闭">关闭</button>
+        <h2 id="capability-choice-title">图片处理方式</h2>
+        <p>当前缺少：{{ missing_capabilities|join('、') if missing_capabilities else '外部能力已配置' }}。可以使用本地图片和人工模式。</p>
+        <div class="capability-choice-options">
+          <form method="post" action="{{ url_for('capability_choice') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="capability" value="media_storage"><input type="hidden" name="choice" value="external"><button class="button button-secondary" type="submit">连接 R2 与 Vision</button>
+          </form>
+          <form method="post" action="{{ url_for('capability_choice') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="capability" value="media_storage"><input type="hidden" name="choice" value="local"><button class="button button-primary" type="submit">使用本地图片和人工模式</button>
+          </form>
+          <form method="post" action="{{ url_for('capability_choice') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="capability" value="media_storage"><input type="hidden" name="choice" value="disabled"><button class="button button-secondary" type="submit">暂不使用</button>
+          </form>
+        </div>
+        <p class="muted">教师账号不会看到密钥；管理员可在部署配置向导中测试连通性。</p>
+      </div>
+    </dialog>
+  </section>
+  <section class="settings-section" aria-labelledby="ability-setup-heading">
+    <div class="parent-section-heading"><h2 id="ability-setup-heading">七维能力映射</h2><p>管理员可建立预置维度、提交知识点映射并审批版本。</p></div>
+    <a class="button button-secondary" href="{{ url_for('ability_settings') }}">打开能力设置</a>
+  </section>
+  <section class="settings-section" aria-labelledby="readiness-heading">
+    <div class="parent-section-heading"><h2 id="readiness-heading">证据计算依赖</h2><p>模型与政策需由管理员显式安装；Worker 心跳仍需真实在线。</p></div>
+    <form method="post" class="settings-row">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="install_builtin_readiness">
+      <span>内置 beta-v1 / policy-v1</span><button class="button button-secondary" type="submit">安装并激活</button>
+    </form>
+  </section>
+</section>
+{% endblock %}
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='capability_choice.js') }}?v={{ static_version }}" defer></script>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="page-shell"><h1>干预详情</h1>{% if error %}<p class="flash flash-error" role="alert">{{ error }}</p>{% endif %}<p>{{ intervention.plan }}</p><p>状态：{{ intervention.status }} · 截止：{{ intervention.due_date or '未设置' }}</p>
+  <section class="record-panel"><h2>记录复测与跟进</h2>
+    <form method="post" action="{{ url_for('intervention_followup', intervention_id=intervention.id) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <label>安排时间<input type="datetime-local" name="scheduled_at"></label>
+      <label>复测响应 ID（可选）<input name="retest_response_id"></label>
+      <label>定性记录<textarea name="qualitative_note" rows="3"></textarea></label>
+      <button class="button button-primary" type="submit">保存跟进</button>
+    </form>
+  </section>
+  <ul>{% for row in intervention.followups %}<li>{{ row.status }} · {{ row.scheduled_at or '未安排' }}{% if row.qualitative_note %} · {{ row.qualitative_note }}{% endif %}</li>{% endfor %}</ul>
+</main>
+{% endblock %}

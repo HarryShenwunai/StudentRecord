@@ -196,6 +196,23 @@ class FeatureGroupConfigCommandService:
                     if group_key == "ability_profile":
                         required = required and runtime["approved_mapping"]
                     if not required:
+                        if group_key == "ability_profile" and runtime["assessment_mastery"] and not runtime["approved_mapping"]:
+                            preset = runtime.get("ability_preset_readiness") or {}
+                            missing_dims = preset.get("missing_dimensions") or []
+                            missing_maps = preset.get("missing_mappings") or []
+                            if missing_dims:
+                                raise ConflictError(
+                                    "ability_profile requires active seven-dimension presets; "
+                                    "open /settings/ability and seed/activate dimensions first"
+                                )
+                            if missing_maps:
+                                raise ConflictError(
+                                    "ability_profile requires an approved knowledge-point mapping "
+                                    "on every active dimension; finish approvals in /settings/ability"
+                                )
+                            raise ConflictError(
+                                "ability_profile requires approved seven-dimension mappings in /settings/ability"
+                            )
                         raise ConflictError(runtime["reason"])
             state = "READY" if enabled and not force_off else ("FORCE_OFF" if force_off else "NOT_READY")
             row = uow.repositories.feature_groups.set(
@@ -298,7 +315,19 @@ class FeatureGroupConfigQueryService:
             "ability_profile": {
                 "ready": assessment_enabled and mapping_ready,
                 "enabled": bool(rows["ability_profile"].get("enabled")) and not bool(rows["ability_profile"].get("force_off")) and assessment_enabled and mapping_ready,
-                "reason": "requires evidence and an approved mapping",
+                "reason": (
+                    "ready"
+                    if assessment_enabled and mapping_ready
+                    else (
+                        "requires assessment_mastery"
+                        if not assessment_enabled
+                        else (
+                            "seed and activate seven dimensions in /settings/ability"
+                            if (facts.get("ability_preset_readiness") or {}).get("missing_dimensions")
+                            else "approve a knowledge-point mapping for every active dimension in /settings/ability"
+                        )
+                    )
+                ),
                 **{key: facts[key] for key in ("migration_head", "migration_head_value", "policy_valid", "model_valid", "worker_heartbeat_normal", "approved_mapping", "ability_preset_readiness")},
             },
             "parent_workspace": {

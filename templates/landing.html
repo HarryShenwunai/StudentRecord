@@ -221,24 +221,37 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   </div>
   <div class="landing-contract-console" aria-label="{{ t('landing.contract_console_aria') }}">
     <div class="landing-contract-rail" aria-hidden="true"><span></span><span></span><span></span></div>
-    <dl>
-      <div>
-        <dt>{{ t('landing.contract_source_key') }}</dt>
-        <dd>{{ t('landing.contract_source_value') }}</dd>
-      </div>
-      <div>
-        <dt>{{ t('landing.contract_version_key') }}</dt>
-        <dd>{{ t('landing.contract_version_value') }}</dd>
-      </div>
-      <div>
-        <dt>{{ t('landing.contract_scope_key') }}</dt>
-        <dd>{{ t('landing.contract_scope_value') }}</dd>
-      </div>
-      <div>
-        <dt>{{ t('landing.contract_confirm_key') }}</dt>
-        <dd>{{ t('landing.contract_confirm_value') }}</dd>
-      </div>
-    </dl>
+    <p class="landing-contract-console-label">{{ t('landing.contract_console_label') }}</p>
+    <ol class="landing-contract-steps" aria-label="{{ t('landing.contract_sequence_aria') }}">
+      <li>
+        <span class="landing-contract-step-index" aria-hidden="true"></span>
+        <div>
+          <p class="landing-contract-step-key">{{ t('landing.contract_step_fact') }} · {{ t('landing.contract_source_key') }}</p>
+          <p class="landing-contract-step-value">{{ t('landing.contract_source_value') }}</p>
+        </div>
+      </li>
+      <li>
+        <span class="landing-contract-step-index" aria-hidden="true"></span>
+        <div>
+          <p class="landing-contract-step-key">{{ t('landing.contract_step_processing') }} · {{ t('landing.contract_version_key') }}</p>
+          <p class="landing-contract-step-value">{{ t('landing.contract_version_value') }}</p>
+        </div>
+      </li>
+      <li>
+        <span class="landing-contract-step-index" aria-hidden="true"></span>
+        <div>
+          <p class="landing-contract-step-key">{{ t('landing.contract_step_scope') }} · {{ t('landing.contract_scope_key') }}</p>
+          <p class="landing-contract-step-value">{{ t('landing.contract_scope_value') }}</p>
+        </div>
+      </li>
+      <li>
+        <span class="landing-contract-step-index" aria-hidden="true"></span>
+        <div>
+          <p class="landing-contract-step-key">{{ t('landing.contract_step_next') }} · {{ t('landing.contract_confirm_key') }}</p>
+          <p class="landing-contract-step-value">{{ t('landing.contract_confirm_value') }}</p>
+        </div>
+      </li>
+    </ol>
   </div>
 </section>
 

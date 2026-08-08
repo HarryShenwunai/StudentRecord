@@ -387,7 +387,7 @@ def create_app(
         )
         nav_parent = bool(user and user.role == "parent" and has_perm("summary.read"))
         nav_view = has_perm("history.read") or has_perm("summary.read")
-        nav_manage = has_perm("users.manage") or has_perm("data.sync")
+        nav_manage = has_perm("users.manage") or has_perm("data.sync") or has_perm("jobs.manage")
         role_labels_i18n = {
             "admin": t("role.admin"),
             "teacher": t("role.teacher"),
@@ -1781,8 +1781,6 @@ def create_app(
             age_from_birth_date=student_service.age_from_birth_date,
             )
         )
-        if is_parent:
-            response.headers["Cache-Control"] = "no-store"
         return response
 
     @app.route("/summary/export")
@@ -2088,7 +2086,7 @@ def create_app(
                 if json_ids is not None and not isinstance(json_ids, list):
                     if wants_json:
                         return jsonify({"error": "event_ids must be a list"}), 400
-                    flash_t("flash.sync_unknown", "error")
+                    flash_t("jobs.invalid_selection", "error")
                     return redirect(url_for("admin_jobs"))
                 json_ids = json_ids or []
                 event_ids = list(json_ids or request.form.getlist("event_id") or [])
@@ -2098,7 +2096,7 @@ def create_app(
             if not event_ids:
                 if wants_json:
                     return jsonify({"error": "at least one event id is required"}), 400
-                flash_t("flash.sync_unknown", "error")
+                flash_t("jobs.select_required", "error")
                 return redirect(url_for("admin_jobs"))
             try:
                 count = service.retry_many(
@@ -2110,11 +2108,11 @@ def create_app(
                 # Deliberately avoid exposing DB/stack details to operators.
                 if wants_json:
                     return jsonify({"error": "retry request could not be completed"}), 400
-                flash_t("flash.sync_unknown", "error")
+                flash_t("jobs.retry_failed", "error")
                 return redirect(url_for("admin_jobs"))
             if wants_json:
                 return jsonify({"retried": count})
-            flash("Queued {0} event(s) for retry".format(count), "ok")
+            flash_t("jobs.retry_success", "ok", count=count)
             return redirect(url_for("admin_jobs"))
         payload = service.dashboard()
         if wants_json:
@@ -2431,7 +2429,6 @@ def create_app(
         except WrongNotebookError as exc:
             return _wn_json_error(exc)
         resp = jsonify({"items": items})
-        resp.headers["Cache-Control"] = "no-store"
         return resp
 
     @app.route("/wrong-notebook/<entry_id>/edit", methods=["POST"])

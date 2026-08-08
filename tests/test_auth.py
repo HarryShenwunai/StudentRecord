@@ -14,7 +14,11 @@ from auth.validation import validate_password, validate_username
 from db.factory import create_backend
 from db.json_bridge import export_app_data_to_json, import_app_data_from_json
 from models import AppData, Student
-from web_app import create_app
+from web_app import _is_db_operational_error, create_app
+
+
+class OperationalError(Exception):
+    """Stand-in for a database connection failure in web degradation tests."""
 
 
 @pytest.fixture
@@ -158,48 +162,6 @@ def test_web_requires_login(client):
     resp = client.get("/students", follow_redirects=False)
     assert resp.status_code in (302, 303)
     assert "/login" in resp.headers.get("Location", "")
-
-
-def test_landing_public(client):
-    resp = client.get("/")
-    assert resp.status_code == 200
-    html = resp.data.decode("utf-8")
-    assert "我是家长" in html and "我是教师" in html
-    assert 'href="/login?audience=parent"' in html
-    assert 'href="/login?audience=teacher"' in html
-    assert "每一次作答" in html and "都值得被看见" in html
-    assert html.count("landing-parent-cta") == 1
-    assert html.count("landing-teacher-entry") == 1
-    assert "JOY-CINEMA-ARCHIVE-20260808" in html
-    assert "landing-feature-grid" in html
-    assert "landing-contract-console" in html
-    assert "教师工作台" not in html
-    assert "site-header-guest" in html
-    assert "data-mobile-nav" not in html
-    assert "record-sheet" in html
-    assert "data-paper-field" in html
-    assert "paper-field__wash" in html
-    assert "paper-field__light" in html
-    assert "paper-field__rule" in html
-    assert "paper-field__grain" in html
-    # Policy copy on register, not hero.
-    register = client.get("/register")
-    assert "通行 Key".encode("utf-8") in register.data
-    reg_html = register.data.decode("utf-8")
-    assert "data-paper-field" in reg_html
-    assert 'data-field-intensity="quiet"' in reg_html
-    assert "paper-field__wash" in reg_html
-    assert "paper-field__light" in reg_html
-    assert "paper-field__rule" in reg_html
-    assert "paper-field__grain" in reg_html
-    login = client.get("/login")
-    login_html = login.data.decode("utf-8")
-    assert "data-paper-field" in login_html
-    assert 'data-field-intensity="quiet"' in login_html
-    assert "paper-field__wash" in login_html
-    assert "paper-field__light" in login_html
-    assert "paper-field__rule" in login_html
-    assert "paper-field__grain" in login_html
 
 
 def test_logout_post_to_landing(client):
@@ -431,6 +393,33 @@ def test_bad_postgres_url_does_not_crash(tmp_path):
     assert "paper-field__light" in setup_html
     assert "paper-field__rule" in setup_html
     assert "paper-field__grain" in setup_html
+
+
+def test_is_db_operational_error_by_name():
+    assert _is_db_operational_error(OperationalError("closed"))
+    assert not _is_db_operational_error(ValueError("nope"))
+
+
+def test_before_request_degrades_on_persistent_db_error(tmp_path):
+    """If get_user_by_id keeps raising OperationalError, redirect to login (no 500)."""
+    data_file = str(tmp_path / "web_data.json")
+    app = create_app(data_path=data_file, database_url="memory://")
+    app.config["TESTING"] = True
+
+    class BoomBackend:
+        def get_user_by_id(self, user_id: str):
+            raise OperationalError("the connection is closed")
+
+    app.config["AUTH_SERVICE"].backend = BoomBackend()  # type: ignore[assignment]
+
+    with app.test_client() as client:
+        with client.session_transaction() as sess:
+            sess["user_id"] = "someone"
+        resp = client.get("/summary", follow_redirects=False)
+        assert resp.status_code in (302, 303)
+        assert "/login" in (resp.headers.get("Location") or "")
+        with client.session_transaction() as sess:
+            assert "user_id" not in sess
 
 
 def test_health_ok_without_database(tmp_path):

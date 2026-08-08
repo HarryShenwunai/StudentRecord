@@ -261,15 +261,6 @@ def test_seven_preset_dimensions_are_versioned(store):
     assert len(rows) == 7
     names = [name for _, name in __import__("application.services.ability_service", fromlist=["PRESET_ABILITY_DIMENSIONS"]).PRESET_ABILITY_DIMENSIONS]
     assert names == ["基础计算", "概念理解", "策略与问题解决", "数学表示与建模", "数学表达", "检查与验证", "综合挑战"]
-    return
-    assert [name for _, name in __import__("application.services.ability_service", fromlist=["PRESET_ABILITY_DIMENSIONS"]).PRESET_ABILITY_DIMENSIONS] == [
-        "基础计算", "概念理解", "策略与问题解决", "数学表示与建模", "数学表达", "检查与验证", "综合挑战",
-    ]
-    assert {row["code"] for row in rows} == {
-        "basic_computation", "conceptual_understanding", "strategy_problem_solving",
-        "mathematical_representation", "mathematical_expression", "checking_verification",
-        "integrated_challenge",
-    }
 
 
 def test_worker_ability_snapshot_shares_mastery_transaction(store):

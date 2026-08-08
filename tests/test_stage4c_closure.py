@@ -19,7 +19,7 @@ from application.services.media_service import (
     PrivateMediaCommandService,
     PrivateMediaQueryService,
 )
-from application.services.vision_service import ConfiguredVisionBytesAdapter
+from infrastructure.vision_adapter import ConfiguredVisionBytesAdapter
 from application.services.worker_heartbeat_service import WorkerHeartbeatService
 from infrastructure.object_storage import LocalPrivateStorage, ObjectStorageError
 from infrastructure.persistence.orm_models import PrivateMediaObject

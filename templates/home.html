@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ t('home.title', name=greeting) }}{% endblock %}
+{% block body_class %}home-workbench{% endblock %}
 {% block content %}
 <section class="home-orient" aria-label="{{ t('home.aria_overview') }}">
   <div class="home-masthead">
@@ -61,6 +62,7 @@
   {% if nav_record %}
   <div class="home-link-group" data-domain="record" style="--group-delay: 0ms">
     <h2 class="home-links-title">{{ t('nav.record') }}</h2>
+    <p class="home-links-lead">{{ t('home.record_group_lead') }}</p>
     <ul class="home-entry-list">
       {% set ns = namespace(i=0) %}
       {% if has_perm('students.read') %}
@@ -127,6 +129,7 @@
   {% if nav_view %}
   <div class="home-link-group" data-domain="view" style="--group-delay: 70ms">
     <h2 class="home-links-title">{{ t('nav.view') }}</h2>
+    <p class="home-links-lead">{{ t('home.view_group_lead') }}</p>
     <ul class="home-entry-list">
       {% set ns = namespace(i=0) %}
       {% if has_perm('history.read') %}
@@ -165,6 +168,7 @@
   {% if nav_manage %}
   <div class="home-link-group" data-domain="manage" style="--group-delay: 140ms">
     <h2 class="home-links-title">{{ t('nav.manage') }}</h2>
+    <p class="home-links-lead">{{ t('home.manage_group_lead') }}</p>
     <ul class="home-entry-list">
       {% set ns = namespace(i=0) %}
       {% if has_perm('users.manage') %}
@@ -190,6 +194,16 @@
           <span class="home-entry-desc">{{ t('home.sync_desc') }}</span>
         </a>
       </li>
+      {% set ns.i = ns.i + 1 %}
+      {% endif %}
+      {% if has_perm('jobs.manage') %}
+      <li style="--row-i: {{ ns.i }}">
+        <a class="home-entry" href="{{ url_for('admin_jobs') }}">
+          <strong>{{ t('nav.jobs') }}</strong>
+          <span class="home-entry-desc">{{ t('home.jobs_desc') }}</span>
+        </a>
+      </li>
+      {% set ns.i = ns.i + 1 %}
       {% endif %}
     </ul>
   </div>

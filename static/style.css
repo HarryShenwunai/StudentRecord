@@ -4456,7 +4456,7 @@ tbody tr:hover {
     max-width: 100%;
     padding: calc(1rem + env(safe-area-inset-top, 0px)) 1rem
       calc(1rem + env(safe-area-inset-bottom, 0px));
-    background: #ffffff;
+    background: var(--surface);
     border-left: 1px solid var(--line);
     box-shadow: -8px 0 28px rgba(10, 37, 64, 0.14);
     transform: translateX(105%);
@@ -6314,38 +6314,6 @@ main[data-main].is-lang-fade {
   border-radius: 50%;
 }
 
-.landing-contract-console dl {
-  margin: 0;
-  padding: 0.25rem 1.2rem 1.2rem;
-}
-
-.landing-contract-console dl > div {
-  display: grid;
-  grid-template-columns: minmax(8rem, 0.72fr) minmax(0, 1.28fr);
-  gap: 1rem;
-  padding: 1rem 0;
-  border-bottom: 1px solid rgba(230, 235, 241, 0.12);
-}
-
-.landing-contract-console dl > div:last-child {
-  border-bottom: 0;
-}
-
-.landing-contract-console dt {
-  color: var(--landing-console-muted);
-  font-family: var(--mono);
-  font-size: 0.73rem;
-  line-height: 1.55;
-}
-
-.landing-contract-console dd {
-  margin: 0;
-  color: var(--landing-console-ink);
-  font-size: 0.9rem;
-  font-weight: 600;
-  line-height: 1.55;
-}
-
 .landing-body .landing-how {
   grid-template-columns: minmax(12rem, 0.55fr) minmax(0, 1.45fr);
 }
@@ -6704,4 +6672,271 @@ main[data-main].is-lang-fade {
 }
 @media (prefers-reduced-motion: reduce) {
   .parent-workspace-page *, .settings-features-page * { scroll-behavior: auto !important; transition-duration: .001ms !important; }
+}
+
+/* Workbench orientation and job console — facts, state, then next action. */
+.home-workbench,
+.operate-workbench {
+  overflow-x: clip;
+}
+
+.workbench-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1rem;
+}
+
+.workbench-head > div:first-child {
+  min-width: min(100%, 30rem);
+}
+
+.workbench-head .lead {
+  max-width: 62ch;
+  margin-bottom: 0;
+}
+
+.home-links-lead {
+  max-width: 62ch;
+  margin: -0.1rem 0 0.55rem;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: 1.55;
+}
+
+.jobs-section-head {
+  align-items: baseline;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.jobs-section-head h2 {
+  margin-bottom: 0.25rem;
+}
+
+.jobs-section-head .meta {
+  margin: 0;
+  max-width: 72ch;
+}
+
+.jobs-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  margin: 1rem 0 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.jobs-metric {
+  flex: 1 1 9rem;
+  min-width: 8.5rem;
+  padding: 0.8rem 1rem 0.85rem 0;
+  margin: 0.15rem 1rem 0.15rem 0;
+  border-right: 1px solid var(--line);
+}
+
+.jobs-metric:last-child {
+  border-right: 0;
+  margin-right: 0;
+}
+
+.jobs-metric dt {
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.jobs-metric dd {
+  margin: 0.2rem 0 0.15rem;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.jobs-metric small {
+  display: block;
+  max-width: 24ch;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.jobs-snapshot-note {
+  max-width: 78ch;
+  margin: 0.8rem 0 0;
+  color: var(--muted);
+  font-size: var(--text-caption);
+}
+
+.jobs-table {
+  min-width: 48rem;
+}
+
+.jobs-table .data-id {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
+.jobs-table .meta {
+  display: block;
+  margin-top: 0.2rem;
+}
+
+.jobs-error-cell {
+  max-width: 28rem;
+  color: var(--ink-soft);
+}
+
+.jobs-retry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+
+.jobs-empty-state {
+  margin-top: 0.8rem;
+}
+
+.jobs-select-cell {
+  width: 3.25rem;
+}
+
+.jobs-checkbox {
+  display: grid;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.jobs-checkbox:focus-within {
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.jobs-retry-form input[type="checkbox"] {
+  min-width: 1.2rem;
+  min-height: 1.2rem;
+  accent-color: var(--brand);
+}
+
+.landing-contract-console-label {
+  margin: 0;
+  padding: 0.8rem 1.2rem 0.15rem;
+  color: var(--landing-console-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.landing-contract-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0.15rem 1.2rem 1.2rem;
+  counter-reset: contract-step;
+}
+
+.landing-contract-steps > li {
+  counter-increment: contract-step;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.95rem 0;
+  border-bottom: 1px solid rgba(230, 235, 241, 0.12);
+}
+
+.landing-contract-steps > li:last-child {
+  border-bottom: 0;
+}
+
+.landing-contract-step-index {
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border: 1px solid rgba(244, 247, 251, 0.55);
+  border-radius: 50%;
+  color: var(--landing-console-ink);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+}
+
+.landing-contract-step-index::before {
+  content: counter(contract-step);
+}
+
+.landing-contract-step-key {
+  margin: 0;
+  color: var(--landing-console-muted);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  line-height: 1.45;
+}
+
+.landing-contract-step-value {
+  margin: 0.2rem 0 0;
+  color: var(--landing-console-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+@media (max-width: 760px) {
+  html.js-ready {
+    overflow-x: clip;
+  }
+
+  html.js-ready .site-header[data-mobile-nav] {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .workbench-head {
+    gap: 0.75rem;
+  }
+
+  .workbench-head .workbench-actions,
+  .workbench-head .workbench-actions .btn {
+    width: 100%;
+  }
+
+  .workbench-head .workbench-actions .btn {
+    justify-content: center;
+  }
+
+  .jobs-metric {
+    flex-basis: calc(50% - 0.5rem);
+    min-width: 0;
+    margin-right: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .jobs-metric:nth-child(2n) {
+    border-right: 0;
+    margin-right: 0;
+  }
+
+  .jobs-table {
+    min-width: 44rem;
+  }
+
+  .landing-contract-console-label,
+  .landing-contract-steps {
+    padding-inline: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-entry-list a.home-entry,
+  .jobs-table tbody tr,
+  .workbench-actions .btn {
+    transition: none !important;
+  }
 }

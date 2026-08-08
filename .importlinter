@@ -29,7 +29,6 @@ source_modules =
     application.services.wrong_notebook_worker_service
     application.services.capability_service
     application.services.media_service
-    application.services.vision_service
 forbidden_modules =
     services
 

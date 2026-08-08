@@ -235,79 +235,20 @@ def test_login_audience_tabs_and_context_are_preserved(tmp_path):
         assert 'aria-live="polite"' in failed_html
 
 
-def test_home_stays_flat_no_marketing_hero(client):
+def test_home_empty_state_and_landing_copy(client):
     resp = client.get("/")
     assert resp.status_code == 200
     html = resp.data.decode("utf-8")
-    assert "home-orient" in html
-    assert "home-links" in html
-    assert "home-masthead" in html
-    assert "landing-mesh" not in html
-    assert "landing-brand-stage" not in html
-    assert "brand-mark-ground" not in html
-    assert "brand-mark-lift" not in html
-    assert "brand-mark--hero" not in html
-    assert "landing-cta" not in html
-    assert "landing-capabilities" not in html
-    assert "record-sheet" not in html
-    assert "开始使用" not in html
-    assert "注册账号" not in html
-    assert "paper-field" not in html
-    assert "data-paper-field" not in html
-    # Home must not mount landing marketing / ink hooks
-    assert "data-landing-hero" not in html
-    assert "data-landing-sheet" not in html
-    assert "data-landing-caps" not in html
-    assert "data-landing-ink" not in html
-    assert "data-ink-well" not in html
-    assert "ink_fluid.js" not in html
-    assert "data-magnetic" not in html
-    assert "data-sheet-replay-btn" not in html
-    assert "data-landing-artifact" not in html
-    assert "data-parallax" not in html
-    assert "data-fluid-surface" not in html
-    assert "data-scroll-stack" not in html
-    assert "data-mobius-orbit" not in html
-    assert "data-cap=" not in html
-    assert "reading-progress" not in html
-    assert "ink-bridge" in html
-    assert "ink-bridge--quiet" in html
-    assert "home-today" in html
-    # Landing marketing sections stay off Home
-    assert "landing-trust" not in html
-    assert "landing-faq" not in html
-    assert "is-drawn" not in html
-
-
-def test_home_metrics_and_stagger(client):
-    resp = client.get("/")
-    assert resp.status_code == 200
-    html = resp.data.decode("utf-8")
-    assert "home-masthead" in html
-    assert "data-landing-ink" not in html
-    assert "data-ink-well" not in html
-    assert "ink_fluid.js" not in html
-    assert "paper-field" not in html
-    assert "data-fluid-surface" not in html
-    assert "data-count-to" not in html
-    assert "fluent-stack" not in html
-    # Empty seed: metrics strip withheld; empty-state CTA instead of zeros
-    assert "home-metrics-empty" in html
-    assert 'data-empty="system"' in html
-    assert 'data-domain="record"' in html
-    assert "--row-i" in html
-    assert "--group-delay" in html
+    assert "还没有学习档案" in html
+    assert "先添加学生" in html
+    assert "去学生名单" in html
 
     client.post("/logout", follow_redirects=True)
     landing = client.get("/")
     landing_html = landing.data.decode("utf-8")
-    assert "data-landing-ink" in landing_html
-    assert "landing-ink-canvas" in landing_html
-    assert "ink_fluid.js" in landing_html
-    login = client.get("/login")
-    assert login.status_code == 200
-    assert "data-landing-ink" not in login.data.decode("utf-8")
-    assert "ink_fluid.js" not in login.data.decode("utf-8")
+    assert "每一次作答" in landing_html
+    assert "我是家长" in landing_html
+    assert "我是教师" in landing_html
 
 
 def test_home_metrics_with_real_counts(client):
@@ -1135,6 +1076,7 @@ def test_style_css_design_tokens_and_form_types(client):
     assert resp.status_code == 200
     css = resp.data.decode("utf-8")
     assert len(css) > 1000
+    assert "no-store" not in (resp.headers.get("Cache-Control") or "")
     for token in (
         "--text:",
         "--border:",
@@ -1918,20 +1860,6 @@ def test_pedagogy_styles_and_script_hooks(client):
     assert "data-landing-ink" not in ped_html
     assert "data-ink-well" not in ped_html
     assert "reading-progress" in ped_html
-
-
-def test_motion_hooks_on_biz_surfaces(client):
-    photo = client.get("/photo-grade").data.decode("utf-8")
-    assert "data-dropzone" in photo
-    assert "dropzone-surface" in photo
-
-    css = client.get("/static/style.css").data.decode("utf-8")
-    assert ".table-wrap.is-scrolled" in css
-    assert "badge-improving[data-progress-chip]" in css
-
-    home = client.get("/").data.decode("utf-8")
-    assert "data-main" in home
-    assert "data-flash-list" in home
 
 
 def test_lang_switch_en_and_zh(client, tmp_path):

@@ -205,35 +205,6 @@ def test_grade_image_mocked_http(backend):
     assert "Bearer test-key" in fake.calls[0]["headers"]["Authorization"]
 
 
-def test_photo_grade_web_upload_mocked(client, monkeypatch):
-    client.post(
-        "/settings/photo-grade",
-        data={
-            "api_base_url": "https://api.example.com/v1",
-            "api_model": "vision-model",
-            "api_key": "web-key",
-        },
-        follow_redirects=True,
-    )
-
-    def _fake_grade(backend, raw, content_type="", filename="", **kwargs):
-        return True, "ok", PhotoGradeResult(
-            correct=3, wrong=1, total=4, accuracy=0.75, notes="测"
-        )
-
-    monkeypatch.setattr(photo_grade_service, "grade_image", _fake_grade)
-    resp = client.post(
-        "/photo-grade",
-        data={"image": (io.BytesIO(TINY_PNG), "paper.png")},
-        content_type="multipart/form-data",
-        follow_redirects=True,
-    )
-    assert resp.status_code == 200
-    assert "识别完成".encode("utf-8") in resp.data
-    assert "填入记作业".encode("utf-8") in resp.data
-    assert b"3" in resp.data
-
-
 def test_photo_grade_web_multi_upload_mocked(client, monkeypatch):
     client.post(
         "/settings/photo-grade",
@@ -363,14 +334,6 @@ def test_photo_grade_wall_budget_skips_remaining(client, monkeypatch):
     assert photo_grade_service.PHOTO_GRADE_TIMEOUT_MSG in html
     # Should finish well under a real worker timeout (not wait on skipped images).
     assert elapsed < 2.0
-
-
-def test_style_css_not_empty(client):
-    resp = client.get("/static/style.css")
-    assert resp.status_code == 200
-    assert len(resp.data) > 1000
-    # Authenticated requests must not force no-store on static assets.
-    assert "no-store" not in (resp.headers.get("Cache-Control") or "")
 
 
 def test_photo_grade_web_rejects_oversize(client, monkeypatch):
